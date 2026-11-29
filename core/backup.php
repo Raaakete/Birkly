@@ -17,6 +17,15 @@ function birkly_backup_trees(): array
 }
 
 /**
+ * Writable absolute path for a short-lived admin backup zip (HTTP download).
+ */
+function birkly_backup_temp_zip_path(): string
+{
+    return sys_get_temp_dir() . '/birkly-backup-'
+        . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.zip';
+}
+
+/**
  * Relative path inside the CMS root, or null when the entry must not be extracted.
  */
 function birkly_backup_entry_relative(string $name): ?string
