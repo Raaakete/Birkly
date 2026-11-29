@@ -117,13 +117,7 @@ $setup = birkly_seo_automated_setup();
 assert_true($setup['ok'] ?? false, 'automated setup succeeds');
 assert_true(is_array($setup['summary'] ?? null), 'automated setup returns summary');
 $pageCount = (int) ($setup['summary']['pages'] ?? 0);
-if ($pageCount >= 2) {
-    assert_true(true, 'automated setup summary includes pages');
-} elseif ($pageCount >= 1) {
-    echo "SKIP automated setup summary pages (got $pageCount; need 2+ HTML pages in temp project scan)\n";
-} else {
-    echo "SKIP automated setup summary pages (temp project scan returned 0 pages in this environment)\n";
-}
+assert_true($pageCount >= 2, 'automated setup summary includes scanned pages (got ' . $pageCount . ')');
 
 echo "==> Repair corrupt template path\n";
 $config = birkly_site_seo_load();

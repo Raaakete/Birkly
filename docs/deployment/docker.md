@@ -1,6 +1,12 @@
 # Docker deployment
 
-Production images ship from the root `Dockerfile` (nginx + PHP-FPM, port **80**).
+Production images ship from the root `Dockerfile` (nginx + PHP-FPM, port **80** inside the container). Published builds are on **GHCR**:
+
+```bash
+docker run -d --name birkly -p 8080:80 -v birkly-data:/app/data ghcr.io/raaakete/birkly
+```
+
+The image is built and pushed when a [GitHub Release](https://github.com/Raaakete/Birkly/releases) is published (`.github/workflows/docker-publish.yml`). To build locally, use `docker compose up --build` below.
 
 ## Single data directory (recommended)
 

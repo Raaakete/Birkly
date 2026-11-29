@@ -86,11 +86,22 @@ function birkly_seo_normalize_url_map_sections(array $config): array
     $config['detail_bindings'] = $normalizedBindings;
 
     $scan = is_array($config['scan'] ?? null) ? $config['scan'] : [];
+    $statsIn = is_array($scan['stats'] ?? null) ? $scan['stats'] : [];
     $config['scan'] = [
         'last_at' => isset($scan['last_at']) ? (string) $scan['last_at'] : null,
         'project_revision' => isset($scan['project_revision']) ? (string) $scan['project_revision'] : '',
         'detected_templates' => is_array($scan['detected_templates'] ?? null)
             ? $scan['detected_templates'] : [],
+        'stats' => [
+            'files_seen' => (int) ($statsIn['files_seen'] ?? 0),
+            'excluded' => (int) ($statsIn['excluded'] ?? 0),
+            'pages' => (int) ($statsIn['pages'] ?? 0),
+            'templates' => (int) ($statsIn['templates'] ?? 0),
+            'page_files' => is_array($statsIn['page_files'] ?? null)
+                ? array_values(array_map('strval', $statsIn['page_files'])) : [],
+            'template_files' => is_array($statsIn['template_files'] ?? null)
+                ? array_values(array_map('strval', $statsIn['template_files'])) : [],
+        ],
     ];
 
     return $config;
