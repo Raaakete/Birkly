@@ -34,6 +34,20 @@ fetch_redirect() {
   printf '%s|%s' "$code" "$loc"
 }
 
+location_ok_for_port() {
+  local loc="$1"
+  if [[ -z "$loc" ]]; then
+    return 1
+  fi
+  if [[ "$loc" == /* ]]; then
+    return 0
+  fi
+  if [[ "$loc" == *":${PORT}"* ]] || [[ "$loc" == *":${PORT}/"* ]]; then
+    return 0
+  fi
+  return 1
+}
+
 check_redirect() {
   local label="$1"
   local url="$2"
@@ -45,8 +59,8 @@ check_redirect() {
     echo "FAIL $label: expected redirect, got HTTP ${code:-?} (url=$url)"
     return 1
   fi
-  if [[ "$loc" != *":${PORT}"* ]]; then
-    echo "FAIL $label: Location must include :${PORT}, got ${loc:-<empty>}"
+  if ! location_ok_for_port "$loc"; then
+    echo "FAIL $label: need relative Location or :${PORT} in URL, got ${loc:-<empty>}"
     return 1
   fi
   echo "OK  $label ($loc)"
@@ -55,6 +69,7 @@ check_redirect() {
 
 fail=0
 check_redirect 'GET /' "http://127.0.0.1:${PORT}/" || fail=1
+check_redirect 'GET /' "http://localhost:${PORT}/" || fail=1
 check_redirect 'GET /admin' "http://127.0.0.1:${PORT}/admin" || fail=1
 
 exit "$fail"

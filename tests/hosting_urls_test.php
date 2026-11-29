@@ -143,31 +143,39 @@ try {
         ($repaired['cms_base_url'] ?? '') === 'http://localhost:8080'
     );
 
+    assert_true(
+        'same-origin admin redirect path is relative',
+        str_starts_with(birkly_hosting_admin_redirect_path('dashboard'), '/admin/index.php')
+            && str_contains(birkly_hosting_admin_redirect_path('dashboard'), 'page=dashboard')
+    );
+    assert_true(
+        'install-admin detector matches absolute admin URL',
+        birkly_hosting_redirect_targets_install_admin('http://localhost/admin/index.php?page=dashboard')
+    );
+    assert_true(
+        'install-admin detector rejects foreign path',
+        !birkly_hosting_redirect_targets_install_admin('https://cms.birkly.cloud/project/index.html')
+    );
+
     hosting_test_write([
-        'cms_base_url' => 'http://localhost',
+        'cms_base_url' => 'https://cms.birkly.cloud',
         'public_site_mode' => 'none',
         'public_site_url' => '',
         'same_host_landing' => 'admin',
         'strict_admin_host' => true,
     ]);
-    $_SERVER['HTTP_HOST'] = 'localhost:18080';
-    $_SERVER['HTTPS'] = 'off';
+    $_SERVER['HTTP_HOST'] = 'cms.birkly.cloud:9999';
+    $_SERVER['HTTPS'] = 'on';
     unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
-    $adminRedirect = birkly_hosting_admin_url('dashboard');
+    birkly_hosting_reset_cache();
     assert_true(
-        'admin redirect keeps mapped host port',
-        str_contains($adminRedirect, 'localhost:18080')
-            && str_contains($adminRedirect, 'page=dashboard'),
-        $adminRedirect
-    );
-    $rootRedirect = birkly_hosting_root_redirect_url();
-    assert_true(
-        'root redirect keeps mapped host port',
-        is_string($rootRedirect) && str_contains($rootRedirect, 'localhost:18080'),
-        (string) $rootRedirect
+        'Host header spoof port does not alter cms_base_url',
+        birkly_cms_base_url() === 'https://cms.birkly.cloud',
+        birkly_cms_base_url()
     );
 
     $_SERVER['HTTP_HOST'] = 'localhost:8080';
+    $_SERVER['HTTPS'] = 'off';
     birkly_hosting_reset_cache();
 
     // P61-B10: external mode must not rewrite public_site_url to the local CMS port

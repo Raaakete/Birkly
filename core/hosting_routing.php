@@ -203,7 +203,11 @@ function birkly_hosting_dispatch(string $uri): bool
             $current = rtrim(birkly_hosting_build_url_from_request(), '/') . '/';
             $target = rtrim($redirect, '/') . '/';
             if ($target !== $current) {
-                header('Location: ' . $redirect, true, 302);
+                if (birkly_hosting_redirect_targets_install_admin($redirect)) {
+                    header('Location: ' . birkly_hosting_admin_redirect_path('dashboard'), true, 302);
+                } else {
+                    header('Location: ' . $redirect, true, 302);
+                }
                 exit;
             }
         }
