@@ -18,18 +18,17 @@ if [ -z "${BIRKLY_DOCKER_IMAGE:-}" ]; then
   docker build -t "${IMAGE}" "${ROOT}" >/dev/null
 fi
 
-TMPDIR="$(mktemp -d -t birkly-backup-smoke.XXXXXX)"
-BACKUP_ZIP="${TMPDIR}/backup.zip"
-
 cleanup() {
   docker rm -f birkly-backup-smoke 2>/dev/null || true
   rm -f "${COOKIE_JAR:-}" 2>/dev/null || true
-  rm -rf "${TMPDIR:-}" 2>/dev/null || true
+  rm -rf "${SMOKE_DIR:-}" 2>/dev/null || true
 }
 trap cleanup EXIT
 
 cleanup
-COOKIE_JAR="$(mktemp)"
+SMOKE_DIR="$(mktemp -d -t birkly-backup-smoke.XXXXXX)"
+BACKUP_ZIP="${SMOKE_DIR}/backup.zip"
+COOKIE_JAR="${SMOKE_DIR}/cookies.txt"
 
 docker run -d --name birkly-backup-smoke -p "${PORT}:80" -e BIRKLY_DATA=/app/data "${IMAGE}" >/dev/null
 for i in $(seq 1 60); do
