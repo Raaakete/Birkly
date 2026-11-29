@@ -13,21 +13,38 @@ require_once 'log.php';
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
-$backupFile = '../backup/birkly-backup-' . date('Ymd-His') . '.zip';
-
-if (!is_dir('../backup')) mkdir('../backup', 0755, true);
+function backup_api_json_error(int $status, string $message): void
+{
+    http_response_code($status);
+    header('Content-Type: application/json');
+    echo json_encode(['status' => 'error', 'message' => $message]);
+    exit;
+}
 
 // Create backup zip
 if ($action === 'backup') {
+    $backupFile = birkly_backup_temp_zip_path();
     $created = birkly_backup_create_zip(dirname(__DIR__), $backupFile);
     if (empty($created['ok'])) {
-        echo json_encode(['status' => 'error', 'message' => $created['error'] ?? 'Could not create backup file']);
-        exit;
+        backup_api_json_error(500, $created['error'] ?? 'Could not create backup file');
     }
+
+    $zipPath = (string) ($created['path'] ?? $backupFile);
+    if (!is_file($zipPath)) {
+        @unlink($zipPath);
+        backup_api_json_error(500, 'Backup file was not created');
+    }
+    $size = filesize($zipPath);
+    if ($size === false || $size < 1) {
+        @unlink($zipPath);
+        backup_api_json_error(500, 'Backup file is empty');
+    }
+
     header('Content-Type: application/zip');
-    header('Content-Disposition: attachment; filename="' . basename($backupFile) . '"');
-    readfile($backupFile);
-    unlink($backupFile);
+    header('Content-Length: ' . $size);
+    header('Content-Disposition: attachment; filename="' . basename($zipPath) . '"');
+    readfile($zipPath);
+    @unlink($zipPath);
     log_security_event('backup_created', ['user' => $_SESSION['user']['email'] ?? 'unknown']);
     exit;
 }
@@ -45,14 +62,16 @@ if ($action === 'restore' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     $file = $_FILES['backup']['tmp_name'];
+    if (!is_uploaded_file($file) || !is_file($file) || filesize($file) < 1) {
+        backup_api_json_error(400, 'Invalid or empty backup upload');
+    }
     $restored = birkly_backup_restore_zip($file, dirname(__DIR__));
     if (empty($restored['ok'])) {
-        echo json_encode(['status' => 'error', 'message' => $restored['error'] ?? 'Invalid backup file']);
-        exit;
+        backup_api_json_error(400, $restored['error'] ?? 'Invalid backup file');
     }
     log_security_event('backup_restored', ['user' => $_SESSION['user']['email'] ?? 'unknown']);
     echo json_encode(['status' => 'ok', 'message' => 'Backup restored']);
     exit;
 }
 
-echo json_encode(['status' => 'error', 'message' => 'Invalid action']); 
+echo json_encode(['status' => 'error', 'message' => 'Invalid action']);
