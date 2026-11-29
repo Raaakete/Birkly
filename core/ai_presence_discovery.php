@@ -357,7 +357,14 @@ function birkly_ai_presence_discovery_robots_augment(string $body): string
             }
             $append .= "\nUser-agent: " . $agent . "\n";
             foreach ($paths as $path) {
-                $append .= 'Allow: ' . $path . "\n";
+                $allowLine = 'Allow: ' . $path;
+                if (preg_match('/^Allow:\s*' . preg_quote($path, '/') . '\s*$/mi', $body) === 1) {
+                    continue;
+                }
+                if ($append !== '' && preg_match('/^' . preg_quote($allowLine, '/') . '\s*$/mi', $append) === 1) {
+                    continue;
+                }
+                $append .= $allowLine . "\n";
             }
         }
     }
