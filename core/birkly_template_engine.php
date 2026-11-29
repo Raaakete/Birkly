@@ -1963,6 +1963,16 @@ function birkly_template_engine_process_variables(string $html, array $data, arr
  *
  * @return array{html:string,blocks:list<string>}
  */
+function birkly_template_engine_apply_brace_escapes(string $html): string
+{
+    return str_replace(['\\{', '\\}'], ["\x01BIRKLY_LBRACE\x01", "\x01BIRKLY_RBRACE\x01"], $html);
+}
+
+function birkly_template_engine_restore_brace_escapes(string $html): string
+{
+    return str_replace(["\x01BIRKLY_LBRACE\x01", "\x01BIRKLY_RBRACE\x01"], ['{', '}'], $html);
+}
+
 function birkly_template_engine_extract_protected_blocks(string $html): array
 {
     $blocks = [];
@@ -2045,6 +2055,7 @@ function birkly_template_engine_render(string $html, $data, array $options = [])
         return birkly_template_engine_render($tpl, $ctx, array_merge($ctxOptions, ['_skipProtect' => true]));
     };
 
+    $html = birkly_template_engine_apply_brace_escapes($html);
     $source = $html;
     $protectedBlocks = [];
     if ($protect) {
@@ -2067,5 +2078,6 @@ function birkly_template_engine_render(string $html, $data, array $options = [])
     if ($protect && count($protectedBlocks) > 0) {
         $out = birkly_template_engine_restore_protected_blocks($out, $protectedBlocks);
     }
-    return $out;
+
+    return birkly_template_engine_restore_brace_escapes($out);
 }
