@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Find/replace across all entries in a collection (all language variants in stored JSON).
+ * Find/replace across collection entries via the content storage layer (schema fields only).
  */
 
-require_once __DIR__ . '/cache.php';
+require_once __DIR__ . '/entry_storage.php';
 
 /**
  * @param array<string, mixed>|list<mixed> $value
@@ -36,7 +36,89 @@ function birkly_entries_find_replace_in_value($value, string $find, string $repl
 }
 
 /**
+ * @return list<string>
+ */
+function birkly_entries_find_replace_schema_field_names(array $schema): array
+{
+    $names = [];
+    foreach ($schema['fields'] ?? [] as $field) {
+        if (!is_array($field)) {
+            continue;
+        }
+        $name = trim((string) ($field['name'] ?? ''));
+        if ($name !== '') {
+            $names[] = $name;
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * Replace $find in title and schema content fields only (not id, slug, status, etc.).
+ *
+ * @return array{changed: bool, entry: array<string, mixed>}
+ */
+function birkly_entries_apply_find_replace_to_entry(
+    array $entry,
+    array $schema,
+    string $find,
+    string $replace
+): array {
+    $changed = false;
+    $fieldNames = birkly_entries_find_replace_schema_field_names($schema);
+
+    if (array_key_exists('title', $entry)) {
+        $localChanged = false;
+        $entry['title'] = birkly_entries_find_replace_in_value($entry['title'], $find, $replace, $localChanged);
+        if ($localChanged) {
+            $changed = true;
+        }
+    }
+
+    foreach ($fieldNames as $fieldName) {
+        if (array_key_exists($fieldName, $entry)) {
+            $localChanged = false;
+            $entry[$fieldName] = birkly_entries_find_replace_in_value($entry[$fieldName], $find, $replace, $localChanged);
+            if ($localChanged) {
+                $changed = true;
+            }
+        }
+        if (isset($entry['fields']) && is_array($entry['fields']) && array_key_exists($fieldName, $entry['fields'])) {
+            $localChanged = false;
+            $entry['fields'][$fieldName] = birkly_entries_find_replace_in_value(
+                $entry['fields'][$fieldName],
+                $find,
+                $replace,
+                $localChanged
+            );
+            if ($localChanged) {
+                $changed = true;
+            }
+        }
+    }
+
+    return ['changed' => $changed, 'entry' => $entry];
+}
+
+function birkly_entries_write_version_before_save(
+    string $collectionSlug,
+    string $entryId,
+    array $entryData,
+    ?string $authorLabel = null
+): void {
+    $version = (int) ($entryData['version'] ?? 1);
+    $author = $authorLabel !== null && $authorLabel !== '' ? $authorLabel : 'Unknown';
+    $versionData = array_merge($entryData, [
+        'author' => $author,
+        'created_at' => date('Y-m-d H:i:s'),
+    ]);
+    birkly_entry_write_version($collectionSlug, $entryId, $version, $versionData);
+}
+
+/**
  * @param list<string>|null $entryIds When set, only these entry ids are scanned.
+ * @param array{updated_by?: string, version_author?: string} $actor
  * @return array{status: string, matches: int, updated: int, touched_entry_ids: list<string>, dry_run: bool, message?: string}
  */
 function birkly_entries_find_replace_collection(
@@ -44,7 +126,8 @@ function birkly_entries_find_replace_collection(
     string $find,
     string $replace,
     bool $dryRun = true,
-    ?array $entryIds = null
+    ?array $entryIds = null,
+    array $actor = []
 ): array {
     $find = trim($find);
     if ($find === '') {
@@ -54,12 +137,15 @@ function birkly_entries_find_replace_collection(
         return ['status' => 'error', 'message' => 'Collection is required'];
     }
 
-    $entriesDir = birkly_cache_collection_entries_dir($collectionSlug);
-    if ($entriesDir === null || !is_dir($entriesDir)) {
+    if (!birkly_entry_collection_exists($collectionSlug)) {
         return ['status' => 'error', 'message' => 'Collection not found'];
     }
-    if (!is_dir($entriesDir)) {
-        return ['status' => 'ok', 'matches' => 0, 'updated' => 0, 'touched_entry_ids' => [], 'dry_run' => $dryRun];
+
+    $schema = birkly_entry_read_schema($collectionSlug);
+    $updatedBy = trim((string) ($actor['updated_by'] ?? ''));
+    $versionAuthor = trim((string) ($actor['version_author'] ?? ''));
+    if ($versionAuthor === '' && $updatedBy !== '') {
+        $versionAuthor = $updatedBy;
     }
 
     $filter = null;
@@ -71,35 +157,54 @@ function birkly_entries_find_replace_collection(
     $updated = 0;
     $touched = [];
 
-    foreach (scandir($entriesDir) ?: [] as $file) {
-        if (!str_ends_with($file, '.json')) {
-            continue;
-        }
-        $entryId = substr($file, 0, -5);
-        if ($filter !== null && !isset($filter[$entryId])) {
-            continue;
-        }
-        $path = $entriesDir . '/' . $file;
-        $raw = file_get_contents($path);
-        if ($raw === false) {
-            continue;
-        }
-        $entry = json_decode($raw, true);
+    foreach (birkly_entry_list_records($collectionSlug) as $entry) {
         if (!is_array($entry)) {
             continue;
         }
-
-        $changed = false;
-        $next = birkly_entries_find_replace_in_value($entry, $find, $replace, $changed);
-        if (!$changed) {
+        $entryId = trim((string) ($entry['id'] ?? ''));
+        if ($entryId === '') {
             continue;
         }
+        if ($filter !== null && !isset($filter[$entryId])) {
+            continue;
+        }
+
+        $result = birkly_entries_apply_find_replace_to_entry($entry, $schema, $find, $replace);
+        if (!$result['changed']) {
+            continue;
+        }
+
         $matches++;
         $touched[] = $entryId;
-        if (!$dryRun) {
-            $encoded = json_encode($next, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            if ($encoded !== false && file_put_contents($path, $encoded . "\n") !== false) {
-                $updated++;
+        if ($dryRun) {
+            continue;
+        }
+
+        $next = $result['entry'];
+        $statusBefore = (string) ($entry['status'] ?? '');
+
+        birkly_entries_write_version_before_save($collectionSlug, $entryId, $entry, $versionAuthor !== '' ? $versionAuthor : null);
+        $next['version'] = (int) ($next['version'] ?? 1) + 1;
+        $next['updated_at'] = date('Y-m-d H:i:s');
+        if ($updatedBy !== '') {
+            $next['updated_by'] = $updatedBy;
+        }
+        if ((string) ($next['status'] ?? '') !== $statusBefore) {
+            $next['status'] = $statusBefore;
+        }
+
+        if (birkly_entry_write_record($collectionSlug, $entryId, $next)) {
+            $updated++;
+            if (function_exists('do_action')) {
+                do_action('birkly_entry_saved', [
+                    'entry' => $next,
+                    'collection' => $collectionSlug,
+                    'old_entry' => $entry,
+                    'is_new' => false,
+                    'old_status' => $statusBefore,
+                    'new_status' => $statusBefore,
+                    'status_changed' => false,
+                ]);
             }
         }
     }

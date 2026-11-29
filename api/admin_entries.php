@@ -1568,11 +1568,16 @@ function entriesFindReplace(): array
         $entryIds = null;
     }
 
-    $result = birkly_entries_find_replace_collection($collectionSlug, $find, $replace, $dryRun, $entryIds);
+    $actor = [
+        'updated_by' => (string) ($_SESSION['user']['id'] ?? ''),
+        'version_author' => (string) ($_SESSION['user']['email'] ?? $_SESSION['user']['name'] ?? ''),
+    ];
+    $result = birkly_entries_find_replace_collection($collectionSlug, $find, $replace, $dryRun, $entryIds, $actor);
     if (($result['status'] ?? '') === 'ok' && !$dryRun) {
         log_security_event('entries_find_replace', [
             'collection' => $collectionSlug,
             'updated' => $result['updated'] ?? 0,
+            'find' => $find,
         ]);
     }
 
