@@ -25,6 +25,7 @@ function cms_mcp_admin_action_catalog(): array
                 ['action' => 'entries.restore_version', 'description' => 'Restore entry to a prior version', 'write' => true, 'permission' => 'write'],
                 ['action' => 'entries.diff', 'description' => 'Diff entry versions', 'permission' => 'read'],
                 ['action' => 'entries.bulk_field_edit', 'description' => 'Bulk edit a field across entries', 'write' => true, 'permission' => 'write'],
+                ['action' => 'entries.find_replace', 'description' => 'Find and replace text across collection entries (all languages). Set dry_run false to apply.', 'write' => true, 'permission' => 'write'],
                 ['action' => 'entries.list', 'description' => 'List entries (admin view)', 'permission' => 'read'],
                 ['action' => 'entries.save', 'description' => 'Save entry via admin editor path (reviewer, SEO meta, notifications)', 'write' => true, 'permission' => 'write'],
             ],

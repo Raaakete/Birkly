@@ -130,7 +130,7 @@ if ($action === 'create' || $action === 'update') {
 }
 
 // Validate action is in allowed list
-$validActions = ['save', 'delete', 'restore', 'duplicate', 'list', 'versions', 'list_versions', 'restore_version', 'review', 'bulk', 'bulk_field_edit', 'diff'];
+$validActions = ['save', 'delete', 'restore', 'duplicate', 'list', 'versions', 'list_versions', 'restore_version', 'review', 'bulk', 'bulk_field_edit', 'find_replace', 'diff'];
 if (!in_array($action, $validActions, true)) {
     // This should never happen, but just in case...
     while (ob_get_level() > 0) {
@@ -162,7 +162,7 @@ if (!in_array($action, $validActions, true)) {
 // - list/versions/diff: read-only
 // - save/restore_version/bulk publish/unpublish: write
 // - delete/bulk delete: delete
-if (in_array($action, ['save', 'restore', 'duplicate', 'restore_version', 'bulk_field_edit'], true)) {
+if (in_array($action, ['save', 'restore', 'duplicate', 'restore_version', 'bulk_field_edit', 'find_replace'], true)) {
     requireAuth('write');
 } elseif ($action === 'delete') {
     requireAuth('delete');
@@ -364,6 +364,16 @@ switch ($action) {
         // Exit immediately - no code after this
         exit(0);
         break;
+    case 'find_replace':
+        $result = entriesFindReplace();
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        error_reporting($oldErrorReporting);
+        ini_set('display_errors', $oldDisplayErrors);
+        header('Content-Type: application/json');
+        echo json_encode($result);
+        exit;
     case 'bulk_field_edit':
         $result = bulkFieldEdit();
         while (ob_get_level() > 0) { ob_end_clean(); }
@@ -1534,6 +1544,38 @@ function performBulkOperation() {
         'error_count' => $errorCount
     ];
     
+    return $result;
+}
+
+function entriesFindReplace(): array
+{
+    requireAuth('write');
+    require_once __DIR__ . '/../core/entries_find_replace.php';
+
+    $input = readJsonRequestBody();
+    $collectionSlug = trim((string) ($input['collection'] ?? ''));
+    $find = (string) ($input['find'] ?? '');
+    $replace = (string) ($input['replace'] ?? '');
+    $dryRun = !array_key_exists('dry_run', $input) || !empty($input['dry_run']);
+    $csrf = (string) ($input['_csrf'] ?? '');
+
+    if (!$dryRun && !validateStateChangeCsrfToken($csrf, 'find_replace')) {
+        return ['status' => 'error', 'message' => 'Invalid CSRF token'];
+    }
+
+    $entryIds = $input['entry_ids'] ?? null;
+    if ($entryIds !== null && !is_array($entryIds)) {
+        $entryIds = null;
+    }
+
+    $result = birkly_entries_find_replace_collection($collectionSlug, $find, $replace, $dryRun, $entryIds);
+    if (($result['status'] ?? '') === 'ok' && !$dryRun) {
+        log_security_event('entries_find_replace', [
+            'collection' => $collectionSlug,
+            'updated' => $result['updated'] ?? 0,
+        ]);
+    }
+
     return $result;
 }
 
