@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/birkly_paths.php';
+require_once __DIR__ . '/storage/safe_path.php';
 
 /**
  * Upload allowlist: extension → MIME type. The server accepts exactly these types
@@ -74,11 +75,17 @@ function birkly_validate_media_folder(string $folder): bool
         return true;
     }
 
-    if (strpos($folder, '..') !== false || strpos($folder, '\\') !== false) {
+    if (strpos($folder, '\\') !== false) {
         return false;
     }
 
-    return preg_match('/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/', $folder) === 1;
+    $sanitized = birkly_path_sanitize_relative($folder);
+    if ($sanitized === null) {
+        return false;
+    }
+
+    return preg_match('/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/', $sanitized) === 1
+        && $sanitized === str_replace('\\', '/', trim($folder));
 }
 
 function birkly_validate_media_id(string $mediaId): bool
@@ -107,7 +114,14 @@ function birkly_ensure_media_folder(string $folder = ''): array
         return ['ok' => false, 'message' => 'Invalid media folder.'];
     }
 
-    $targetDir = $folder !== '' ? $mediaDir . '/' . $folder : $mediaDir;
+    $targetDir = $mediaDir;
+    if ($folder !== '') {
+        $resolved = birkly_path_resolve_under_base($mediaDir, $folder);
+        if ($resolved === null) {
+            return ['ok' => false, 'message' => 'Invalid media folder.'];
+        }
+        $targetDir = $resolved;
+    }
 
     if (!is_dir($targetDir) && !@mkdir($targetDir, 0755, true)) {
         return ['ok' => false, 'message' => 'Could not create media storage folder.'];

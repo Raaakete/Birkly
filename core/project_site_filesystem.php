@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/project_site.php';
+require_once __DIR__ . '/storage/safe_path.php';
 
 class ProjectSiteFileSystem
 {
@@ -288,40 +289,21 @@ class ProjectSiteFileSystem
 
   public function resolvePath(string $relativePath, bool $allowCreate): ?string
   {
-    $rel = $this->normalizeRelative($relativePath);
-    if ($rel === '' || str_contains($rel, '..') || $this->hasDotfileSegment($rel)) {
-      return null;
-    }
-    $parts = explode('/', $rel);
-    foreach ($parts as $part) {
-      if ($part === '' || $part === '.' || $part === '..') {
+    $trimmed = trim(str_replace('\\', '/', $relativePath));
+    if ($trimmed === '' || $trimmed === '/') {
+      $rel = '';
+    } else {
+      $rel = birkly_path_sanitize_relative($relativePath);
+      if ($rel === null || $this->hasDotfileSegment($rel)) {
         return null;
       }
     }
 
-    $candidate = $this->base . '/' . $rel;
-    $parent = dirname($candidate);
-    $parentReal = realpath($parent);
-    if ($parentReal === false) {
-      if (!$allowCreate) {
-        return null;
-      }
-      if (!str_starts_with($parent, $this->base)) {
-        return null;
-      }
-      return $candidate;
+    if ($rel === '') {
+      return $this->base;
     }
-    if (!str_starts_with($parentReal, $this->base)) {
-      return null;
-    }
-    if (file_exists($candidate)) {
-      $real = realpath($candidate);
-      if ($real === false || !str_starts_with($real, $this->base)) {
-        return null;
-      }
-      return $real;
-    }
-    return $allowCreate ? $candidate : null;
+
+    return birkly_path_resolve_under_base($this->base, $rel);
   }
 
   private function normalizeRelative(string $path): string
