@@ -26,7 +26,7 @@ trap cleanup EXIT
 
 cleanup
 COOKIE_JAR="$(mktemp)"
-BACKUP_ZIP="$(mktemp --suffix=.zip)"
+BACKUP_ZIP="$(mktemp -t birkly-backup).zip"
 
 docker run -d --name birkly-backup-smoke -p "${PORT}:80" -e BIRKLY_DATA=/app/data "${IMAGE}" >/dev/null
 for i in $(seq 1 60); do

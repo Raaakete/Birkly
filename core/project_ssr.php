@@ -1188,7 +1188,15 @@ function birkly_project_ssr_send(string $html, string $cacheState, ?string $cach
             header('Cache-Control: no-store');
         }
     }
-    echo birkly_project_prepare_html_for_serve($html);
+    $templateRelative = $sendOptions['template_relative'] ?? null;
+    if (is_string($templateRelative) && $templateRelative !== '') {
+        birkly_project_set_serve_template_relative_path($templateRelative);
+    }
+    try {
+        echo birkly_project_prepare_html_for_serve($html);
+    } finally {
+        birkly_project_set_serve_template_relative_path(null);
+    }
 }
 
 /**
@@ -1214,6 +1222,7 @@ function birkly_project_ssr_serve(string $filePath, array $query = [], array $se
     $language = birkly_project_ssr_language($query);
     $relative = birkly_project_ssr_relative_path($filePath);
     $notFoundUri = (string) ($serveOptions['not_found_uri'] ?? '');
+    $serveOptions['template_relative'] = $relative;
 
     $storage = get_storage(birkly_project_root() . '/content');
     $requests = birkly_project_ssr_collect_requests($html);

@@ -122,43 +122,190 @@ function birkly_project_rewrite_clean_public_paths(string $html): string
 }
 
 /**
- * True when the current public request is nested (e.g. /blog/my-post) and relative
- * href/src in rendered entry HTML must resolve from the site root.
+ * Project-relative template path for the HTML currently being served (e.g. /blog-post.html).
  */
-function birkly_project_request_needs_root_absolute_assets(): bool
+function birkly_project_serve_template_relative_path(): ?string
 {
-    if (birkly_project_serves_clean_public_urls()) {
-        return true;
+    $path = $GLOBALS['__birkly_serve_template_relative'] ?? null;
+
+    return is_string($path) && $path !== '' ? $path : null;
+}
+
+function birkly_project_set_serve_template_relative_path(?string $relativePath): void
+{
+    if ($relativePath === null || $relativePath === '') {
+        unset($GLOBALS['__birkly_serve_template_relative']);
+        return;
     }
 
-    $path = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?? '');
-    $trimmed = trim($path, '/');
+    $relativePath = str_replace('\\', '/', $relativePath);
+    if ($relativePath[0] !== '/') {
+        $relativePath = '/' . $relativePath;
+    }
+    $GLOBALS['__birkly_serve_template_relative'] = $relativePath;
+}
 
-    return $trimmed !== '' && str_contains($trimmed, '/');
+function birkly_project_normalize_web_path(string $path): string
+{
+    $path = str_replace('\\', '/', trim($path));
+    if ($path === '' || $path === '/') {
+        return '/';
+    }
+    if ($path[0] !== '/') {
+        $path = '/' . $path;
+    }
+
+    return rtrim($path, '/') ?: '/';
+}
+
+function birkly_project_web_dir_for_template_path(string $templateRelativePath): string
+{
+    $webPath = birkly_project_normalize_web_path($templateRelativePath);
+    $dir = dirname($webPath);
+    if ($dir === '/' || $dir === '\\' || $dir === '.') {
+        return '/';
+    }
+
+    return birkly_project_normalize_web_path($dir) . '/';
+}
+
+function birkly_project_web_dir_for_request_path(string $requestPath): string
+{
+    $webPath = birkly_project_normalize_web_path($requestPath);
+    $dir = dirname($webPath);
+    if ($dir === '/' || $dir === '\\' || $dir === '.') {
+        return '/';
+    }
+
+    return birkly_project_normalize_web_path($dir) . '/';
+}
+
+function birkly_project_normalized_dir_key(string $dir): string
+{
+    if ($dir === '/' || $dir === '') {
+        return '/';
+    }
+
+    return rtrim(birkly_project_normalize_web_path($dir), '/');
+}
+
+function birkly_project_should_rewrite_relative_url(string $url): bool
+{
+    if ($url === '') {
+        return false;
+    }
+    if ($url[0] === '#') {
+        return false;
+    }
+    if (str_starts_with($url, '//')) {
+        return false;
+    }
+    if ($url[0] === '/') {
+        return false;
+    }
+    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $url) === 1) {
+        return false;
+    }
+
+    return true;
+}
+
+function birkly_project_resolve_relative_web_url(string $relativeUrl, string $templateWebDir): string
+{
+    $base = $templateWebDir === '/' ? '/' : rtrim($templateWebDir, '/') . '/';
+    $combined = $base . $relativeUrl;
+    $parts = [];
+    foreach (explode('/', $combined) as $segment) {
+        if ($segment === '' || $segment === '.') {
+            continue;
+        }
+        if ($segment === '..') {
+            array_pop($parts);
+            continue;
+        }
+        $parts[] = $segment;
+    }
+
+    return '/' . implode('/', $parts);
+}
+
+function birkly_project_rewrite_relative_attrs_in_tag(string $tag, string $templateWebDir): string
+{
+    return (string) preg_replace_callback(
+        '/(?<![a-zA-Z0-9-])(href|src|poster)\s*=\s*(["\'])([^"\']*)\2/i',
+        static function (array $m) use ($templateWebDir): string {
+            $url = $m[3];
+            if (!birkly_project_should_rewrite_relative_url($url)) {
+                return $m[0];
+            }
+            $resolved = birkly_project_resolve_relative_web_url($url, $templateWebDir);
+            if (birkly_project_needs_install_path_prefix()) {
+                $resolved = birkly_url($resolved);
+            }
+
+            return $m[1] . '=' . $m[2] . $resolved . $m[2];
+        },
+        $tag
+    );
 }
 
 /**
- * Rewrite relative href, src, and poster URLs to root-absolute paths for nested pretty URLs.
+ * Rewrite relative href, src, and poster on real tags when the request path folder
+ * differs from the template file folder (pretty-URL detail pages).
  */
-function birkly_project_rewrite_relative_asset_urls_in_html(string $html): string
+function birkly_project_rewrite_relative_asset_urls_in_html(string $html, ?string $templateRelativePath = null): string
 {
-    if ($html === '' || !birkly_project_request_needs_root_absolute_assets()) {
+    if ($html === '') {
         return $html;
     }
 
-  return (string) preg_replace_callback(
-        '/\b(href|src|poster)\s*=\s*(["\'])((?![#\/]|https?:|mailto:|tel:|javascript:|data:)([^"\']*))\2/i',
-        static function (array $m): string {
-            $url = $m[3];
-            if ($url === '' || str_starts_with($url, '//')) {
-                return $m[0];
-            }
-            $absolute = '/' . ltrim($url, './');
+    $templateRelativePath ??= birkly_project_serve_template_relative_path();
+    if ($templateRelativePath === null) {
+        return $html;
+    }
 
-            return $m[1] . '=' . $m[2] . $absolute . $m[2];
-        },
-        $html
-    );
+    $requestPath = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?? '');
+    $requestPath = $requestPath === '' ? '/' : $requestPath;
+    $templateDir = birkly_project_web_dir_for_template_path($templateRelativePath);
+    $requestDir = birkly_project_web_dir_for_request_path($requestPath);
+    if (birkly_project_normalized_dir_key($requestDir) === birkly_project_normalized_dir_key($templateDir)) {
+        return $html;
+    }
+
+    $skipTags = ['pre', 'code', 'script', 'style', 'textarea'];
+    $skipDepth = 0;
+    $offset = 0;
+    $length = strlen($html);
+    $out = '';
+
+    while ($offset < $length) {
+        if (!preg_match('/<\/?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/', $html, $m, PREG_OFFSET_CAPTURE, $offset)) {
+            $out .= substr($html, $offset);
+            break;
+        }
+
+        $out .= substr($html, $offset, $m[0][1] - $offset);
+        $tag = $m[0][0];
+        $name = strtolower($m[1][0]);
+        $isClose = preg_match('/^<\s*\//', $tag) === 1;
+
+        if (in_array($name, $skipTags, true)) {
+            if ($isClose) {
+                $skipDepth = max(0, $skipDepth - 1);
+            } elseif (!preg_match('/\/\s*>$/', $tag)) {
+                $skipDepth++;
+            }
+            $out .= $tag;
+        } elseif ($skipDepth > 0) {
+            $out .= $tag;
+        } else {
+            $out .= birkly_project_rewrite_relative_attrs_in_tag($tag, $templateDir);
+        }
+
+        $offset = $m[0][1] + strlen($m[0][0]);
+    }
+
+    return $out;
 }
 
 /**
