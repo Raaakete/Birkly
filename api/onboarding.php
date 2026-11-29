@@ -42,14 +42,15 @@ function normalizeOnboardingUserKey($userId) {
 
 // Whether the setup wizard should be shown (independent of pre-installed demo content)
 function shouldRedirectToOnboarding($userId = null) {
-    if (!hasUsers()) {
-        return true;
-    }
     if ($userId === null) {
-        return false;
+        return !hasUsers();
     }
     $status = getOnboardingStatus($userId);
-    return !($status['setup_wizard_completed'] ?? false);
+    if (!empty($status['setup_wizard_completed'])) {
+        return false;
+    }
+
+    return true;
 }
 
 // Helper to check if this is a first-time setup

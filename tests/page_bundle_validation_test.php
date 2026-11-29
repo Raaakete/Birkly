@@ -23,6 +23,12 @@ function assert_true(string $name, bool $ok, string $detail = ''): void
 
 $tmpRoot = sys_get_temp_dir() . '/birkly-pb-val-' . bin2hex(random_bytes(4));
 $content = $tmpRoot . '/content';
+mkdir($tmpRoot . '/settings', 0755, true);
+file_put_contents($tmpRoot . '/settings/storage.json', json_encode([
+    'driver' => 'flatfile',
+    'base_path' => $content,
+], JSON_THROW_ON_ERROR));
+$GLOBALS['__birkly_project_root'] = $tmpRoot;
 mkdir($content . '/collections/blog/entries', 0755, true);
 file_put_contents($content . '/collections/blog/collection.json', json_encode([
     'slug' => 'blog',

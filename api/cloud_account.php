@@ -18,8 +18,8 @@ if (!headers_sent() && !isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
 
 require_once 'auth.php';
 require_once 'validate.php';
-require_once '../core/csrf.php';
-require_once '../core/cloud_account.php';
+require_once __DIR__ . '/../core/csrf.php';
+require_once __DIR__ . '/../core/cloud_account.php';
 require_once __DIR__ . '/../core/birkly_paths.php';
 
 requireAuth();

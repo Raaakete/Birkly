@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/core/system_rebuild.php';
+require_once dirname(__DIR__) . '/core/project_learning_site.php';
 
 $failures = 0;
 
@@ -44,7 +45,10 @@ assert_true('user-created collection removed', !is_dir($tmpRoot . '/content/coll
 assert_true('starter collection folder removed', !is_dir($tmpRoot . '/content/collections/blog'));
 assert_true('onboarding file removed', !is_file($tmpRoot . '/users/admin_onboarding.json'));
 assert_true('site onboarding settings removed', !is_file($tmpRoot . '/settings/onboarding.json'));
-assert_true('project site cleared', !is_file($tmpRoot . '/project/index.html'));
+$indexAfterRebuild = $tmpRoot . '/project/index.html';
+$projectClearedOrLearning = !is_file($indexAfterRebuild)
+    || birkly_learning_site_is_learning_index($indexAfterRebuild);
+assert_true('project demo cleared or replaced with learning site', $projectClearedOrLearning);
 
 // cleanup
 function rrmdir(string $dir): void

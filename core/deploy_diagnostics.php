@@ -121,7 +121,7 @@ function birkly_deploy_verbose_payload(): array
             'trust_request_host' => birkly_hosting_trust_request_host(),
         ],
         'volume' => [
-            'installation_id' => birkly_deploy_installation_id(),
+            'installation_id' => birkly_deploy_installation_id() ?? '',
             'data_root' => $dataRootResolved,
         ],
         'ops_starters' => $opsStarters,

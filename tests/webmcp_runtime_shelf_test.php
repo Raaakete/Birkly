@@ -5,6 +5,7 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
+require_once $root . '/core/discovery.php';
 require_once $root . '/core/webmcp.php';
 require_once $root . '/core/plugins.php';
 
@@ -26,6 +27,19 @@ $backup = is_file($configPath) ? file_get_contents($configPath) : null;
 if (is_file($configPath)) {
     @unlink($configPath);
 }
+$discoveryPath = $root . '/settings/discovery.json';
+$discoveryBackup = is_file($discoveryPath) ? file_get_contents($discoveryPath) : null;
+$discoveryCfg = is_file($discoveryPath) ? json_decode((string) file_get_contents($discoveryPath), true) : [];
+if (!is_array($discoveryCfg)) {
+    $discoveryCfg = [];
+}
+$discoveryCfg['packs'] = is_array($discoveryCfg['packs'] ?? null) ? $discoveryCfg['packs'] : [];
+$discoveryCfg['packs']['webmcp'] = array_merge(
+    is_array($discoveryCfg['packs']['webmcp'] ?? null) ? $discoveryCfg['packs']['webmcp'] : [],
+    ['enabled' => true]
+);
+file_put_contents($discoveryPath, json_encode($discoveryCfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+birkly_discovery_reset_cache();
 birkly_webmcp_reset_cache();
 
 global $birkly_plugins;
@@ -116,6 +130,12 @@ if ($backup !== null) {
 } elseif (is_file($configPath)) {
     @unlink($configPath);
 }
+if ($discoveryBackup !== null) {
+    file_put_contents($discoveryPath, $discoveryBackup);
+} elseif (is_file($discoveryPath)) {
+    @unlink($discoveryPath);
+}
+birkly_discovery_reset_cache();
 birkly_webmcp_reset_cache();
 birkly_webmcp_reset_catalog_cache();
 

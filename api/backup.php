@@ -7,8 +7,8 @@ header('Content-Type: application/json');
 require_once 'auth.php';
 requireAuth('admin');
 require_once 'validate.php';
-require_once '../core/csrf.php';
-require_once '../core/backup.php';
+require_once __DIR__ . '/../core/csrf.php';
+require_once __DIR__ . '/../core/backup.php';
 require_once 'log.php';
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';

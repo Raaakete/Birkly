@@ -978,7 +978,8 @@ function birkly_hosting_absolute_app_url(string $path): string
         $path = '/' . $path;
     }
 
-    return rtrim($origin, '/') . birkly_url($path);
+    // cms web base already includes the install base path when present.
+    return rtrim($origin, '/') . $path;
 }
 
 /**
@@ -1624,7 +1625,12 @@ function birkly_hosting_client_snippet(bool $includeWebmcp = false): string
     }
     $cmsAttr = htmlspecialchars($cms, ENT_QUOTES, 'UTF-8');
     require_once __DIR__ . '/build_info.php';
-    $clientSrc = htmlspecialchars(rtrim($cms, '/') . birkly_public_runtime_asset_url('birkly-client.js'), ENT_QUOTES, 'UTF-8');
+    $assetUrl = birkly_public_runtime_asset_url('birkly-client.js');
+    if (preg_match('#^https?://#i', $assetUrl)) {
+        $clientSrc = htmlspecialchars($assetUrl, ENT_QUOTES, 'UTF-8');
+    } else {
+        $clientSrc = htmlspecialchars(rtrim($cms, '/') . $assetUrl, ENT_QUOTES, 'UTF-8');
+    }
     $trackingHost = birkly_hosting_public_host();
     if ($trackingHost === '') {
         $trackingHost = birkly_hosting_cms_host();

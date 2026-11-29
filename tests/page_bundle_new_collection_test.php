@@ -53,6 +53,13 @@ function delete_dir(string $dir): void
     @rmdir($dir);
 }
 
+mkdir($tmpRoot . '/settings', 0755, true);
+file_put_contents($tmpRoot . '/settings/storage.json', json_encode([
+    'driver' => 'flatfile',
+    'base_path' => $content,
+], JSON_THROW_ON_ERROR));
+$GLOBALS['__birkly_project_root'] = $tmpRoot;
+
 mkdir($content . '/collections/kursseite/entries', 0755, true);
 mkdir($content . '/collections/usps/entries', 0755, true);
 mkdir($cacheDir, 0755, true);
@@ -132,6 +139,7 @@ $cacheFile = $cacheDir . '/collections/site-elements/entries.json';
 if (!is_dir(dirname($cacheFile))) {
     mkdir(dirname($cacheFile), 0755, true);
 }
+touch($content . '/collections/site_elements/entries/header.json');
 file_put_contents($cacheFile, json_encode([
     'entries' => [[
         'id' => 'stale',
@@ -146,7 +154,7 @@ file_put_contents($cacheFile, json_encode([
 $cached = $cache->getEntries('site-elements');
 assert_true(
     'stale cache invalidated when live entries dir is newer',
-    is_array($cached) && ($cached[0]['slug'] ?? '') === 'header',
+    $cached === null,
     json_encode($cached, JSON_UNESCAPED_SLASHES)
 );
 
@@ -157,7 +165,7 @@ assert_true('collection cache invalidation bumps public revision', (int) $revAft
 
 delete_dir($tmpRoot);
 putenv('BIRKLY_DATA');
-unset($GLOBALS['__birkly_data_root']);
+unset($GLOBALS['__birkly_data_root'], $GLOBALS['__birkly_project_root']);
 StorageFactory::reset();
 
 echo "\npage_bundle_new_collection_test: " . ($failures === 0 ? "PASS\n" : "FAIL ($failures)\n");

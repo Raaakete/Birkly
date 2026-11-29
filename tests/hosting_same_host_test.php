@@ -28,8 +28,26 @@ function assert_true(string $name, bool $ok, string $detail = ''): void
 function same_host_test_write(array $config): void
 {
     birkly_hosting_reset_cache();
-    birkly_hosting_persist($config, false);
+    $merged = birkly_hosting_normalize_config(array_merge(birkly_hosting_defaults(), $config));
+    $dir = dirname(birkly_hosting_settings_path());
+    if (!is_dir($dir)) {
+        mkdir($dir, 0755, true);
+    }
+    $merged['_updated_at'] = date('c');
+    file_put_contents(
+        birkly_hosting_settings_path(),
+        json_encode($merged, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"
+    );
     birkly_hosting_reset_cache();
+    if (function_exists('birkly_hosting_sync_project_hosting_type')) {
+        birkly_hosting_sync_project_hosting_type((string) ($merged['public_site_mode'] ?? 'none'));
+    }
+}
+
+$stylesPath = dirname(__DIR__) . '/project/styles.css';
+$stylesBackup = is_file($stylesPath) ? file_get_contents($stylesPath) : null;
+if (!is_file($stylesPath)) {
+    file_put_contents($stylesPath, "/* hosting_same_host_test */\n");
 }
 
 try {
@@ -77,6 +95,7 @@ try {
     assert_true('path repair detects legacy html', $repair['changed'] === true);
 
     echo "\n[same-host admin at /]\n";
+    $_SERVER['HTTP_HOST'] = 'site.example.com';
     same_host_test_write([
         'schema_version' => 2,
         'cms_base_url' => 'https://site.example.com',
@@ -177,6 +196,11 @@ try {
         file_put_contents($hostingFile, $backup);
     } elseif (is_file($hostingFile)) {
         unlink($hostingFile);
+    }
+    if ($stylesBackup !== null) {
+        file_put_contents($stylesPath, $stylesBackup);
+    } elseif (is_file($stylesPath)) {
+        @unlink($stylesPath);
     }
 }
 

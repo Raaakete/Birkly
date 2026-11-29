@@ -1104,13 +1104,19 @@ function birkly_template_engine_escape_output(string $pathOrName, $value, array 
     $fieldName = birkly_template_engine_field_name_for_escape($pathOrName);
     $fieldTypes = $options['fieldTypes'] ?? [];
     if ($fieldName !== '' && is_array($fieldTypes) && ($fieldTypes[$fieldName] ?? '') !== '') {
+        $type = (string) $fieldTypes[$fieldName];
         require_once __DIR__ . '/fieldtype_presentation.php';
-        $value = birkly_fieldtype_format_leaf_for_template(
-            $fieldName,
-            $value,
-            (string) $fieldTypes[$fieldName],
-            ['entry' => $options['entry'] ?? []]
-        );
+        $alreadyHtml = is_string($value)
+            && str_contains($value, '<')
+            && birkly_fieldtype_outputs_html_for_type($type);
+        if (!$alreadyHtml) {
+            $value = birkly_fieldtype_format_leaf_for_template(
+                $fieldName,
+                $value,
+                $type,
+                ['entry' => $options['entry'] ?? []]
+            );
+        }
     }
 
     $str = $value === null ? '' : birkly_template_engine_js_string($value);
@@ -1711,7 +1717,7 @@ function birkly_template_engine_parse_template_function_args(string $rawArgs, ar
     }
     $pieces = str_contains($rawArgs, ',')
         ? birkly_template_engine_split_template_function_call_args($rawArgs)
-        : [$rawArgs];
+        : (preg_match('/\s/', $rawArgs) === 1 ? preg_split('/\s+/', $rawArgs, -1, PREG_SPLIT_NO_EMPTY) : [$rawArgs]);
     $args = [];
     foreach ($pieces as $piece) {
         $piece = trim($piece);

@@ -16,9 +16,9 @@ require_once __DIR__ . '/../core/media_storage.php';
 require_once 'users.php';
 require_once 'auth.php';
 require_once 'validate.php';
-require_once '../core/csrf.php';
-require_once '../core/storage/StorageFactory.php';
-require_once '../core/storage/StorageMigration.php';
+require_once __DIR__ . '/../core/csrf.php';
+require_once __DIR__ . '/../core/storage/StorageFactory.php';
+require_once __DIR__ . '/../core/storage/StorageMigration.php';
 require_once 'log.php';
 
 require_once __DIR__ . '/session.php';

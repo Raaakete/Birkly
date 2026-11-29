@@ -742,6 +742,16 @@ function ai_chat_message_implies_analysis_intent(string $message, array $convers
         return false;
     }
 
+    if (preg_match('/\b(do it|do that)\b.*\btell me\b|\btell me\b.*\b(do it|do that)\b/i', $current)) {
+        $hist = $current;
+        foreach (array_slice($conversationHistory, -6) as $msg) {
+            $hist .= ' ' . strtolower((string) ($msg['content'] ?? ''));
+        }
+        if (preg_match('/\b(review|analyze|analyse|optimize|optimise|audit)\b/i', $hist)) {
+            return true;
+        }
+    }
+
     if (ai_chat_message_implies_execute_intent($message)) {
         return false;
     }
@@ -809,12 +819,16 @@ function ai_chat_message_implies_write_intent(string $message, array $conversati
         return false;
     }
 
-    if (ai_chat_message_implies_execute_intent($message)) {
-        return true;
-    }
-
     if (ai_chat_message_implies_analysis_intent($message, $conversationHistory)) {
         return false;
+    }
+
+    if (preg_match('/\b(do it|do that)\b.*\btell me\b|\btell me\b.*\b(do it|do that)\b/i', $haystack)) {
+        return false;
+    }
+
+    if (ai_chat_message_implies_execute_intent($message)) {
+        return true;
     }
 
     $readOnlyQuestion = preg_match(

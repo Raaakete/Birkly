@@ -10,7 +10,7 @@ require_once $root . '/core/marketplace.php';
 
 $errors = [];
 $slug = 'birkly-automation';
-$version = '1.1.31';
+$version = '1.3.17';
 
 $GLOBALS['birkly_marketplace_mock_handler'] = static function (string $method, string $path): array {
     return [

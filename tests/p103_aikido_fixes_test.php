@@ -47,7 +47,10 @@ PHP);
     $clientCode = 0;
     exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($indexProbeFile) . ' ' . escapeshellarg('/birkly-client.js') . ' ' . escapeshellarg($root . '/index.php') . ' 2>&1', $clientOut, $clientCode);
     $clientBody = implode("\n", $clientOut);
-    if ($clientCode !== 0 || !str_starts_with($clientBody, '/**')) {
+    $clientOk = $clientCode === 0
+        && ($clientBody !== '')
+        && (str_starts_with($clientBody, '/**') || str_starts_with($clientBody, '!function'));
+    if (!$clientOk) {
         p103_fail('index.php must still serve birkly-client.js from the CMS root', $errors);
     }
     $travelOut = [];

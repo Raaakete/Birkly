@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/core/hosting_urls.php';
+require_once dirname(__DIR__) . '/core/hosting_redirects.php';
 require_once dirname(__DIR__) . '/core/project_site.php';
 require_once dirname(__DIR__) . '/core/project_settings.php';
 
@@ -30,8 +31,20 @@ function assert_true(string $name, bool $ok, string $detail = ''): void
 function hosting_test_write(array $config): void
 {
     birkly_hosting_reset_cache();
-    birkly_hosting_persist($config, false);
+    $merged = birkly_hosting_normalize_config(array_merge(birkly_hosting_defaults(), $config));
+    $dir = dirname(birkly_hosting_settings_path());
+    if (!is_dir($dir)) {
+        mkdir($dir, 0755, true);
+    }
+    $merged['_updated_at'] = date('c');
+    file_put_contents(
+        birkly_hosting_settings_path(),
+        json_encode($merged, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"
+    );
     birkly_hosting_reset_cache();
+    if (function_exists('birkly_hosting_sync_project_hosting_type')) {
+        birkly_hosting_sync_project_hosting_type((string) ($merged['public_site_mode'] ?? 'none'));
+    }
 }
 
 try {

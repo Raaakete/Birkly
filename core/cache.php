@@ -135,7 +135,8 @@ class Cache {
             }
 
             $mostRecentEntryTime = $this->getMostRecentEntryTime($entriesDir);
-            if (isset($cacheData['cache_time']) && $mostRecentEntryTime > $cacheData['cache_time']) {
+            if ($mostRecentEntryTime === 0
+                || (isset($cacheData['cache_time']) && $mostRecentEntryTime > $cacheData['cache_time'])) {
                 return null;
             }
         }

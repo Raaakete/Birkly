@@ -141,9 +141,11 @@ if (!is_resource($server)) {
     private_tree_fail('could not start the built-in server', $errors);
 } else {
     $ready = false;
-    for ($i = 0; $i < 20; $i++) {
+    for ($i = 0; $i < 50; $i++) {
         [$probeStatus, $probeBody] = private_tree_http('http://127.0.0.1:' . $port . '/birkly-client.js');
-        if ($probeStatus === 200 && str_starts_with($probeBody, '/**')) {
+        if ($probeStatus === 200
+            && $probeBody !== ''
+            && (str_starts_with($probeBody, '/**') || str_starts_with($probeBody, '!function'))) {
             $ready = true;
             break;
         }

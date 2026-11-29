@@ -14,6 +14,9 @@ $hostingFile = birkly_hosting_settings_path();
 $backup = is_readable($hostingFile) ? file_get_contents($hostingFile) : null;
 $adminFile = dirname(__DIR__) . '/settings/admin.json';
 $adminBackup = is_readable($adminFile) ? file_get_contents($adminFile) : null;
+if (is_readable($adminFile)) {
+    @unlink($adminFile);
+}
 
 function assert_true(string $name, bool $ok, string $detail = ''): void
 {
@@ -30,13 +33,26 @@ function assert_true(string $name, bool $ok, string $detail = ''): void
 function detect_test_write(array $config): void
 {
     birkly_hosting_reset_cache();
-    birkly_hosting_persist($config, false);
+    $merged = birkly_hosting_normalize_config(array_merge(birkly_hosting_defaults(), $config));
+    $dir = dirname(birkly_hosting_settings_path());
+    if (!is_dir($dir)) {
+        mkdir($dir, 0755, true);
+    }
+    $merged['_updated_at'] = date('c');
+    file_put_contents(
+        birkly_hosting_settings_path(),
+        json_encode($merged, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"
+    );
     birkly_hosting_reset_cache();
 }
 
 try {
     $_SERVER['HTTP_HOST'] = 'localhost:8080';
     $_SERVER['HTTPS'] = 'off';
+    $_SERVER['SERVER_NAME'] = 'localhost';
+    $_SERVER['SERVER_PORT'] = '8080';
+    $_SERVER['REQUEST_SCHEME'] = 'http';
+    $_SERVER['REQUEST_URI'] = '/admin/index.php';
     unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
 
     detect_test_write([

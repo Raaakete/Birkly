@@ -1,6 +1,6 @@
 <?php
 // api/admin_pages.php - Returns registered admin pages for the admin UI
-require_once '../core/plugins.php';
+require_once __DIR__ . '/../core/plugins.php';
 header('Content-Type: application/json');
 global $haru_admin_pages;
 
