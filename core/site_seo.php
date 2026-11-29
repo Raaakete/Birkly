@@ -59,6 +59,14 @@ function birkly_site_seo_defaults(): array
             'last_at' => null,
             'project_revision' => '',
             'detected_templates' => [],
+            'stats' => [
+                'files_seen' => 0,
+                'excluded' => 0,
+                'pages' => 0,
+                'templates' => 0,
+                'page_files' => [],
+                'template_files' => [],
+            ],
         ],
         '_schema_version' => 3,
     ];
