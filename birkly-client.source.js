@@ -3998,6 +3998,18 @@
      * Without this, full-page SSR mangles inline CSS (theme rules, keyframes,
      * media queries) and the site looks unstyled even though markup is correct.
      */
+    function applyBraceEscapes(html) {
+        return String(html || '')
+            .replace(/\\\{/g, '\x01BIRKLY_LBRACE\x01')
+            .replace(/\\\}/g, '\x01BIRKLY_RBRACE\x01');
+    }
+
+    function restoreBraceEscapes(html) {
+        return String(html || '')
+            .replace(/\x01BIRKLY_LBRACE\x01/g, '{')
+            .replace(/\x01BIRKLY_RBRACE\x01/g, '}');
+    }
+
     function extractProtectedBlocks(html) {
         const blocks = [];
         const next = String(html || '').replace(
@@ -4044,6 +4056,7 @@
         const protect = opts._skipProtect !== true;
         const renderFn = (tpl, ctx) => render(tpl, ctx, Object.assign({}, ctxOptions, { _skipProtect: true }));
 
+        html = applyBraceEscapes(html);
         let source = html;
         let protectedBlocks = [];
         if (protect) {
@@ -4064,7 +4077,7 @@
         if (protect && protectedBlocks.length) {
             out = restoreProtectedBlocks(out, protectedBlocks);
         }
-        return out;
+        return restoreBraceEscapes(out);
     }
 
     function hasTemplateSyntax(html) {
