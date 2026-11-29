@@ -8,6 +8,8 @@ docker run -d --name birkly -p 8080:80 -v birkly-data:/app/data ghcr.io/raaakete
 
 The image is built and pushed when a [GitHub Release](https://github.com/Raaakete/Birkly/releases) is published (`.github/workflows/docker-publish.yml`). To build locally, use `docker compose up --build` below.
 
+**First-time GHCR:** after the first successful push, open the package at `https://github.com/Raaakete/Birkly/pkgs/container/birkly`, choose **Package settings**, and set visibility to **Public**. Until then, `docker run … ghcr.io/raaakete/birkly` fails for anyone who is not logged in to GHCR with pull access.
+
 ## Single data directory (recommended)
 
 Set one **Volume Mount** at **`/app/data`** (Dokploy). Avoid bind mounts to host paths on Docker Swarm. The image sets `BIRKLY_DATA=/app/data` by default.
