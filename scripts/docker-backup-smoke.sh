@@ -18,15 +18,18 @@ if [ -z "${BIRKLY_DOCKER_IMAGE:-}" ]; then
   docker build -t "${IMAGE}" "${ROOT}" >/dev/null
 fi
 
+TMPDIR="$(mktemp -d -t birkly-backup-smoke.XXXXXX)"
+BACKUP_ZIP="${TMPDIR}/backup.zip"
+
 cleanup() {
   docker rm -f birkly-backup-smoke 2>/dev/null || true
-  rm -f "${COOKIE_JAR:-}" "${BACKUP_ZIP:-}" 2>/dev/null || true
+  rm -f "${COOKIE_JAR:-}" 2>/dev/null || true
+  rm -rf "${TMPDIR:-}" 2>/dev/null || true
 }
 trap cleanup EXIT
 
 cleanup
 COOKIE_JAR="$(mktemp)"
-BACKUP_ZIP="$(mktemp -t birkly-backup).zip"
 
 docker run -d --name birkly-backup-smoke -p "${PORT}:80" -e BIRKLY_DATA=/app/data "${IMAGE}" >/dev/null
 for i in $(seq 1 60); do
@@ -66,9 +69,10 @@ if [ "${SIZE}" -lt 50 ]; then
   exit 1
 fi
 
-if ! unzip -l "${BACKUP_ZIP}" | grep -q 'content/collections/smoke/entries/e1.json'; then
+LISTING="$(unzip -l "${BACKUP_ZIP}" 2>/dev/null || true)"
+if ! grep -q 'content/collections/smoke/entries/e1.json' <<<"${LISTING}"; then
   echo "docker-backup-smoke: FAIL zip missing smoke entry" >&2
-  unzip -l "${BACKUP_ZIP}" >&2 || true
+  printf '%s\n' "${LISTING}" >&2
   exit 1
 fi
 
