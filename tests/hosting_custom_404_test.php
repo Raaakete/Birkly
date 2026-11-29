@@ -14,7 +14,12 @@ require_once dirname(__DIR__) . '/core/http_routes.php';
 require_once dirname(__DIR__) . '/core/ai_presence_discovery.php';
 
 $failures = 0;
-$root = dirname(__DIR__);
+$repoRoot = dirname(__DIR__);
+$tempRoot = sys_get_temp_dir() . '/birkly_custom_404_' . getmypid();
+@mkdir($tempRoot . '/project', 0755, true);
+@mkdir($tempRoot . '/settings', 0755, true);
+$GLOBALS['__birkly_project_root'] = $tempRoot;
+$root = $tempRoot;
 $hostingFile = birkly_hosting_settings_path();
 $projectSettingsFile = $root . '/settings/project.json';
 $hostingBackup = is_readable($hostingFile) ? file_get_contents($hostingFile) : null;
@@ -22,7 +27,6 @@ $projectBackup = is_readable($projectSettingsFile) ? file_get_contents($projectS
 
 $test404Rel = '_birkly_custom_404_test.html';
 $test404Abs = $root . '/project/' . $test404Rel;
-$test404Backup = is_readable($test404Abs) ? file_get_contents($test404Abs) : null;
 
 function assert_true(string $name, bool $ok, string $detail = ''): void
 {
@@ -185,7 +189,7 @@ try {
         str_contains($resp['body'], 'name="birkly-not-found"')
     );
 
-    $serveSource = (string) file_get_contents($root . '/core/project_custom_404.php');
+    $serveSource = (string) file_get_contents($repoRoot . '/core/project_custom_404.php');
     assert_true(
         'custom 404 serve sets X-Robots-Tag noindex',
         str_contains($serveSource, "header('X-Robots-Tag: noindex')")
@@ -243,15 +247,10 @@ try {
     if ($hostingBackup !== null) {
         file_put_contents($hostingFile, $hostingBackup);
     }
-    if ($projectBackup !== null) {
-        file_put_contents($projectSettingsFile, $projectBackup);
-    } else {
-        @unlink($projectSettingsFile);
-    }
-    if ($test404Backup !== null) {
-        file_put_contents($test404Abs, $test404Backup);
-    } else {
-        @unlink($test404Abs);
+    unset($GLOBALS['__birkly_project_root']);
+    if (is_dir($tempRoot)) {
+        require_once $repoRoot . '/core/demo_starter_templates.php';
+        birkly_demo_remove_tree($tempRoot);
     }
     birkly_hosting_reset_cache();
 }

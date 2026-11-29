@@ -32,7 +32,7 @@ require {$rootExport} . '/api/fetch-metadata.php';
 PHP);
     $output = [];
     $code = 0;
-    exec(PHP_BINARY . ' ' . escapeshellarg($php) . ' 2>&1', $output, $code);
+    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($php) . ' 2>&1', $output, $code);
     @unlink($php);
     $body = implode("\n", $output);
     $json = json_decode($body, true);

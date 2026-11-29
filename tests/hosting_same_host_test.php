@@ -44,6 +44,8 @@ function same_host_test_write(array $config): void
     }
 }
 
+$indexPath = dirname(__DIR__) . '/project/index.html';
+$indexBackup = is_file($indexPath) ? file_get_contents($indexPath) : null;
 $stylesPath = dirname(__DIR__) . '/project/styles.css';
 $stylesBackup = is_file($stylesPath) ? file_get_contents($stylesPath) : null;
 if (!is_file($stylesPath)) {
@@ -201,6 +203,9 @@ try {
         file_put_contents($stylesPath, $stylesBackup);
     } elseif (is_file($stylesPath)) {
         @unlink($stylesPath);
+    }
+    if ($indexBackup !== null) {
+        file_put_contents($indexPath, $indexBackup);
     }
 }
 

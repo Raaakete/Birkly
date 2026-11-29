@@ -14,6 +14,8 @@ $hostingFile = birkly_hosting_settings_path();
 $backup = is_readable($hostingFile) ? file_get_contents($hostingFile) : null;
 $adminFile = dirname(__DIR__) . '/settings/admin.json';
 $adminBackup = is_readable($adminFile) ? file_get_contents($adminFile) : null;
+$indexPath = dirname(__DIR__) . '/project/index.html';
+$indexBackup = is_file($indexPath) ? file_get_contents($indexPath) : null;
 if (is_readable($adminFile)) {
     @unlink($adminFile);
 }
@@ -447,6 +449,9 @@ try {
         file_put_contents($adminFile, $adminBackup);
     } elseif (is_file($adminFile)) {
         unlink($adminFile);
+    }
+    if ($indexBackup !== null) {
+        file_put_contents($indexPath, $indexBackup);
     }
 }
 
