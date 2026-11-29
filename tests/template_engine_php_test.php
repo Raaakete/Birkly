@@ -241,6 +241,9 @@ $editorBody = birkly_template_engine_render(
 );
 assert_true('_html_fields renders editor body as HTML', $editorBody === '<p>rich <strong>html</strong></p>', 'got: ' . var_export($editorBody, true));
 
+$literalFor = birkly_template_engine_render('<p>Syntax: \\{for each entry in \'items\'\\}</p>', ['items' => [['title' => 'X']]]);
+assert_true('backslash escapes literal {for', str_contains($literalFor, '{for each entry') && !str_contains($literalFor, 'X'), 'got: ' . $literalFor);
+
 $escapedBody = birkly_template_engine_render(
     "{for each entry in 'items'}{'body'}{endfor}",
     ['items' => [['title' => 't', 'body' => '<p>escaped</p>']]]
