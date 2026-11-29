@@ -103,6 +103,12 @@ Install plugins from the [Birkly Marketplace](https://marketplace.birkly.cloud) 
 
 **Docker / Dokploy:** one volume at `/app/data` — see [docs/deployment/docker.md](docs/deployment/docker.md).
 
+```bash
+docker run -d --name birkly -p 8080:80 -v birkly-data:/app/data ghcr.io/raaakete/birkly
+```
+
+Then open [http://localhost:8080/admin](http://localhost:8080/admin) and create the admin account once.
+
 ## Local development (maintainers)
 
 Official plugin sources and the full test suite live in the private **Birkly-Marketplace** ops repository. Clone it alongside this repo and run CI from there — see `CONTRIBUTING.md`.
