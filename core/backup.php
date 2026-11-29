@@ -54,14 +54,37 @@ function birkly_backup_zip_entry_is_link(ZipArchive $zip, int $index): bool
 function birkly_backup_path_has_link(string $cmsRoot, string $relative): bool
 {
     $cursor = rtrim($cmsRoot, '/\\');
-    foreach (explode('/', $relative) as $part) {
-        $cursor .= '/' . $part;
-        if (is_link($cursor)) {
-            return true;
+    foreach (explode('/', $relative) as $i => $part) {
+        if ($part === '') {
+            continue;
         }
+        $cursor .= '/' . $part;
+        if (!is_link($cursor)) {
+            continue;
+        }
+        // Docker/Dokploy: content, media, users, settings may symlink into BIRKLY_DATA.
+        if ($i === 0 && in_array($part, birkly_backup_trees(), true)) {
+            continue;
+        }
+
+        return true;
     }
 
     return false;
+}
+
+/**
+ * Resolve a backup tree directory (follows top-level symlinks).
+ */
+function birkly_backup_tree_root(string $cmsRoot, string $tree): ?string
+{
+    $path = rtrim($cmsRoot, '/\\') . '/' . $tree;
+    if (!file_exists($path)) {
+        return null;
+    }
+    $real = realpath($path);
+
+    return $real !== false && is_dir($real) ? $real : null;
 }
 
 /**
@@ -79,18 +102,16 @@ function birkly_backup_create_zip(string $cmsRoot, string $zipPath): array
         return ['ok' => false, 'error' => 'Could not create backup file'];
     }
 
+    $fileCount = 0;
+
     try {
         foreach (birkly_backup_trees() as $tree) {
-            $dir = $cmsRoot . '/' . $tree;
-            if (!is_dir($dir) || is_link($dir)) {
-                continue;
-            }
-            $rootReal = realpath($dir);
-            if ($rootReal === false) {
+            $rootReal = birkly_backup_tree_root($cmsRoot, $tree);
+            if ($rootReal === null) {
                 continue;
             }
             $files = new RecursiveIteratorIterator(
-                new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+                new RecursiveDirectoryIterator($rootReal, FilesystemIterator::SKIP_DOTS),
                 RecursiveIteratorIterator::SELF_FIRST
             );
             foreach ($files as $file) {
@@ -107,6 +128,7 @@ function birkly_backup_create_zip(string $cmsRoot, string $zipPath): array
                     $zip->addEmptyDir($localPath);
                 } else {
                     $zip->addFile($filePath, $localPath);
+                    $fileCount++;
                 }
             }
         }
@@ -118,6 +140,12 @@ function birkly_backup_create_zip(string $cmsRoot, string $zipPath): array
     }
 
     $zip->close();
+
+    if ($fileCount === 0) {
+        @unlink($zipPath);
+
+        return ['ok' => false, 'error' => 'Nothing to back up (content, users, media, and settings are empty or unreadable)'];
+    }
 
     return ['ok' => true, 'path' => $zipPath];
 }
