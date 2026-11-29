@@ -115,7 +115,7 @@ $rows = [
 ];
 $guest = birkly_sub_entries_for_reader($rows, false);
 $guestIds = array_column($guest, 'id');
-p102_sub_assert('anonymous reader keeps published and status-less rows', $guestIds === ['visible', 'legacy'], json_encode($guestIds));
+p102_sub_assert('anonymous reader keeps published only (no implicit status)', $guestIds === ['visible'], json_encode($guestIds));
 
 $admin = birkly_sub_entries_for_reader($rows, true);
 $adminIds = array_column($admin, 'id');

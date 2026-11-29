@@ -800,14 +800,89 @@ function birkly_public_filter_entry($entry, string $collectionSlug, string $cont
 }
 
 /**
- * A sub-entry with no status is treated as published. Explicit drafts are not.
+ * Missing status is not public; explicit `published` is. Run one-time migration for legacy rows.
  * Sub-entry path validation and storage guards prevent anonymous reads outside collections/.
  *
  * @param array<string, mixed> $entry
  */
 function birkly_sub_entry_status_is_public(array $entry): bool
 {
-    return (string) ($entry['status'] ?? 'published') === 'published';
+    if (!array_key_exists('status', $entry)) {
+        return false;
+    }
+
+    return (string) $entry['status'] === 'published';
+}
+
+function birkly_sub_entry_status_migration_flag_path(): string
+{
+    require_once __DIR__ . '/birkly_data_paths.php';
+
+    return birkly_data_disk_path() . '/migrations/sub_entry_status_published_v1.flag';
+}
+
+/**
+ * One-time: set status published on existing sub-entry JSON that omitted status.
+ */
+function birkly_migrate_sub_entry_missing_status_to_published(): int
+{
+    $flag = birkly_sub_entry_status_migration_flag_path();
+    if (is_file($flag)) {
+        return 0;
+    }
+
+    if (!function_exists('birkly_project_root')) {
+        require_once __DIR__ . '/birkly_paths.php';
+    }
+
+    $contentRoot = birkly_project_root() . '/content';
+    if (!is_dir($contentRoot)) {
+        @mkdir(dirname($flag), 0755, true);
+        @file_put_contents($flag, '0');
+
+        return 0;
+    }
+
+    $updated = 0;
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($contentRoot, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $item) {
+        if (!$item instanceof SplFileInfo || !$item->isFile() || !str_ends_with($item->getFilename(), '.json')) {
+            continue;
+        }
+        $path = str_replace('\\', '/', $item->getPathname());
+        if (!str_contains($path, '/sub_entries/')) {
+            continue;
+        }
+        $raw = @file_get_contents($item->getPathname());
+        if ($raw === false) {
+            continue;
+        }
+        $data = json_decode($raw, true);
+        if (!is_array($data) || array_key_exists('status', $data)) {
+            continue;
+        }
+        $data['status'] = 'published';
+        if (@file_put_contents($item->getPathname(), json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) !== false) {
+            $updated++;
+        }
+    }
+
+    @mkdir(dirname($flag), 0755, true);
+    @file_put_contents($flag, (string) $updated);
+
+    return $updated;
+}
+
+function birkly_ensure_sub_entry_status_migration(): void
+{
+    static $ran = false;
+    if ($ran) {
+        return;
+    }
+    $ran = true;
+    birkly_migrate_sub_entry_missing_status_to_published();
 }
 
 /**
@@ -816,6 +891,8 @@ function birkly_sub_entry_status_is_public(array $entry): bool
  */
 function birkly_filter_public_sub_entries(array $entries): array
 {
+    birkly_ensure_sub_entry_status_migration();
+
     $visible = [];
     foreach ($entries as $entry) {
         if (!is_array($entry) || !birkly_sub_entry_status_is_public($entry)) {
