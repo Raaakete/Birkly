@@ -1106,10 +1106,11 @@ function birkly_template_engine_escape_output(string $pathOrName, $value, array 
     if ($fieldName !== '' && is_array($fieldTypes) && ($fieldTypes[$fieldName] ?? '') !== '') {
         $type = (string) $fieldTypes[$fieldName];
         require_once __DIR__ . '/fieldtype_presentation.php';
-        $alreadyHtml = is_string($value)
+        $typeLower = strtolower($type);
+        $trustedEditorHtml = is_string($value)
             && str_contains($value, '<')
-            && birkly_fieldtype_outputs_html_for_type($type);
-        if (!$alreadyHtml) {
+            && in_array($typeLower, ['contenteditor', 'content-editor', 'editor', 'wysiwyg'], true);
+        if (!$trustedEditorHtml) {
             $value = birkly_fieldtype_format_leaf_for_template(
                 $fieldName,
                 $value,
@@ -1211,6 +1212,10 @@ function birkly_template_engine_resolve_field_path_from_parts(array $parts, arra
                 }
             }
             if ($current !== null) {
+                if (is_scalar($current)) {
+                    return birkly_template_engine_js_string($current);
+                }
+
                 return birkly_template_engine_format_resolved_field_leaf($key, $current, $data);
             }
         }
@@ -1239,6 +1244,10 @@ function birkly_template_engine_resolve_field_path_from_parts(array $parts, arra
         }
         $path .= ($path === '' ? '' : '.') . (preg_match('/^\d+$/', (string) $segment) ? $segment : "'" . $segment . "'");
     }
+    if (is_scalar($current)) {
+        return birkly_template_engine_js_string($current);
+    }
+
     $fieldName = birkly_template_engine_field_name_for_escape($path);
 
     return birkly_template_engine_format_resolved_field_leaf($fieldName, $current, $data);
@@ -1700,6 +1709,50 @@ function birkly_template_engine_split_template_function_call_args(string $raw): 
 }
 
 /**
+ * Split space-separated template-function args, respecting single quotes.
+ *
+ * @return list<string>
+ */
+function birkly_template_engine_split_template_function_ws_args(string $raw): array
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return [];
+    }
+    if (preg_match("/^'([^']*)'$/", $raw)) {
+        return [$raw];
+    }
+
+    $args = [];
+    $buf = '';
+    $len = strlen($raw);
+    $inQuote = false;
+    for ($i = 0; $i < $len; $i++) {
+        $ch = $raw[$i];
+        if ($ch === "'") {
+            $inQuote = !$inQuote;
+            $buf .= $ch;
+            continue;
+        }
+        if (ctype_space($ch) && !$inQuote) {
+            $piece = trim($buf);
+            if ($piece !== '') {
+                $args[] = $piece;
+            }
+            $buf = '';
+            continue;
+        }
+        $buf .= $ch;
+    }
+    $piece = trim($buf);
+    if ($piece !== '') {
+        $args[] = $piece;
+    }
+
+    return $args;
+}
+
+/**
  * @param array<string,mixed> $data
  * @return list<mixed>
  */
@@ -1717,7 +1770,7 @@ function birkly_template_engine_parse_template_function_args(string $rawArgs, ar
     }
     $pieces = str_contains($rawArgs, ',')
         ? birkly_template_engine_split_template_function_call_args($rawArgs)
-        : (preg_match('/\s/', $rawArgs) === 1 ? preg_split('/\s+/', $rawArgs, -1, PREG_SPLIT_NO_EMPTY) : [$rawArgs]);
+        : birkly_template_engine_split_template_function_ws_args($rawArgs);
     $args = [];
     foreach ($pieces as $piece) {
         $piece = trim($piece);
