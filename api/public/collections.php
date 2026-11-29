@@ -227,9 +227,9 @@ foreach ($schemaData['fields'] as $field) {
     }
     
     // Sanitize value
-    if ($fieldType === 'editor' || $fieldType === 'wysiwyg') {
-        // Allow HTML for editor fields
-        $entryData[$fieldName] = $value;
+    if ($fieldType === 'editor' || $fieldType === 'wysiwyg' || $fieldType === 'contenteditor') {
+        require_once __DIR__ . '/../../core/public_html_sanitize.php';
+        $entryData[$fieldName] = birkly_sanitize_public_html((string) $value);
     } else {
         $entryData[$fieldName] = sanitize_string($value);
     }

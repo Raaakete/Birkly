@@ -232,6 +232,7 @@ unset($submissionData['operation']);
 
 $subSchema = ['fields' => $subCollectionConfig['fields'] ?? []];
 $submissionData = birkly_filter_public_submit_fields($submissionData, $subSchema);
+$schemaFieldsEarly = $subCollectionConfig['fields'] ?? $subCollectionConfig['schema']['fields'] ?? [];
 
 // Validate parent entry exists
 $parentEntryPath = "collections/{$parent_collection}/entries/{$parent_entry_id}.json";
@@ -244,11 +245,22 @@ if (!$parentEntry) {
 }
 
 // Sanitize submission data
+require_once __DIR__ . '/../core/public_html_sanitize.php';
+$fieldTypes = [];
+foreach ($schemaFieldsEarly as $field) {
+    if (is_array($field) && ($field['name'] ?? '') !== '') {
+        $fieldTypes[(string) $field['name']] = (string) ($field['type'] ?? 'text');
+    }
+}
 $sanitizedData = [];
 foreach ($submissionData as $key => $value) {
-    // Basic sanitization
+    $ftype = $fieldTypes[$key] ?? 'text';
     if (is_string($value)) {
-        $sanitizedData[$key] = htmlspecialchars(strip_tags($value), ENT_QUOTES, 'UTF-8');
+        if (birkly_is_public_html_field_type($ftype)) {
+            $sanitizedData[$key] = birkly_sanitize_public_html($value);
+        } else {
+            $sanitizedData[$key] = htmlspecialchars(strip_tags($value), ENT_QUOTES, 'UTF-8');
+        }
     } else {
         $sanitizedData[$key] = $value;
     }

@@ -105,6 +105,7 @@ if (($collectionMeta['entry_method'] ?? 'admin_only') !== 'public_api') {
 require_once __DIR__ . '/../core/public_read.php';
 require_once __DIR__ . '/../core/entry_ownership.php';
 require_once __DIR__ . '/../core/public_submit_values.php';
+require_once __DIR__ . '/../core/public_html_sanitize.php';
 require_once __DIR__ . '/domain_auth.php';
 $collectionMeta = birkly_public_maybe_migrate_collection_meta($storage, $dir, is_array($collectionMeta) ? $collectionMeta : []);
 setDynamicCORS();
@@ -170,7 +171,9 @@ foreach ($schema['fields'] as $field) {
         $fileFields[$name] = $field;
     } else if (in_array($type, ['multiselect', 'tags'], true)) {
         $cleanData[$name] = birkly_public_submit_coerce_string_list_field($field, $value);
-    } else if ($type === 'wysiwyg' || $type === 'media') {
+    } else if ($type === 'wysiwyg' || $type === 'editor' || $type === 'contenteditor') {
+        $cleanData[$name] = birkly_sanitize_public_html((string) $value);
+    } else if ($type === 'media') {
         $cleanData[$name] = $value;
     } else if ($type === 'checkbox') {
         $cleanData[$name] = !empty($value) && $value !== '0' && $value !== 'false' && $value !== 'no';
