@@ -122,6 +122,46 @@ function birkly_project_rewrite_clean_public_paths(string $html): string
 }
 
 /**
+ * True when the current public request is nested (e.g. /blog/my-post) and relative
+ * href/src in rendered entry HTML must resolve from the site root.
+ */
+function birkly_project_request_needs_root_absolute_assets(): bool
+{
+    if (birkly_project_serves_clean_public_urls()) {
+        return true;
+    }
+
+    $path = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?? '');
+    $trimmed = trim($path, '/');
+
+    return $trimmed !== '' && str_contains($trimmed, '/');
+}
+
+/**
+ * Rewrite relative href, src, and poster URLs to root-absolute paths for nested pretty URLs.
+ */
+function birkly_project_rewrite_relative_asset_urls_in_html(string $html): string
+{
+    if ($html === '' || !birkly_project_request_needs_root_absolute_assets()) {
+        return $html;
+    }
+
+  return (string) preg_replace_callback(
+        '/\b(href|src|poster)\s*=\s*(["\'])((?![#\/]|https?:|mailto:|tel:|javascript:|data:)([^"\']*))\2/i',
+        static function (array $m): string {
+            $url = $m[3];
+            if ($url === '' || str_starts_with($url, '//')) {
+                return $m[0];
+            }
+            $absolute = '/' . ltrim($url, './');
+
+            return $m[1] . '=' . $m[2] . $absolute . $m[2];
+        },
+        $html
+    );
+}
+
+/**
  * Ensure birkly-client.js uses absolute CMS URL + data-cms-url when serving project HTML.
  */
 function birkly_project_inject_runtime_scripts(string $html): string
@@ -212,6 +252,7 @@ function birkly_project_prepare_html_for_serve(string $html): string
 {
     $html = birkly_project_rewrite_install_paths($html);
     $html = birkly_project_rewrite_clean_public_paths($html);
+    $html = birkly_project_rewrite_relative_asset_urls_in_html($html);
     $html = birkly_project_rewrite_cross_host_urls($html);
     $html = birkly_project_inject_runtime_scripts($html);
 
