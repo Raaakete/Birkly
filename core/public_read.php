@@ -816,9 +816,11 @@ function birkly_sub_entry_status_is_public(array $entry): bool
 
 function birkly_sub_entry_status_migration_flag_path(): string
 {
-    require_once __DIR__ . '/birkly_data_paths.php';
+    if (!function_exists('birkly_project_root')) {
+        require_once __DIR__ . '/birkly_paths.php';
+    }
 
-    return birkly_data_disk_path() . '/migrations/sub_entry_status_published_v1.flag';
+    return birkly_project_root() . '/data/migrations/sub_entry_status_published_v1.flag';
 }
 
 /**

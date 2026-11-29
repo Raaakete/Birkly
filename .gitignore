@@ -63,6 +63,8 @@ data/invitations/*
 !data/invitations/.gitkeep
 data/mcp_desktop/*
 !data/mcp_desktop/.gitkeep
+data/migrations/*
+!data/migrations/.gitkeep
 
 # PHP dependencies
 vendor/
