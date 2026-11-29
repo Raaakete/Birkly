@@ -143,6 +143,33 @@ try {
         ($repaired['cms_base_url'] ?? '') === 'http://localhost:8080'
     );
 
+    hosting_test_write([
+        'cms_base_url' => 'http://localhost',
+        'public_site_mode' => 'none',
+        'public_site_url' => '',
+        'same_host_landing' => 'admin',
+        'strict_admin_host' => true,
+    ]);
+    $_SERVER['HTTP_HOST'] = 'localhost:18080';
+    $_SERVER['HTTPS'] = 'off';
+    unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
+    $adminRedirect = birkly_hosting_admin_url('dashboard');
+    assert_true(
+        'admin redirect keeps mapped host port',
+        str_contains($adminRedirect, 'localhost:18080')
+            && str_contains($adminRedirect, 'page=dashboard'),
+        $adminRedirect
+    );
+    $rootRedirect = birkly_hosting_root_redirect_url();
+    assert_true(
+        'root redirect keeps mapped host port',
+        is_string($rootRedirect) && str_contains($rootRedirect, 'localhost:18080'),
+        (string) $rootRedirect
+    );
+
+    $_SERVER['HTTP_HOST'] = 'localhost:8080';
+    birkly_hosting_reset_cache();
+
     // P61-B10: external mode must not rewrite public_site_url to the local CMS port
     [$externalRepaired] = birkly_hosting_repair_local_dev_urls([
         'cms_base_url' => 'http://localhost',

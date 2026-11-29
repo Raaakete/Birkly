@@ -1109,6 +1109,59 @@ function birkly_hosting_build_url_from_request(): string
 }
 
 /**
+ * When settings store http://localhost (default port) but the browser used
+ * http://localhost:8080, keep the live request port on same-host redirects.
+ */
+function birkly_hosting_merge_request_port_into_url(string $url): string
+{
+    if ($url === '' || preg_match('#^/#', $url)) {
+        return $url;
+    }
+
+    $request = birkly_hosting_request_origin_url();
+    if ($request === '') {
+        return $url;
+    }
+
+    $req = parse_url($request);
+    $cfg = parse_url($url);
+    if (!is_array($req) || !is_array($cfg) || empty($cfg['host'])) {
+        return $url;
+    }
+
+    $reqHost = birkly_normalize_host((string) ($req['host'] ?? ''));
+    $cfgHost = birkly_normalize_host((string) ($cfg['host'] ?? ''));
+    if ($reqHost === '' || $reqHost !== $cfgHost) {
+        return $url;
+    }
+
+    $reqScheme = strtolower((string) ($req['scheme'] ?? 'http'));
+    $cfgScheme = strtolower((string) ($cfg['scheme'] ?? 'http'));
+    if ($reqScheme !== $cfgScheme) {
+        return $url;
+    }
+
+    $reqPort = isset($req['port']) ? (int) $req['port'] : ($reqScheme === 'https' ? 443 : 80);
+    $cfgPort = isset($cfg['port']) ? (int) $cfg['port'] : ($cfgScheme === 'https' ? 443 : 80);
+    if ($reqPort === $cfgPort) {
+        return $url;
+    }
+
+    if (in_array($reqPort, [80, 443], true)) {
+        return $url;
+    }
+    if (!in_array($cfgPort, [80, 443], true)) {
+        return $url;
+    }
+
+    $path = isset($cfg['path']) ? (string) $cfg['path'] : '';
+    $query = isset($cfg['query']) ? '?' . $cfg['query'] : '';
+    $fragment = isset($cfg['fragment']) ? '#' . $cfg['fragment'] : '';
+
+    return $cfgScheme . '://' . $cfgHost . ':' . $reqPort . $path . $query . $fragment;
+}
+
+/**
  * Local php -S / reverse-proxy installs often persist public_site_url as
  * http://localhost (port dropped). Repair when the live request has a port.
  *
@@ -1392,10 +1445,11 @@ function birkly_request_host_role(): string
 function birkly_cms_base_url(): string
 {
     $config = birkly_hosting_load();
-    if ($config['cms_base_url'] !== '') {
-        return $config['cms_base_url'];
-    }
-    return birkly_hosting_build_url_from_request();
+    $base = $config['cms_base_url'] !== ''
+        ? (string) $config['cms_base_url']
+        : birkly_hosting_build_url_from_request();
+
+    return birkly_hosting_merge_request_port_into_url($base);
 }
 
 /**
