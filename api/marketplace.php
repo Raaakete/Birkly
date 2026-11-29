@@ -18,13 +18,13 @@ if (!headers_sent() && !isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
 
 require_once 'auth.php';
 require_once 'validate.php';
-require_once '../core/csrf.php';
+require_once __DIR__ . '/../core/csrf.php';
 require_once 'log.php';
-require_once '../core/plugins.php';
-require_once '../core/plugins/security.php';
-require_once '../core/plugins/validation.php';
-require_once '../core/marketplace.php';
-require_once '../core/cloud_account.php';
+require_once __DIR__ . '/../core/plugins.php';
+require_once __DIR__ . '/../core/plugins/security.php';
+require_once __DIR__ . '/../core/plugins/validation.php';
+require_once __DIR__ . '/../core/marketplace.php';
+require_once __DIR__ . '/../core/cloud_account.php';
 
 $contentType = (string) ($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '');
 $isMultipart = stripos($contentType, 'multipart/form-data') !== false;

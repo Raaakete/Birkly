@@ -303,7 +303,7 @@ function birkly_cms_update_attention_sync(?array $status = null, bool $forceRefr
             $dismissedUntil = (int) ($state['modal_dismissed_until'] ?? 0);
             $snoozed = $dismissed === $latest && $dismissedUntil > time();
 
-            if ($sameVersion && (!empty($state['acknowledged']) || $hasActive || $snoozed || !empty($state['activity_id']))) {
+            if ($sameVersion && (!empty($state['acknowledged']) || $hasActive || $snoozed)) {
                 return [
                     'emitted' => 0,
                     'cleared' => 0,

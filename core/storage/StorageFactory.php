@@ -22,7 +22,11 @@ class StorageFactory
      */
     public static function getConfigFilePath(): string
     {
-        return dirname(__DIR__, 2) . '/settings/storage.json';
+        if (!function_exists('birkly_project_root')) {
+            require_once __DIR__ . '/../birkly_paths.php';
+        }
+
+        return birkly_project_root() . '/settings/storage.json';
     }
 
     /**
@@ -291,9 +295,13 @@ class StorageFactory
 
     private static function defaultFlatFilePath(): string
     {
-        $defaultPath = realpath(dirname(__DIR__, 2) . '/content');
+        if (!function_exists('birkly_project_root')) {
+            require_once __DIR__ . '/../birkly_paths.php';
+        }
+        $contentDir = birkly_project_root() . '/content';
+        $defaultPath = realpath($contentDir);
         if ($defaultPath === false) {
-            $defaultPath = dirname(__DIR__, 2) . '/content';
+            $defaultPath = $contentDir;
         }
         return $defaultPath;
     }

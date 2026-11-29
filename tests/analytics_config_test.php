@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../core/analytics_config.php';
 
+@unlink(dirname(__DIR__) . '/data/analytics/tracking_ids.json');
+
 $failures = 0;
 
 function ac_assert(string $name, bool $ok, string $detail = ''): void

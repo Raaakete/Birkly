@@ -21,7 +21,7 @@ require_once 'session.php';
 // share the same CSRF session as settings.php and other admin APIs.
 birkly_csrf_session_start();
 header('Content-Type: application/json');
-require_once '../core/csrf.php';
+require_once __DIR__ . '/../core/csrf.php';
 
 echo json_encode([
     'status' => 'ok',

@@ -5,17 +5,17 @@ ini_set('log_errors', 1);
 ini_set('error_log', __DIR__ . '/../logs/php_errors.log');
 header('Content-Type: application/json');
 
-require_once '../core/storage/StorageFactory.php';
-require_once '../api/session.php';
+require_once __DIR__ . '/../core/storage/StorageFactory.php';
+require_once __DIR__ . '/session.php';
 require_once 'auth.php';
-require_once '../core/plugins.php';
-require_once '../core/cache.php';
+require_once __DIR__ . '/../core/plugins.php';
+require_once __DIR__ . '/../core/cache.php';
 require_once 'validate.php';
-require_once '../core/csrf.php';
-require_once '../core/collection_schema.php';
-require_once '../core/entry_counts.php';
-require_once '../core/collection_groups.php';
-require_once '../core/entry_slug.php';
+require_once __DIR__ . '/../core/csrf.php';
+require_once __DIR__ . '/../core/collection_schema.php';
+require_once __DIR__ . '/../core/entry_counts.php';
+require_once __DIR__ . '/../core/collection_groups.php';
+require_once __DIR__ . '/../core/entry_slug.php';
 require_once 'log.php';
 
 // Use admin session for content API (must be before auth check)

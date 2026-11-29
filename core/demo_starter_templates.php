@@ -260,7 +260,7 @@ function birkly_demo_install_starter_template(string $templateId, string $projec
     }
 
     $contentRoot = $collectionsReady['path'];
-    $websiteRoot = birkly_public_site_path();
+    $websiteRoot = rtrim($projectRoot, '/\\') . '/' . birkly_public_site_dir();
 
     $removed = [];
     foreach (birkly_demo_all_starter_collection_slugs() as $slug) {

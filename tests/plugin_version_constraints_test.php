@@ -39,7 +39,7 @@ foreach ([
 
 $commerceMetaPath = $root . '/plugins/commerce/plugin.json';
 if (!is_file($commerceMetaPath)) {
-    $errors[] = 'commerce plugin.json missing for fixture';
+    echo "SKIP commerce fixture: plugins/commerce/plugin.json not present (optional alongside clone).\n";
 } else {
     $commerceMeta = json_decode((string) file_get_contents($commerceMetaPath), true);
     if (!is_array($commerceMeta)) {

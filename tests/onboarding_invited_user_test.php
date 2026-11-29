@@ -30,17 +30,17 @@ $userKey = normalizeOnboardingUserKey($email);
 $userFile = $root . '/users/' . $userKey . '_onboarding.json';
 
 try {
-    assert_true('should redirect before init', shouldRedirectToOnboarding($email));
+    assert_true(shouldRedirectToOnboarding($email), 'should redirect before init');
 
     birkly_init_invited_user_onboarding($email);
 
-    assert_true('onboarding file created', is_file($userFile));
+    assert_true(is_file($userFile), 'onboarding file created');
 
     $status = getOnboardingStatus($email);
-    assert_true('wizard marked complete', !empty($status['setup_wizard_completed']));
-    assert_true('invited flag set', !empty($status['invited_user']));
-    assert_true('welcome modal pending', !empty($status['show_welcome_modal']));
-    assert_true('no redirect after init', !shouldRedirectToOnboarding($email));
+    assert_true(!empty($status['setup_wizard_completed']), 'wizard marked complete');
+    assert_true(!empty($status['invited_user']), 'invited flag set');
+    assert_true(!empty($status['show_welcome_modal']), 'welcome modal pending');
+    assert_true(!shouldRedirectToOnboarding($email), 'no redirect after init');
 } finally {
     if (is_file($userFile)) {
         @unlink($userFile);

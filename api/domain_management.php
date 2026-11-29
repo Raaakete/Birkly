@@ -17,8 +17,8 @@ haru_secure_session_start();
 require_once 'auth.php';
 require_once 'domain_auth.php';
 require_once 'validate.php';
-require_once '../core/csrf.php';
-require_once '../core/hosting_detect.php';
+require_once __DIR__ . '/../core/csrf.php';
+require_once __DIR__ . '/../core/hosting_detect.php';
 require_once 'log.php';
 
 $input = sanitize_input(json_decode(file_get_contents('php://input'), true));

@@ -24,7 +24,7 @@ if (!$__cmsMcpNotificationsFunctionsOnly && !headers_sent() && !isset($GLOBALS['
 
 require_once 'auth.php';
 require_once 'storage.php';
-require_once '../core/csrf.php';
+require_once __DIR__ . '/../core/csrf.php';
 require_once __DIR__ . '/../core/notification_broadcast.php';
 require_once __DIR__ . '/../core/plugins/notification_shelf.php';
 

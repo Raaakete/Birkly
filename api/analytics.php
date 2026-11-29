@@ -481,7 +481,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'inline_script') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'create') {
     require_once 'auth.php';
     require_once 'validate.php';
-    require_once '../core/csrf.php';
+    require_once __DIR__ . '/../core/csrf.php';
     
     requireAuth('manage_settings');
     
@@ -549,7 +549,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'create') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'update') {
     require_once 'auth.php';
     require_once 'validate.php';
-    require_once '../core/csrf.php';
+    require_once __DIR__ . '/../core/csrf.php';
     
     requireAuth('manage_settings');
     
@@ -610,7 +610,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'update') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'delete') {
     require_once 'auth.php';
     require_once 'validate.php';
-    require_once '../core/csrf.php';
+    require_once __DIR__ . '/../core/csrf.php';
     
     requireAuth('manage_settings');
     

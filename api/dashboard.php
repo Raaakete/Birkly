@@ -51,7 +51,7 @@ try {
         ob_clean();
     }
     
-    @require_once '../core/plugins.php';
+    @require_once __DIR__ . '/../core/plugins.php';
     
     // Clear output again after each include
     if (ob_get_level() > 0) {

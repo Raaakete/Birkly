@@ -88,7 +88,8 @@ try {
         return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'Remote marketplace unreachable'];
     };
 
-    $signed = birkly_marketplace_release_download('birkly-automation', '1.1.31');
+    $releaseVersion = '1.3.17';
+    $signed = birkly_marketplace_release_download('birkly-automation', $releaseVersion);
     p102_assert(!empty($signed['ok']), 'release lookup should still resolve from the bundled catalog', $errors);
     p102_assert(!empty($signed['signed_url']), 'Hub client should prefer a signed artifact URL', $errors);
     p102_assert(
@@ -105,7 +106,7 @@ try {
     p102_assert($sentLicense, 'stored Hub license should be sent when requesting a signed URL', $errors);
 
     $seen = [];
-    $explicit = birkly_marketplace_release_download('birkly-automation', '1.1.31', 'BIRKLY-EXPLICIT');
+    $explicit = birkly_marketplace_release_download('birkly-automation', $releaseVersion, 'BIRKLY-EXPLICIT');
     $sentExplicit = false;
     foreach ($seen as $call) {
         if (str_contains((string) $call['path'], '/signed-url') && ($call['query']['license_key'] ?? '') === 'BIRKLY-EXPLICIT') {
@@ -117,12 +118,12 @@ try {
     $GLOBALS['birkly_marketplace_mock_handler'] = static function (): array {
         return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'Remote marketplace unreachable'];
     };
-    $anonymous = birkly_marketplace_release_download('birkly-automation', '1.1.31');
+    $anonymous = birkly_marketplace_release_download('birkly-automation', $releaseVersion);
     p102_assert(!empty($anonymous['ok']), 'release lookup should still succeed when the signed URL endpoint is unavailable', $errors);
     p102_assert(empty($anonymous['signed_url']), 'a failed signed URL request must not be marked signed', $errors);
     $anonymousUrl = (string) ($anonymous['download_url'] ?? '');
     p102_assert(
-        str_contains($anonymousUrl, '/api/v1/artifacts/birkly-automation/1.1.31/download') && !str_contains($anonymousUrl, 'sig='),
+        str_contains($anonymousUrl, '/api/v1/artifacts/birkly-automation/' . $releaseVersion . '/download') && !str_contains($anonymousUrl, 'sig='),
         'official download should keep the anonymous URL when signing is unavailable',
         $errors
     );

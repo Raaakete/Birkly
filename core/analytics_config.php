@@ -161,10 +161,18 @@ function birkly_analytics_resolve_tracking_id(string $requestedId): ?string
     }
 
     foreach ($candidates as $candidate) {
-        if (!empty($licenseEnabled[$candidate])) {
+        if (isset($trackingIds[$candidate]) && !empty($trackingIds[$candidate]['enabled'])) {
             return $candidate;
         }
-        if (isset($trackingIds[$candidate]) && !empty($trackingIds[$candidate]['enabled'])) {
+    }
+
+    foreach ($candidates as $candidate) {
+        if (!empty($licenseEnabled[$candidate])) {
+            $apex = birkly_analytics_normalize_domain(preg_replace('/^www\./', '', $candidate) ?? $candidate);
+            if ($apex !== $candidate && isset($trackingIds[$apex]) && !empty($trackingIds[$apex]['enabled'])) {
+                return $apex;
+            }
+
             return $candidate;
         }
     }

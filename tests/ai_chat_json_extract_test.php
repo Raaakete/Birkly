@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/api/ai_helpers.php';
 
-$GLOBALS['__aiChatInternalLibrary'] = true;
+$GLOBALS['__HARU_INTERNAL_CALL'] = true;
 require_once dirname(__DIR__) . '/api/ai_chat.php';
 
 $failures = 0;

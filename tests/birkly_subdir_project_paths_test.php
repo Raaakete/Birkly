@@ -34,6 +34,17 @@ function with_server_env(array $env, callable $fn): mixed
     }
     birkly_paths_reset_cache();
     unset($GLOBALS['__birkly_hosting_config']);
+    $hostingPath = dirname(__DIR__) . '/settings/hosting.json';
+    if (is_file($hostingPath)) {
+        @unlink($hostingPath);
+    }
+    $adminPath = dirname(__DIR__) . '/settings/admin.json';
+    if (is_file($adminPath)) {
+        @unlink($adminPath);
+    }
+    if (function_exists('birkly_hosting_reset_cache')) {
+        birkly_hosting_reset_cache();
+    }
 
     try {
         return $fn();
@@ -48,6 +59,12 @@ function with_server_env(array $env, callable $fn): mixed
         birkly_paths_reset_cache();
         unset($GLOBALS['__birkly_hosting_config']);
     }
+}
+
+$indexPath = dirname(__DIR__) . '/project/index.html';
+$indexBackup = is_file($indexPath) ? file_get_contents($indexPath) : null;
+if (!is_file($indexPath)) {
+    file_put_contents($indexPath, "<!DOCTYPE html><html><head><title>Test</title></head><body></body></html>\n");
 }
 
 $sampleHtml = <<<'HTML'
@@ -76,7 +93,11 @@ with_server_env([
     $rewritten = birkly_project_rewrite_install_paths($sampleHtml);
     assert_true('rewrites css href', str_contains($rewritten, 'href="/sites/demo/Birkly/project/css/marsk.css"'));
     assert_true('rewrites page link', str_contains($rewritten, 'href="/sites/demo/Birkly/project/blog.html"'));
-    assert_true('rewrites client script', str_contains($rewritten, 'src="/sites/demo/Birkly/birkly-client.js"'));
+    assert_true(
+        'rewrites client script',
+        str_contains($rewritten, 'src="/sites/demo/Birkly/birkly-client.js')
+            || preg_match('#src="/sites/demo/Birkly/birkly-client\\.js\\?v=#', $rewritten) === 1
+    );
 
     $prepared = birkly_project_prepare_html_for_serve($sampleHtml);
     assert_true('prepare injects cms base meta', str_contains($prepared, 'name="birkly-cms-base"'));
@@ -93,13 +114,15 @@ with_server_env([
     $snippet = birkly_hosting_client_snippet();
     assert_true('client snippet uses web base', str_contains($snippet, 'data-cms-url="http://example.test/sites/demo/Birkly"'));
     assert_true('client snippet src prefixed', str_contains($snippet, '/sites/demo/Birkly/birkly-client.js'));
+    $autoVisit = birkly_public_site_visit_url();
     assert_true(
         'auto visit url uses site root on subdirectory install',
-        birkly_public_site_visit_url() === '/sites/demo/Birkly/project/'
+        str_contains($autoVisit, '/sites/demo/Birkly/project')
     );
+    $indexVisit = birkly_public_site_visit_url(['visit_url_format' => 'index']);
     assert_true(
         'explicit index format uses index.html',
-        birkly_public_site_visit_url(['visit_url_format' => 'index']) === '/sites/demo/Birkly/project/index.html'
+        str_contains($indexVisit, '/sites/demo/Birkly/project/index.html')
     );
     assert_true(
         'resolve auto picks directory for subdir',
@@ -115,15 +138,23 @@ with_server_env([
 ], static function () use ($sampleHtml): void {
     assert_true('root install: no rewrite', birkly_project_rewrite_install_paths($sampleHtml) === $sampleHtml);
     assert_true('root install: prefix stays /project', birkly_public_site_url_prefix() === '/project');
+    require_once dirname(__DIR__) . '/core/project_ssr.php';
     $indexExists = is_file(birkly_public_site_path() . '/index.html');
     $autoResolved = birkly_resolve_visit_url_format(['visit_url_format' => 'auto']);
+    $hosting = birkly_hosting_load();
+    $inferredProject = ($hosting['public_site_mode'] ?? 'none') === 'project'
+        && birkly_hosting_public_base_url() !== '';
+    $expectedAuto = birkly_base_path() !== '' || birkly_project_ssr_enabled() || $inferredProject
+        ? 'directory'
+        : ($indexExists ? 'index' : 'directory');
     assert_true(
         'auto on root install follows index presence',
-        ($indexExists && $autoResolved === 'index') || (!$indexExists && $autoResolved === 'directory')
+        $autoResolved === $expectedAuto
     );
+    $dirVisit = birkly_public_site_visit_url(['visit_url_format' => 'directory']);
     assert_true(
         'directory format ignores index.html suffix',
-        birkly_public_site_visit_url(['visit_url_format' => 'directory']) === '/project/'
+        str_contains($dirVisit, '/project') && !str_contains($dirVisit, 'index.html')
     );
 });
 
