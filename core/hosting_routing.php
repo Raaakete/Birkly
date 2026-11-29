@@ -84,7 +84,17 @@ function birkly_hosting_serve_file(string $filePath): void
     }
     if ($ext === 'html' || $ext === 'htm') {
         $html = (string) file_get_contents($filePath);
-        echo birkly_project_prepare_html_for_serve($html);
+        $relative = str_replace('\\', '/', ltrim(
+            str_replace(rtrim(birkly_project_root(), '/\\') . '/project/', '', $filePath),
+            '/'
+        ));
+        $templateRelative = '/' . ltrim($relative, '/');
+        birkly_project_set_serve_template_relative_path($templateRelative);
+        try {
+            echo birkly_project_prepare_html_for_serve($html);
+        } finally {
+            birkly_project_set_serve_template_relative_path(null);
+        }
         exit;
     }
     if ($ext === 'txt' && basename($filePath) === 'robots.txt') {
