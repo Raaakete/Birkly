@@ -5,6 +5,7 @@
 
 require_once dirname(__DIR__) . '/marketplace/http.php';
 require_once dirname(__DIR__) . '/birkly_paths.php';
+require_once dirname(__DIR__) . '/storage/safe_path.php';
 
 function birkly_marketplace_ensure_plugins_core(): void
 {
@@ -126,7 +127,7 @@ function birkly_marketplace_plugin_id_from_zip(string $zipPath): ?string
     $pluginId = null;
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $name = $zip->getNameIndex($i);
-        if (!is_string($name) || str_ends_with($name, '/') || basename($name) !== 'plugin.json') {
+        if (!is_string($name) || !birkly_zip_entry_name_is_safe($name) || str_ends_with($name, '/') || basename($name) !== 'plugin.json') {
             continue;
         }
         $content = $zip->getFromIndex($i);
@@ -383,26 +384,27 @@ function birkly_marketplace_extract_plugin_zip(string $zipPath, string $pluginId
         if (birkly_marketplace_should_skip_zip_entry($name)) {
             continue;
         }
-        if (str_contains($name, '..')) {
+        $relative = birkly_zip_entry_relative_path($name, $prefix);
+        if ($relative === null) {
             $zip->close();
             birkly_marketplace_remove_directory($dest);
             if ($preserveBackup !== null && is_dir($preserveBackup)) {
                 @rename($preserveBackup, $dest);
             }
-            return ['ok' => false, 'errors' => ['Unsafe path in zip: ' . $name]];
+            return ['ok' => false, 'errors' => ['Unsafe path in zip: ' . (string) $name]];
         }
 
-        $relative = $prefix !== '' && str_starts_with($name, $prefix)
-            ? substr($name, strlen($prefix))
-            : $name;
-        $relative = ltrim($relative, '/');
-        if ($relative === '') {
-            continue;
+        $target = birkly_path_resolve_under_base($dest, $relative);
+        if ($target === null) {
+            $zip->close();
+            birkly_marketplace_remove_directory($dest);
+            if ($preserveBackup !== null && is_dir($preserveBackup)) {
+                @rename($preserveBackup, $dest);
+            }
+            return ['ok' => false, 'errors' => ['Unsafe path in zip: ' . (string) $name]];
         }
-
-        $target = $dest . '/' . $relative;
         $targetDir = dirname($target);
-        if (!is_dir($targetDir) && !mkdir($targetDir, 0775, true) && !is_dir($targetDir)) {
+        if (!is_dir($targetDir) && !@mkdir($targetDir, 0775, true) && !is_dir($targetDir)) {
             $errors[] = 'Failed to create directory: ' . $relative;
             continue;
         }
@@ -469,10 +471,14 @@ function birkly_marketplace_restore_plugin_runtime_paths(string $backupDir, stri
             continue;
         }
         // Never restore path traversal or VCS noise.
-        if (str_contains($relative, '..') || str_starts_with($relative, '.git')) {
+        $relativeSafe = birkly_path_sanitize_relative($relative);
+        if ($relativeSafe === null || str_starts_with($relativeSafe, '.git')) {
             continue;
         }
-        $target = $destDir . '/' . $relative;
+        $target = birkly_path_resolve_under_base($destDir, $relativeSafe);
+        if ($target === null) {
+            continue;
+        }
         if (file_exists($target) || is_dir($target)) {
             continue;
         }
@@ -511,7 +517,7 @@ function birkly_marketplace_zip_root_prefix(ZipArchive $zip): string
 
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $name = $zip->getNameIndex($i);
-        if (!is_string($name) || $name === '' || birkly_marketplace_should_skip_zip_entry($name)) {
+        if (!is_string($name) || $name === '' || !birkly_zip_entry_name_is_safe($name) || birkly_marketplace_should_skip_zip_entry($name)) {
             continue;
         }
 
@@ -780,7 +786,7 @@ function birkly_marketplace_resolve_theme_id(string $zipPath, string $marketplac
 
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $name = $zip->getNameIndex($i);
-        if (!is_string($name) || str_ends_with($name, '/')) {
+        if (!is_string($name) || !birkly_zip_entry_name_is_safe($name) || str_ends_with($name, '/')) {
             continue;
         }
         if (basename($name) === 'theme.json') {
@@ -845,25 +851,23 @@ function birkly_marketplace_extract_theme_zip(string $zipPath, string $themeId, 
         if (birkly_marketplace_should_skip_zip_entry($name)) {
             continue;
         }
-        if (str_contains($name, '..')) {
+        $relative = birkly_zip_entry_relative_path($name, $prefix);
+        if ($relative === null) {
             $zip->close();
             birkly_marketplace_remove_directory($dest);
-            return ['ok' => false, 'errors' => ['Unsafe path in zip: ' . $name]];
-        }
-
-        $relative = $prefix !== '' && str_starts_with($name, $prefix)
-            ? substr($name, strlen($prefix))
-            : $name;
-        $relative = ltrim($relative, '/');
-        if ($relative === '') {
-            continue;
+            return ['ok' => false, 'errors' => ['Unsafe path in zip: ' . (string) $name]];
         }
 
         if (preg_match('/\.(html|htm|css|js|json|md|svg|png|jpg|jpeg|webp)$/i', $relative)) {
             $hasTemplate = true;
         }
 
-        $target = $dest . '/' . $relative;
+        $target = birkly_path_resolve_under_base($dest, $relative);
+        if ($target === null) {
+            $zip->close();
+            birkly_marketplace_remove_directory($dest);
+            return ['ok' => false, 'errors' => ['Unsafe path in zip: ' . (string) $name]];
+        }
         $targetDir = dirname($target);
         if (!is_dir($targetDir)) {
             mkdir($targetDir, 0755, true);

@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/public_read.php';
+require_once __DIR__ . '/entry_slug.php';
 require_once __DIR__ . '/page_bundle_helpers.php';
 require_once __DIR__ . '/page_bundle_template_functions.php';
 require_once __DIR__ . '/site_domain.php';
@@ -17,6 +18,9 @@ require_once __DIR__ . '/fieldtype_presentation.php';
 function birkly_page_bundle_collection_allowed(string $collectionSlug, array $options = [], $storage = null): bool {
     if ($collectionSlug === '' || $collectionSlug === 'site_elements') {
         return true;
+    }
+    if (!birkly_validate_content_slug($collectionSlug)) {
+        return false;
     }
     // Project SSR is a trusted server-side path: it only reads published entries
     // via public_read helpers and must not depend on browser Origin / domain auth.

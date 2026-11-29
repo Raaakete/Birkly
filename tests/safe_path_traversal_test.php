@@ -13,6 +13,10 @@ require_once $root . '/core/project_site_filesystem.php';
 require_once $root . '/core/media_storage.php';
 require_once $root . '/core/backup.php';
 require_once $root . '/core/community_user_files.php';
+require_once $root . '/core/marketplace/install.php';
+require_once $root . '/core/marketplace/template_pack.php';
+require_once $root . '/core/ops_starters_client.php';
+require_once $root . '/core/feedback_attachments.php';
 
 $failures = 0;
 
@@ -90,6 +94,94 @@ $entriesDir = $tmp . '/community';
 @mkdir($entriesDir, 0755, true);
 sp_assert('community user id rejects traversal', community_users_entry_file($entriesDir, '../secret') === null);
 
+sp_assert('zip helper rejects encoded traversal entry', !birkly_zip_entry_name_is_safe('pack/..%2fevil.php'));
+sp_assert('zip helper allows normal entry', birkly_zip_entry_name_is_safe('pack/collections/blog/x.json'));
+
+$zipMake = static function (string $zipPath, array $entries): bool {
+    if (!class_exists('ZipArchive')) {
+        return false;
+    }
+    $zip = new ZipArchive();
+    if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        return false;
+    }
+    foreach ($entries as $name => $body) {
+        $zip->addFromString($name, $body);
+    }
+    $zip->close();
+    return true;
+};
+
+$pluginBody = '{"id":"traversal-test","name":"Traversal Test"}';
+$pluginPhp = "<?php\n";
+$pluginsTmp = sys_get_temp_dir() . '/birkly-plg-' . bin2hex(random_bytes(3));
+@mkdir($pluginsTmp, 0775, true);
+$evilParent = dirname($pluginsTmp) . '/zip-slip-evil-' . bin2hex(random_bytes(2)) . '.php';
+@unlink($evilParent);
+$pluginZip = $pluginsTmp . '/plugin.zip';
+if ($zipMake($pluginZip, [
+    'traversal-test/plugin.json' => $pluginBody,
+    'traversal-test/plugin.php' => $pluginPhp,
+    'traversal-test/../evil.php' => '<?php',
+])) {
+    $extract = birkly_marketplace_extract_plugin_zip($pluginZip, 'traversal-test', true);
+    sp_assert('plugin zip extract rejects traversal entry', ($extract['ok'] ?? true) === false);
+    sp_assert('plugin zip extract did not write outside plugins root', !is_file($evilParent));
+}
+
+$packZip = $pluginsTmp . '/pack.zip';
+$manifest = json_encode([
+    'id' => 'demo-pack',
+    'version' => '1.0.0',
+    'collections' => ['blog'],
+], JSON_THROW_ON_ERROR);
+if ($zipMake($packZip, [
+    'manifest.json' => $manifest,
+    'collections/blog/collection.json' => '{"slug":"blog"}',
+    'project/index.html' => '<html></html>',
+    '../evil-pack.php' => 'x',
+])) {
+    $validation = birkly_marketplace_validate_template_pack_zip($packZip);
+    sp_assert('template pack zip validation rejects traversal', ($validation['ok'] ?? true) === false);
+}
+
+$starterRoot = sys_get_temp_dir() . '/birkly-starter-' . bin2hex(random_bytes(3));
+@mkdir($starterRoot . '/content/collections', 0775, true);
+@mkdir($starterRoot . '/project/site', 0775, true);
+$starterZip = $pluginsTmp . '/starter.zip';
+if ($zipMake($starterZip, [
+    'manifest.json' => $manifest,
+    'collections/blog/collection.json' => '{"slug":"blog"}',
+    'project/index.html' => '<html></html>',
+    'project/..%2f..%2fevil-starter.php' => 'x',
+])) {
+    $starter = birkly_ops_extract_starter_zip($starterZip, $starterRoot, ['include_demo_entries' => false]);
+    $starterErrors = implode("\n", $starter['errors'] ?? []);
+    sp_assert('starter zip extract records unsafe entry', str_contains($starterErrors, 'Unsafe'));
+    sp_assert(
+        'starter zip did not write traversal file',
+        !is_file(dirname($starterRoot) . '/evil-starter.php')
+    );
+}
+
+if (class_exists('ZipArchive') && $zipMake($pluginsTmp . '/unsafe-only.zip', ['../only-evil.php' => 'x'])) {
+    $z = new ZipArchive();
+    if ($z->open($pluginsTmp . '/unsafe-only.zip') === true) {
+        sp_assert('zip archive unsafe detector', birkly_zip_archive_entries_safe($z) === false);
+        $z->close();
+    }
+}
+
+$fbDir = feedback_attachments_dir('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+@mkdir($fbDir, 0755, true);
+$stored = 'safe.bin';
+file_put_contents($fbDir . '/' . $stored, 'x');
+$fbPayload = feedback_relay_attachments_payload('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', [
+    ['stored_name' => '../secret', 'mime' => 'image/png', 'size' => 1],
+    ['stored_name' => $stored, 'mime' => 'image/png', 'size' => 1],
+]);
+sp_assert('feedback relay ignores traversal stored_name', count($fbPayload) === 1);
+
 // Symlink escape under project/
 $linkTarget = $tmp . '/settings';
 $linkPath = $tmp . '/project/pages/evil-link.html';
@@ -157,6 +249,13 @@ function sp_rmtree(string $dir): void
     rmdir($dir);
 }
 sp_rmtree($tmp);
+if (is_dir($pluginsTmp)) {
+    sp_rmtree($pluginsTmp);
+}
+if (is_dir($starterRoot)) {
+    sp_rmtree($starterRoot);
+}
+@unlink($evilParent);
 
 if ($failures > 0) {
     fwrite(STDERR, "safe_path_traversal_test: {$failures} failure(s)\n");

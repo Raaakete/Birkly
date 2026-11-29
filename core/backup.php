@@ -6,6 +6,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/storage/safe_path.php';
+
 /**
  * @return list<string>
  */
@@ -20,34 +22,21 @@ function birkly_backup_trees(): array
 function birkly_backup_entry_relative(string $name): ?string
 {
     $name = str_replace('\\', '/', $name);
-    if ($name === '' || str_contains($name, "\0")) {
-        return null;
-    }
-    if (str_starts_with($name, '/') || preg_match('#^[A-Za-z]:#', $name) === 1) {
-        return null;
-    }
-    while (str_starts_with($name, './')) {
-        $name = substr($name, 2);
-    }
     $name = ltrim($name, '/');
-    $name = rtrim($name, '/');
-    if ($name === '') {
+    if (str_ends_with($name, '/')) {
+        $name = rtrim($name, '/');
+    }
+    $sanitized = birkly_path_sanitize_relative($name);
+    if ($sanitized === null) {
         return null;
     }
 
-    $parts = explode('/', $name);
-    $clean = [];
-    foreach ($parts as $part) {
-        if ($part === '' || $part === '.' || $part === '..') {
-            return null;
-        }
-        $clean[] = $part;
-    }
-    if (!in_array($clean[0], birkly_backup_trees(), true)) {
+    $parts = explode('/', $sanitized);
+    if (!in_array($parts[0] ?? '', birkly_backup_trees(), true)) {
         return null;
     }
 
-    return implode('/', $clean);
+    return $sanitized;
 }
 
 function birkly_backup_zip_entry_is_link(ZipArchive $zip, int $index): bool

@@ -5,6 +5,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/storage/safe_path.php';
+
 const FEEDBACK_ATTACHMENT_MAX_COUNT = 5;
 const FEEDBACK_ATTACHMENT_MAX_BYTES = 5242880;
 const FEEDBACK_RELAY_ATTACHMENT_MAX_BYTES = 1572864;
@@ -143,8 +145,8 @@ function feedback_relay_attachments_payload(string $feedbackId, array $attachmen
         if ($stored === '' || preg_match('/[^a-zA-Z0-9._-]/', $stored)) {
             continue;
         }
-        $path = $dir . '/' . $stored;
-        if (!is_file($path)) {
+        $path = birkly_path_resolve_under_base($dir, $stored);
+        if ($path === null || !is_file($path)) {
             continue;
         }
         $size = (int) ($att['size'] ?? filesize($path));

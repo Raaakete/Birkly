@@ -15,6 +15,8 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__) . '/storage/safe_path.php';
+
 /**
  * @return list<string>
  */
@@ -57,8 +59,8 @@ function birkly_marketplace_api_pack_options(array $input): array
  */
 function birkly_marketplace_template_pack_is_protected_path(string $relativePath): bool
 {
-    $relativePath = ltrim(str_replace('\\', '/', $relativePath), '/');
-    if ($relativePath === '' || str_contains($relativePath, '..')) {
+    $relativePath = birkly_path_sanitize_relative(ltrim(str_replace('\\', '/', $relativePath), '/'));
+    if ($relativePath === null || $relativePath === '') {
         return false;
     }
     if (str_starts_with($relativePath, 'project/')) {
@@ -73,8 +75,8 @@ function birkly_marketplace_template_pack_is_protected_path(string $relativePath
  */
 function birkly_marketplace_template_pack_disk_path(string $projectRoot, string $packRelative): ?string
 {
-    $packRelative = ltrim(str_replace('\\', '/', $packRelative), '/');
-    if ($packRelative === '' || str_contains($packRelative, '..')) {
+    $packRelative = birkly_path_sanitize_relative(ltrim(str_replace('\\', '/', $packRelative), '/'));
+    if ($packRelative === null || $packRelative === '') {
         return null;
     }
     if (!function_exists('birkly_content_collections_dir')) {
@@ -85,18 +87,19 @@ function birkly_marketplace_template_pack_disk_path(string $projectRoot, string 
     }
 
     if (str_starts_with($packRelative, 'project/')) {
-        $rel = substr($packRelative, strlen('project/'));
-        if ($rel === '') {
+        $rel = birkly_path_sanitize_relative(substr($packRelative, strlen('project/')));
+        if ($rel === null || $rel === '') {
             return null;
         }
-        return rtrim($projectRoot, '/\\') . '/' . birkly_public_site_dir() . '/' . $rel;
+        $siteRoot = rtrim($projectRoot, '/\\') . '/' . birkly_public_site_dir();
+        return birkly_path_resolve_under_base($siteRoot, $rel);
     }
     if (str_starts_with($packRelative, 'collections/')) {
-        $rel = substr($packRelative, strlen('collections/'));
-        if ($rel === '') {
+        $rel = birkly_path_sanitize_relative(substr($packRelative, strlen('collections/')));
+        if ($rel === null || $rel === '') {
             return null;
         }
-        return birkly_content_collections_dir($projectRoot) . '/' . $rel;
+        return birkly_path_resolve_under_base(birkly_content_collections_dir($projectRoot), $rel);
     }
 
     return null;
@@ -130,17 +133,11 @@ function birkly_marketplace_template_pack_enumerate_zip_files(string $zipPath, s
             continue;
         }
         $normalized = str_replace('\\', '/', $name);
-        if (str_contains($normalized, '..') || str_ends_with($normalized, '/')) {
-            continue;
-        }
         if (function_exists('birkly_marketplace_should_skip_zip_entry') && birkly_marketplace_should_skip_zip_entry($normalized)) {
             continue;
         }
-        $relative = $prefix !== '' && str_starts_with($normalized, $prefix)
-            ? substr($normalized, strlen($prefix))
-            : $normalized;
-        $relative = ltrim($relative, '/');
-        if ($relative === '' || $relative === 'manifest.json') {
+        $relative = birkly_zip_entry_relative_path($name, $prefix);
+        if ($relative === null || $relative === 'manifest.json') {
             continue;
         }
         if (str_starts_with($relative, 'collections/') || str_starts_with($relative, 'project/')) {
@@ -157,8 +154,8 @@ function birkly_marketplace_template_pack_enumerate_zip_files(string $zipPath, s
  */
 function birkly_marketplace_template_pack_zip_file_contents(string $zipPath, string $packRelative, string $prefix = ''): ?string
 {
-    $packRelative = ltrim(str_replace('\\', '/', $packRelative), '/');
-    if ($packRelative === '' || str_contains($packRelative, '..') || !is_file($zipPath)) {
+    $packRelative = birkly_path_sanitize_relative(ltrim(str_replace('\\', '/', $packRelative), '/'));
+    if ($packRelative === null || $packRelative === '' || !is_file($zipPath)) {
         return null;
     }
     $zip = new ZipArchive();
@@ -481,8 +478,11 @@ function birkly_marketplace_template_pack_zip_prefix(ZipArchive $zip): string
         if (!is_string($name) || $name === '' || (function_exists('birkly_marketplace_should_skip_zip_entry') && birkly_marketplace_should_skip_zip_entry($name))) {
             continue;
         }
+        if (!birkly_zip_entry_name_is_safe($name)) {
+            continue;
+        }
         $trimmed = rtrim(str_replace('\\', '/', $name), '/');
-        if ($trimmed === '' || str_contains($trimmed, '..')) {
+        if ($trimmed === '') {
             continue;
         }
         if ($trimmed === 'manifest.json') {
@@ -612,19 +612,15 @@ function birkly_marketplace_validate_template_pack_zip(string $zipPath): array
         if (!is_string($name) || $name === '') {
             continue;
         }
-        $normalized = str_replace('\\', '/', $name);
-        if (str_contains($normalized, '..')) {
-            $zip->close();
-            return ['ok' => false, 'errors' => ['Unsafe path in zip (path traversal): ' . $normalized]];
-        }
-        if (function_exists('birkly_marketplace_should_skip_zip_entry') && birkly_marketplace_should_skip_zip_entry($normalized)) {
+        $relative = birkly_zip_entry_relative_path($name, $prefix);
+        if ($relative === null) {
+            if (!birkly_zip_entry_name_is_safe((string) $name)) {
+                $zip->close();
+                return ['ok' => false, 'errors' => ['Unsafe path in zip (path traversal): ' . str_replace('\\', '/', (string) $name)]];
+            }
             continue;
         }
-        $relative = $prefix !== '' && str_starts_with($normalized, $prefix)
-            ? substr($normalized, strlen($prefix))
-            : $normalized;
-        $relative = ltrim($relative, '/');
-        if ($relative === '' || str_ends_with($relative, '/')) {
+        if (function_exists('birkly_marketplace_should_skip_zip_entry') && birkly_marketplace_should_skip_zip_entry($relative)) {
             continue;
         }
         if (str_starts_with($relative, 'collections/')) {
@@ -1365,8 +1361,8 @@ function birkly_marketplace_resolve_template_pack_zip_for_slug(string $slug, arr
  */
 function birkly_marketplace_reset_template_pack_file(string $slug, string $packRelativePath, array $options = []): array
 {
-    $packRelativePath = ltrim(str_replace('\\', '/', $packRelativePath), '/');
-    if ($packRelativePath === '' || str_contains($packRelativePath, '..')) {
+    $packRelativePath = birkly_path_sanitize_relative(ltrim(str_replace('\\', '/', $packRelativePath), '/'));
+    if ($packRelativePath === null || $packRelativePath === '') {
         return ['ok' => false, 'errors' => ['Invalid pack file path'], 'code' => 'invalid_path'];
     }
     if (!birkly_marketplace_template_pack_is_protected_path($packRelativePath)

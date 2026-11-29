@@ -215,14 +215,19 @@ class BirklyVersion {
 
     private static function findZipCmsPrefix(ZipArchive $zip): ?string
     {
+        require_once __DIR__ . '/storage/safe_path.php';
+        if (!birkly_zip_archive_entries_safe($zip)) {
+            return null;
+        }
+
         if ($zip->locateName('index.php') !== false && $zip->locateName('admin/index.php') !== false) {
             return '';
         }
 
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $name = $zip->getNameIndex($i);
-            if (!is_string($name)) {
-                continue;
+            if (!is_string($name) || !birkly_zip_entry_name_is_safe($name)) {
+                return null;
             }
             $name = self::normalizeZipEntryPath($name);
             if (!preg_match('#^([^/]+)/index\.php$#', $name, $m)) {
@@ -799,6 +804,12 @@ class BirklyVersion {
             return false;
         }
 
+        require_once __DIR__ . '/storage/safe_path.php';
+        if (!birkly_zip_archive_entries_safe($zip)) {
+            $zip->close();
+            return false;
+        }
+
         $prefix = self::findZipCmsPrefix($zip);
         if ($prefix === null) {
             $zip->close();
@@ -860,6 +871,12 @@ class BirklyVersion {
             if ($prefix === null) {
                 $zip->close();
                 return ['error' => 'CMS files not found in update package'];
+            }
+
+            require_once __DIR__ . '/storage/safe_path.php';
+            if (!birkly_zip_archive_entries_safe($zip)) {
+                $zip->close();
+                return ['error' => 'Unsafe path in update package'];
             }
 
             $tempExtractDir = sys_get_temp_dir() . '/birkly-extract-' . uniqid();

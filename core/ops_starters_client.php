@@ -457,8 +457,9 @@ function birkly_ops_extract_starter_zip(string $zipPath, string $projectRoot, ar
         if (!is_string($skipPath) || $skipPath === '') {
             continue;
         }
-        $normalizedSkip = ltrim(str_replace('\\', '/', $skipPath), '/');
-        if ($normalizedSkip !== '' && !str_contains($normalizedSkip, '..')) {
+        require_once __DIR__ . '/storage/safe_path.php';
+        $normalizedSkip = birkly_path_sanitize_relative(ltrim(str_replace('\\', '/', $skipPath), '/'));
+        if ($normalizedSkip !== null && $normalizedSkip !== '') {
             $skipPackPaths[$normalizedSkip] = true;
         }
     }
@@ -514,22 +515,18 @@ function birkly_ops_extract_starter_zip(string $zipPath, string $projectRoot, ar
     $writtenPaths = [];
     $skippedPaths = [];
 
+    require_once __DIR__ . '/storage/safe_path.php';
+
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $name = (string) $zip->getNameIndex($i);
-        $normalized = str_replace('\\', '/', $name);
-        if (str_contains($normalized, '..')) {
-            $errors[] = 'Unsafe path in zip: ' . $normalized;
+        $relativeName = birkly_zip_entry_relative_path($name, $zipPrefix);
+        if ($relativeName === null) {
+            if (!birkly_zip_entry_name_is_safe($name)) {
+                $errors[] = 'Unsafe path in zip: ' . str_replace('\\', '/', $name);
+            }
             continue;
         }
-        if (str_ends_with($normalized, '/')) {
-            continue;
-        }
-
-        $relativeName = $zipPrefix !== '' && str_starts_with($normalized, $zipPrefix)
-            ? substr($normalized, strlen($zipPrefix))
-            : $normalized;
-        $relativeName = ltrim($relativeName, '/');
-        if ($relativeName === '' || $relativeName === 'manifest.json') {
+        if ($relativeName === 'manifest.json') {
             continue;
         }
 
@@ -549,7 +546,8 @@ function birkly_ops_extract_starter_zip(string $zipPath, string $projectRoot, ar
 
         if (str_starts_with($relativeName, 'collections/')) {
             $relative = substr($relativeName, strlen('collections/'));
-            if ($relative === '' || str_contains($relative, '..')) {
+            $relative = birkly_path_sanitize_relative($relative);
+            if ($relative === null || $relative === '') {
                 continue;
             }
             // P53-M6: demo/sample entries are opt-in — skip collections/*/entries/**
@@ -561,16 +559,14 @@ function birkly_ops_extract_starter_zip(string $zipPath, string $projectRoot, ar
                 }
                 continue;
             }
-            $dest = $contentRoot . '/' . $relative;
-            $realContentRoot = realpath($contentRoot) ?: $contentRoot;
+            $dest = birkly_path_resolve_under_base($contentRoot, $relative);
+            if ($dest === null) {
+                $errors[] = 'Refusing path outside collections: ' . $relative;
+                continue;
+            }
             $destDir = dirname($dest);
             if (!is_dir($destDir) && !@mkdir($destDir, 0775, true)) {
                 $errors[] = 'Cannot create directory ' . $destDir;
-                continue;
-            }
-            $resolvedDest = realpath($destDir);
-            if ($resolvedDest === false || !str_starts_with($resolvedDest, rtrim($realContentRoot, '/\\'))) {
-                $errors[] = 'Refusing path outside collections: ' . $relative;
                 continue;
             }
             $contents = $zip->getFromIndex($i);
@@ -590,19 +586,18 @@ function birkly_ops_extract_starter_zip(string $zipPath, string $projectRoot, ar
 
         if (str_starts_with($relativeName, 'project/')) {
             $relative = substr($relativeName, strlen('project/'));
-            if ($relative === '' || str_contains($relative, '..')) {
+            $relative = birkly_path_sanitize_relative($relative);
+            if ($relative === null || $relative === '') {
                 continue;
             }
-            $dest = $projectSiteRoot . '/' . $relative;
+            $dest = birkly_path_resolve_under_base($projectSiteRoot, $relative);
+            if ($dest === null) {
+                $errors[] = 'Refusing path outside project: ' . $relative;
+                continue;
+            }
             $destDir = dirname($dest);
             if (!is_dir($destDir) && !@mkdir($destDir, 0775, true)) {
                 $errors[] = 'Cannot create directory ' . $destDir;
-                continue;
-            }
-            $realProjectRoot = realpath($projectSiteRoot) ?: $projectSiteRoot;
-            $resolvedDest = realpath($destDir);
-            if ($resolvedDest === false || !str_starts_with($resolvedDest, rtrim($realProjectRoot, '/\\'))) {
-                $errors[] = 'Refusing path outside project: ' . $relative;
                 continue;
             }
             $contents = $zip->getFromIndex($i);
