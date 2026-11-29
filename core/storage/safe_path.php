@@ -107,3 +107,76 @@ function birkly_storage_resolve_relative_path(string $basePath, string $relative
 
     return $resolved;
 }
+
+/**
+ * Whether a zip archive entry name is safe to read or extract (files or directory markers).
+ */
+function birkly_zip_entry_name_is_safe(string $entryName): bool
+{
+    if ($entryName === '' || str_contains($entryName, "\0")) {
+        return false;
+    }
+
+    $normalized = str_replace('\\', '/', $entryName);
+    if (str_ends_with($normalized, '/')) {
+        $normalized = rtrim($normalized, '/');
+        if ($normalized === '') {
+            return true;
+        }
+    }
+
+    return birkly_path_sanitize_relative($normalized) !== null;
+}
+
+/**
+ * Returns false when any archive entry name is unsafe (zip-slip / traversal).
+ */
+function birkly_zip_archive_entries_safe(ZipArchive $zip): bool
+{
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $name = $zip->getNameIndex($i);
+        if (!is_string($name) || !birkly_zip_entry_name_is_safe($name)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Pack-relative file path within a zip, after an optional wrapper prefix.
+ *
+ * @return string|null Sanitized relative path, or null for directories / unsafe names
+ */
+function birkly_zip_entry_relative_path(string $entryName, string $prefix = ''): ?string
+{
+    if (!birkly_zip_entry_name_is_safe($entryName)) {
+        return null;
+    }
+
+    $normalized = str_replace('\\', '/', $entryName);
+    if (str_ends_with($normalized, '/')) {
+        return null;
+    }
+
+    if ($prefix !== '') {
+        $prefix = str_replace('\\', '/', $prefix);
+        if (!str_ends_with($prefix, '/')) {
+            $prefix .= '/';
+        }
+        if (!str_starts_with($normalized, $prefix)) {
+            $relative = $normalized;
+        } else {
+            $relative = substr($normalized, strlen($prefix));
+        }
+    } else {
+        $relative = $normalized;
+    }
+
+    $relative = ltrim($relative, '/');
+    if ($relative === '') {
+        return null;
+    }
+
+    return birkly_path_sanitize_relative($relative);
+}
