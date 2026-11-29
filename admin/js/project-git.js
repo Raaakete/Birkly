@@ -632,9 +632,9 @@
     function pullPreview() {
         setBusy(true);
         request('pull_preview', {}).then(function (result) {
+            endPreviewBusy();
             state.data = result.data || state.data;
             render();
-            endPreviewBusy();
 
             var data = result.data || {};
             if (data.conflict) {
@@ -664,6 +664,8 @@
         }).catch(function (error) {
             setBusy(false);
             toast(error.message || 'Pull preview failed', 'error');
+        }).finally(function () {
+            endPreviewBusy();
         });
     }
 
@@ -690,6 +692,8 @@
             );
             bindClick('project-git-error-dismiss', hidePanel);
             toast(error.message || 'Pull failed', 'error');
+        }).finally(function () {
+            setBusy(false);
         });
     }
 
