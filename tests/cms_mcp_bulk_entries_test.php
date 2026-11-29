@@ -34,4 +34,21 @@ $read = cms_mcp_read_json_body();
 assert_true('MCP json input readable', ($read['ids'][0] ?? '') === 'abc123');
 unset($GLOBALS['__CMS_MCP_JSON_INPUT']);
 
+$root = dirname(__DIR__);
+require_once $root . '/core/cms_mcp_admin.php';
+
+$aiUser = ['id' => 'mcp-bulk-test', 'role' => 'admin', 'email' => 'admin@test.local', 'name' => 'Admin'];
+$GLOBALS['__CMS_MCP_DISPATCH'] = true;
+$entryIdsPayload = [
+    'collection' => 'mcp-bulk-fixture-' . bin2hex(random_bytes(3)),
+    'action' => 'publish',
+    'entry_ids' => ['entry-a', 'entry-b'],
+];
+$bulkDispatch = cms_mcp_dispatch_admin('entries.bulk', $entryIdsPayload, $aiUser);
+assert_true(
+    'MCP entries.bulk dispatch accepts entry_ids',
+    ($bulkDispatch['status'] ?? '') === 'error'
+        && stripos((string) ($bulkDispatch['message'] ?? ''), 'collection') !== false
+);
+
 fwrite(STDOUT, "OK\n");
