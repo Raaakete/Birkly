@@ -86,15 +86,17 @@ if ($file && birkly_resolved_path_is_inside_root($file, $root) && is_file($file)
     exit;
 }
 
-// Redirect /admin to /admin/index.php (not index.html - we use PHP for admin)
+// Redirect /admin to /admin/index.php (relative Location keeps non-default ports)
 if ($uri === '/admin' || $uri === '/admin/') {
-    header('Location: ' . birkly_hosting_admin_url('dashboard'), true, 302);
+    require_once __DIR__ . '/core/hosting_urls.php';
+    header('Location: ' . birkly_hosting_admin_redirect_path('dashboard'), true, 302);
     exit;
 }
 
 // Fallback for /admin - redirect to PHP admin panel
 if (preg_match('#^/admin($|/)#', $_SERVER['REQUEST_URI'] ?? '')) {
-    header('Location: ' . birkly_hosting_admin_url('dashboard'), true, 302);
+    require_once __DIR__ . '/core/hosting_urls.php';
+    header('Location: ' . birkly_hosting_admin_redirect_path('dashboard'), true, 302);
     exit;
 }
 

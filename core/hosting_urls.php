@@ -1109,56 +1109,53 @@ function birkly_hosting_build_url_from_request(): string
 }
 
 /**
- * When settings store http://localhost (default port) but the browser used
- * http://localhost:8080, keep the live request port on same-host redirects.
+ * Relative admin URL for same-origin HTTP redirects (preserves Host port, subdir installs).
  */
-function birkly_hosting_merge_request_port_into_url(string $url): string
+function birkly_hosting_admin_redirect_path(string $page = 'dashboard', array $params = []): string
 {
-    if ($url === '' || preg_match('#^/#', $url)) {
-        return $url;
+    require_once __DIR__ . '/birkly_paths.php';
+
+    return birkly_admin_url($page, $params);
+}
+
+/**
+ * True when an absolute redirect URL targets this install's admin index (any host).
+ */
+function birkly_hosting_redirect_targets_install_admin(string $absoluteUrl, string $page = 'dashboard'): bool
+{
+    if ($absoluteUrl === '' || $absoluteUrl[0] === '/') {
+        return false;
     }
 
-    $request = birkly_hosting_request_origin_url();
-    if ($request === '') {
-        return $url;
+    $parts = parse_url($absoluteUrl);
+    if (!is_array($parts)) {
+        return false;
     }
 
-    $req = parse_url($request);
-    $cfg = parse_url($url);
-    if (!is_array($req) || !is_array($cfg) || empty($cfg['host'])) {
-        return $url;
+    $path = (string) ($parts['path'] ?? '');
+    if ($path === '') {
+        return false;
     }
 
-    $reqHost = birkly_normalize_host((string) ($req['host'] ?? ''));
-    $cfgHost = birkly_normalize_host((string) ($cfg['host'] ?? ''));
-    if ($reqHost === '' || $reqHost !== $cfgHost) {
-        return $url;
+    $query = [];
+    if (!empty($parts['query'])) {
+        parse_str((string) $parts['query'], $query);
     }
 
-    $reqScheme = strtolower((string) ($req['scheme'] ?? 'http'));
-    $cfgScheme = strtolower((string) ($cfg['scheme'] ?? 'http'));
-    if ($reqScheme !== $cfgScheme) {
-        return $url;
+    $expectedPath = parse_url(birkly_hosting_admin_redirect_path($page), PHP_URL_PATH);
+    $expectedPath = is_string($expectedPath) ? $expectedPath : '';
+    if ($expectedPath !== '' && !str_ends_with(rtrim($path, '/'), rtrim($expectedPath, '/'))) {
+        if (!str_contains($path, '/admin/index.php')) {
+            return false;
+        }
     }
 
-    $reqPort = isset($req['port']) ? (int) $req['port'] : ($reqScheme === 'https' ? 443 : 80);
-    $cfgPort = isset($cfg['port']) ? (int) $cfg['port'] : ($cfgScheme === 'https' ? 443 : 80);
-    if ($reqPort === $cfgPort) {
-        return $url;
+    $pageParam = (string) ($query['page'] ?? '');
+    if ($pageParam === '') {
+        $pageParam = 'dashboard';
     }
 
-    if (in_array($reqPort, [80, 443], true)) {
-        return $url;
-    }
-    if (!in_array($cfgPort, [80, 443], true)) {
-        return $url;
-    }
-
-    $path = isset($cfg['path']) ? (string) $cfg['path'] : '';
-    $query = isset($cfg['query']) ? '?' . $cfg['query'] : '';
-    $fragment = isset($cfg['fragment']) ? '#' . $cfg['fragment'] : '';
-
-    return $cfgScheme . '://' . $cfgHost . ':' . $reqPort . $path . $query . $fragment;
+    return $pageParam === $page;
 }
 
 /**
@@ -1445,11 +1442,11 @@ function birkly_request_host_role(): string
 function birkly_cms_base_url(): string
 {
     $config = birkly_hosting_load();
-    $base = $config['cms_base_url'] !== ''
-        ? (string) $config['cms_base_url']
-        : birkly_hosting_build_url_from_request();
+    if ($config['cms_base_url'] !== '') {
+        return (string) $config['cms_base_url'];
+    }
 
-    return birkly_hosting_merge_request_port_into_url($base);
+    return birkly_hosting_build_url_from_request();
 }
 
 /**
