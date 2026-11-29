@@ -105,8 +105,8 @@ $publishedOnly = birkly_sub_entries_for_reader([
     ['id' => 'b', 'body' => 'no status'],
 ], false);
 se_assert(
-    'missing sub-entry status stays public when path is valid',
-    count($publishedOnly) === 2
+    'missing sub-entry status is not public for anonymous reader',
+    count($publishedOnly) === 1 && ($publishedOnly[0]['id'] ?? '') === 'a'
 );
 
 $smartSrc = (string) file_get_contents($root . '/api/smart404.php');
