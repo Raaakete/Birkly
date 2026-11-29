@@ -24,7 +24,12 @@ se_assert('published is public', birkly_sub_entry_status_is_public(['status' => 
 
 $tmp = sys_get_temp_dir() . '/birkly-se-status-' . bin2hex(random_bytes(3));
 $prevRoot = $GLOBALS['__birkly_project_root'] ?? null;
+$prevData = getenv('BIRKLY_DATA');
 $GLOBALS['__birkly_project_root'] = $tmp;
+@mkdir($tmp . '/data', 0755, true);
+putenv('BIRKLY_DATA=' . $tmp . '/data');
+require_once dirname(__DIR__) . '/core/birkly_data_paths.php';
+birkly_data_paths_reset_cache();
 $flagPath = birkly_sub_entry_status_migration_flag_path();
 if (is_file($flagPath)) {
     @unlink($flagPath);
@@ -48,6 +53,12 @@ if ($prevRoot !== null) {
 } else {
     unset($GLOBALS['__birkly_project_root']);
 }
+if ($prevData !== false) {
+    putenv($prevData === '' ? 'BIRKLY_DATA' : 'BIRKLY_DATA=' . $prevData);
+} else {
+    putenv('BIRKLY_DATA');
+}
+birkly_data_paths_reset_cache();
 
 function se_rmtree(string $dir): void
 {
