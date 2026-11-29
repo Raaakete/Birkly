@@ -45,6 +45,17 @@ assert_same(
     birkly_public_submit_coerce_string_list_field($field, ['design', 'development', 'unknown'])
 );
 
+// PHP form POST name="services[]" yields $_POST['services'] => list<string>
+$postStyle = ['services' => ['a', 'b']];
+$fromBracketNames = birkly_public_submit_coerce_string_list_field(
+    ['name' => 'services', 'type' => 'multiselect', 'options' => [
+        ['value' => 'a', 'label' => 'A'],
+        ['value' => 'b', 'label' => 'B'],
+    ]],
+    $postStyle['services'] ?? []
+);
+assert_same('services[]=a&services[]=b style array', ['a', 'b'], $fromBracketNames);
+
 assert_same(
     'comma-separated payload',
     ['design', 'development'],
