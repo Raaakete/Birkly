@@ -98,6 +98,44 @@ try {
     p102_assert(empty($absResult['ok']), 'an absolute path should be rejected', $errors);
     p102_assert(!is_file('/tmp/p102-absolute.txt'), 'absolute path must not be written', $errors);
 
+    $symlinkRoot = $tmp . '/symlink-layout';
+    $dataRoot = $symlinkRoot . '/data';
+    $cmsRoot = $symlinkRoot . '/cms';
+    mkdir($dataRoot . '/content/pages', 0755, true);
+    file_put_contents($dataRoot . '/content/pages/docker.json', '{"title":"Docker"}');
+    mkdir($cmsRoot, 0755, true);
+    symlink($dataRoot . '/content', $cmsRoot . '/content');
+    symlink($dataRoot . '/users', $cmsRoot . '/users');
+    mkdir($dataRoot . '/users', 0755, true);
+    file_put_contents($dataRoot . '/users/u.json', '{"id":"u"}');
+    symlink($dataRoot . '/media', $cmsRoot . '/media');
+    mkdir($dataRoot . '/media', 0755, true);
+    file_put_contents($dataRoot . '/media/m.txt', 'm');
+    symlink($dataRoot . '/settings', $cmsRoot . '/settings');
+    mkdir($dataRoot . '/settings', 0755, true);
+    file_put_contents($dataRoot . '/settings/s.json', '{"s":1}');
+
+    $dockerZip = $tmp . '/docker-backup.zip';
+    $dockerCreated = birkly_backup_create_zip($cmsRoot, $dockerZip);
+    p102_assert(!empty($dockerCreated['ok']), 'backup through symlinked trees should succeed', $errors);
+    $zip = new ZipArchive();
+    p102_assert($zip->open($dockerZip) === true, 'docker-style backup zip opens', $errors);
+    p102_assert($zip->locateName('content/pages/docker.json') !== false, 'docker backup includes symlinked content', $errors);
+    $zip->close();
+
+    $dockerDest = $symlinkRoot . '/cms-restore';
+    mkdir($dockerDest, 0755, true);
+    foreach (['content', 'users', 'media', 'settings'] as $tree) {
+        mkdir($dockerDest . '/' . $tree, 0755, true);
+    }
+    $dockerRestore = birkly_backup_restore_zip($dockerZip, $dockerDest);
+    p102_assert(!empty($dockerRestore['ok']), 'restore into tree layout: ' . json_encode($dockerRestore), $errors);
+    p102_assert(
+        (string) file_get_contents($dockerDest . '/content/pages/docker.json') === '{"title":"Docker"}',
+        'docker restore round-trip content',
+        $errors
+    );
+
     $linkZip = $tmp . '/link.zip';
     $zip = new ZipArchive();
     $zip->open($linkZip, ZipArchive::CREATE | ZipArchive::OVERWRITE);
