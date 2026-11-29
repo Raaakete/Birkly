@@ -126,6 +126,7 @@ $showDragHandles = !$isTrashView && $currentStatusFilter === '' && $currentSearc
                 <button type="button" class="button is-small" id="bulk-publish-btn"><?= birkly_icon('check-circle') ?><?= __('admin.publish') ?></button>
                 <button type="button" class="button is-small" id="bulk-unpublish-btn"><?= __('admin.unpublish') ?></button>
                 <button type="button" class="button is-small" id="bulk-edit-fields-btn"><?= birkly_icon('pencil') ?><?= __('admin.entries_bulk_edit_button') ?></button>
+                <button type="button" class="button is-small" id="entries-find-replace-btn"><?= __('admin.entries_find_replace_button') ?></button>
                 <button type="button" class="button is-small is-danger" id="bulk-delete-btn"><?= birkly_icon('trash') ?><?= __('admin.entries_bulk_move_to_trash') ?></button>
             <?php else: ?>
                 <button type="button" class="button is-small" id="bulk-restore-btn"><?= birkly_icon('history') ?><?= __('admin.entries_bulk_restore') ?></button>
@@ -163,6 +164,32 @@ $showDragHandles = !$isTrashView && $currentStatusFilter === '' && $currentSearc
                 <footer class="modal-footer">
                     <button type="button" class="button" id="entries-bulk-edit-cancel"><?= __('admin.cancel') ?></button>
                     <button type="button" class="button is-main" id="entries-bulk-edit-apply" disabled><?= __('admin.entries_bulk_apply_field_edit') ?></button>
+                </footer>
+            </div>
+        </div>
+
+        <div id="entries-find-replace-modal" class="modal" aria-hidden="true" hidden>
+            <div class="modal-content modal--md" role="dialog" aria-modal="true" aria-labelledby="entries-find-replace-title">
+                <header class="modal-header">
+                    <h2 class="modal-title" id="entries-find-replace-title"><?= __('admin.entries_find_replace_title') ?></h2>
+                    <button type="button" class="modal-close" id="entries-find-replace-close" aria-label="<?= htmlspecialchars(__('admin.close')) ?>">&times;</button>
+                </header>
+                <div class="modal-body u-stack-3">
+                    <p class="u-text-sm u-fg-secondary"><?= __('admin.entries_find_replace_help') ?></p>
+                    <div class="field">
+                        <label for="entries-find-replace-find"><?= __('admin.entries_find_replace_find') ?></label>
+                        <input type="text" id="entries-find-replace-find" class="input" autocomplete="off">
+                    </div>
+                    <div class="field">
+                        <label for="entries-find-replace-replace"><?= __('admin.entries_find_replace_replace') ?></label>
+                        <input type="text" id="entries-find-replace-replace" class="input" autocomplete="off">
+                    </div>
+                    <p id="entries-find-replace-preview" class="form-help" hidden></p>
+                </div>
+                <footer class="modal-footer">
+                    <button type="button" class="button" id="entries-find-replace-cancel"><?= __('admin.cancel') ?></button>
+                    <button type="button" class="button" id="entries-find-replace-dry-run"><?= __('admin.entries_find_replace_preview') ?></button>
+                    <button type="button" class="button is-main" id="entries-find-replace-apply" disabled><?= __('admin.entries_find_replace_apply') ?></button>
                 </footer>
             </div>
         </div>
@@ -308,4 +335,5 @@ window.entriesListState = <?= json_encode([
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
 </script>
 <script src="<?= htmlspecialchars(birkly_admin_asset_url('admin/js/entries-bulk-edit.js')) ?>"></script>
+<script src="<?= htmlspecialchars(birkly_admin_asset_url('admin/js/entries-find-replace.js')) ?>"></script>
 <script src="<?= htmlspecialchars(birkly_admin_asset_url('admin/js/entries.js')) ?>"></script>

@@ -84,6 +84,8 @@ function cms_mcp_handler_entries(string $subAction, array $input, array $aiUser)
                 return getVersionDiff();
             case 'bulk_field_edit':
                 return bulkFieldEdit();
+            case 'find_replace':
+                return entriesFindReplace();
             case 'list':
                 return listEntries();
             case 'save':
