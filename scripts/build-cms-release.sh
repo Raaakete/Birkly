@@ -214,6 +214,15 @@ foreach ($executableFiles as $rel) {
     }
 }
 
+$revision = getenv('BIRKLY_BUILD_REVISION');
+if (!is_string($revision) || trim($revision) === '') {
+    $head = shell_exec('git -C ' . escapeshellarg($root) . ' rev-parse HEAD 2>/dev/null');
+    $revision = is_string($head) ? trim($head) : '';
+}
+if ($revision !== '') {
+    file_put_contents($staging . '/BUILD_REVISION', $revision . "\n");
+}
+
 $zipUnixExecAttrs = static function (int $mode): int {
     return ($mode & 0xFFFF) << 16;
 };
