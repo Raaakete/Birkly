@@ -158,5 +158,11 @@ with_server_env([
     );
 });
 
+if ($indexBackup !== null) {
+    file_put_contents($indexPath, $indexBackup);
+} elseif (is_file($indexPath)) {
+    @unlink($indexPath);
+}
+
 echo PHP_EOL . 'birkly_subdir_project_paths_test: ' . ($failures === 0 ? 'PASS' : "FAIL ($failures)") . PHP_EOL;
 exit($failures === 0 ? 0 : 1);

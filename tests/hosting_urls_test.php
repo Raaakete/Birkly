@@ -15,6 +15,11 @@ $hostingFile = birkly_hosting_settings_path();
 $backup = is_readable($hostingFile) ? file_get_contents($hostingFile) : null;
 $projectFile = birkly_project_root() . '/settings/project.json';
 $projectBackup = is_readable($projectFile) ? file_get_contents($projectFile) : null;
+$projectIndexFile = birkly_public_site_path() . '/index.html';
+$projectIndexExistedAtStart = is_file($projectIndexFile);
+$projectIndexBackup = $projectIndexExistedAtStart ? (string) file_get_contents($projectIndexFile) : null;
+$projectStylesFile = birkly_public_site_path() . '/styles.css';
+$projectStylesBackup = is_file($projectStylesFile) ? (string) file_get_contents($projectStylesFile) : null;
 
 function assert_true(string $name, bool $ok, string $detail = ''): void
 {
@@ -48,6 +53,11 @@ function hosting_test_write(array $config): void
 }
 
 try {
+    if (!is_file($projectIndexFile)) {
+        @mkdir(dirname($projectIndexFile), 0755, true);
+        file_put_contents($projectIndexFile, '<!doctype html><title>Visit URL fixture</title>');
+    }
+
     hosting_test_write([
         'cms_base_url' => 'https://cms.birkly.cloud',
         'public_site_mode' => 'project',
@@ -309,30 +319,47 @@ try {
     );
 
     require_once dirname(__DIR__) . '/core/project_site.php';
+    echo "\n[bundled demo detection]\n";
+    $detectRoot = sys_get_temp_dir() . '/birkly_hosting_urls_detect_' . getmypid();
+    @mkdir($detectRoot . '/project', 0755, true);
+    $prevProjectRoot = $GLOBALS['__birkly_project_root'] ?? null;
+    $GLOBALS['__birkly_project_root'] = $detectRoot;
     $demoIndex = birkly_public_site_path() . '/index.html';
-    $demoIndexExisted = is_file($demoIndex);
-    $demoIndexBackup = $demoIndexExisted ? (string) file_get_contents($demoIndex) : null;
     file_put_contents($demoIndex, '<!doctype html><title>Birkly - Demo Website</title>');
     assert_true(
         'bundled demo site detected',
         birkly_project_is_bundled_demo_site() === true
     );
-    if ($demoIndexBackup !== null) {
-        file_put_contents($demoIndex, $demoIndexBackup);
-    } elseif (is_file($demoIndex)) {
-        unlink($demoIndex);
+    if ($prevProjectRoot !== null) {
+        $GLOBALS['__birkly_project_root'] = $prevProjectRoot;
+    } else {
+        unset($GLOBALS['__birkly_project_root']);
     }
+    require_once dirname(__DIR__) . '/core/demo_starter_templates.php';
+    birkly_demo_remove_tree($detectRoot);
 
     echo "\n[repair bundled demo + redirects]\n";
+    $repairRoot = sys_get_temp_dir() . '/birkly_hosting_urls_repair_' . getmypid();
+    @mkdir($repairRoot . '/project', 0755, true);
+    $prevProjectRoot = $GLOBALS['__birkly_project_root'] ?? null;
+    $GLOBALS['__birkly_project_root'] = $repairRoot;
     $demoIndex = birkly_public_site_path() . '/index.html';
     $demoStyles = birkly_public_site_path() . '/styles.css';
-    @mkdir(dirname($demoIndex), 0755, true);
     file_put_contents($demoIndex, '<!doctype html><title>Birkly - Demo Website</title>');
     file_put_contents($demoStyles, '/* Modern Demo Website Styles */');
     $bundledRepair = birkly_project_repair_bundled_demo_site(true);
     assert_true('repair removes bundled demo html', !is_file($demoIndex));
     assert_true('repair removes bundled demo css', !is_file($demoStyles));
     assert_true('repair reports bundled demo files', ($bundledRepair['changed'] ?? false) === true);
+    if ($prevProjectRoot !== null) {
+        $GLOBALS['__birkly_project_root'] = $prevProjectRoot;
+    } else {
+        unset($GLOBALS['__birkly_project_root']);
+    }
+    if (is_dir($repairRoot)) {
+        require_once dirname(__DIR__) . '/core/demo_starter_templates.php';
+        birkly_demo_remove_tree($repairRoot);
+    }
 
     $redirectsFile = birkly_redirects_settings_path();
     $redirectsBackup = is_readable($redirectsFile) ? file_get_contents($redirectsFile) : null;
@@ -393,6 +420,17 @@ try {
     }
     if ($projectBackup !== null) {
         file_put_contents($projectFile, $projectBackup);
+    }
+    if ($projectIndexBackup !== null) {
+        @mkdir(dirname($projectIndexFile), 0755, true);
+        file_put_contents($projectIndexFile, $projectIndexBackup);
+    } elseif (!$projectIndexExistedAtStart && is_file($projectIndexFile)) {
+        @unlink($projectIndexFile);
+    }
+    if ($projectStylesBackup !== null) {
+        file_put_contents($projectStylesFile, $projectStylesBackup);
+    } elseif (is_file($projectStylesFile)) {
+        @unlink($projectStylesFile);
     }
 }
 

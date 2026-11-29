@@ -11,6 +11,12 @@ declare(strict_types=1);
 $GLOBALS['haru_plugins_loaded'] = true;
 $GLOBALS['birkly_plugin_playbooks'] = [];
 $pluginRepos = dirname(__DIR__, 2);
+foreach (['Birkly-Plugin-Commerce', 'Birkly-Plugin-User', 'Birkly-Plugin-Events', 'Birkly-Plugin-Automation'] as $repo) {
+    if (!is_file($pluginRepos . '/' . $repo . '/docs/playbooks.php')) {
+        echo "SKIP ai_quality_eval_test: plugin repos not alongside core ({$repo} missing).\n";
+        exit(0);
+    }
+}
 $playbookSettingsDir = sys_get_temp_dir() . '/birkly-playbook-eval-' . getmypid();
 mkdir($playbookSettingsDir);
 $playbookStates = [];

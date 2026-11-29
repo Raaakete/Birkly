@@ -110,6 +110,20 @@ shelf_assert(strpos($js, 'registerPluginPacks') !== false, 'generic registerPlug
 
 echo "==> Official plugin runtime registrations (source repos)\n";
 $commerceSrc = getenv('BIRKLY_PLUGIN_COMMERCE_ROOT') ?: dirname($root) . '/Birkly-Plugin-Commerce';
+if (!is_file($commerceSrc . '/includes/webmcp_runtime.php')) {
+    echo "SKIP webmcp_runtime_shelf_test: official plugin source repos not alongside core (optional).\n";
+    if ($backup !== null) {
+        file_put_contents($configPath, $backup);
+    } elseif (is_file($configPath)) {
+        @unlink($configPath);
+    }
+    if ($discoveryBackup !== null) {
+        file_put_contents($discoveryPath, $discoveryBackup);
+    } elseif (is_file($discoveryPath)) {
+        @unlink($discoveryPath);
+    }
+    exit(0);
+}
 $eventsSrc = getenv('BIRKLY_PLUGIN_EVENTS_ROOT') ?: dirname($root) . '/Birkly-Plugin-Events';
 $userSrc = getenv('BIRKLY_PLUGIN_USER_ROOT') ?: dirname($root) . '/Birkly-Plugin-User';
 foreach ([

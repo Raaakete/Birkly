@@ -52,5 +52,12 @@ assert_true(
 $field = birkly_template_engine_render("{echo_args {'commerce'}}", $data, ['escapeHtml' => false]);
 assert_true('field ref resolves commerce array', str_contains($field, 'purchase_options'), $field);
 
+$quotedPhrase = birkly_template_engine_render("{echo_args 'hello world'}", $data, ['escapeHtml' => false]);
+assert_true(
+    'single quoted arg with space stays one argument',
+    str_contains($quotedPhrase, 'hello world') && !preg_match('/hello","world/', $quotedPhrase),
+    $quotedPhrase
+);
+
 echo "\ntemplate_function_arg_resolution_test: " . ($failures === 0 ? "PASS\n" : "FAIL ($failures)\n");
 exit($failures === 0 ? 0 : 1);

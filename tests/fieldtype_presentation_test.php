@@ -54,6 +54,24 @@ $md = birkly_template_engine_render(
 );
 assert_true('markdown heading not escaped', str_contains($md, '<h1>Title</h1>') && !str_contains($md, '# Title'), 'got: ' . $md);
 
+echo "\n[FP-03b] Markdown escape_output renders bold and neutralizes script tags\n";
+$xssInput = '**bold** <script>alert(1)</script>';
+$xssOut = birkly_template_engine_escape_output(
+    'body',
+    $xssInput,
+    ['fieldTypes' => ['body' => 'markdown'], 'entry' => ['body' => $xssInput]]
+);
+assert_true(
+    'markdown bold rendered',
+    str_contains($xssOut, '<strong>bold</strong>'),
+    'got: ' . $xssOut
+);
+assert_true(
+    'script tag escaped in markdown output',
+    !str_contains($xssOut, '<script>') && str_contains($xssOut, '&lt;script&gt;'),
+    'got: ' . $xssOut
+);
+
 echo "\n[FP-04] Password values masked for API filter\n";
 birkly_fieldtype_presentation_register_filters();
 $entry = ['password_field' => '$2y$10$abcdefghijklmnopqrstuv'];
