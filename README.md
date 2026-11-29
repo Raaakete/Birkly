@@ -2,6 +2,7 @@
 
 **An open-source CMS for humans and AI.**
 
+[![CI](https://github.com/Raaakete/Birkly/actions/workflows/ci.yml/badge.svg)](https://github.com/Raaakete/Birkly/actions/workflows/ci.yml)
 [![Birkly MCP server](https://glama.ai/mcp/servers/Raaakete/Birkly/badges/score.svg)](https://glama.ai/mcp/servers/Raaakete/Birkly)
 
 A modular, API-first PHP CMS with a predictable architecture, no build step, no external core dependencies, and an optional database. Content lives as JSON on disk by default — upload a release zip, run, and manage everything from `/admin`.

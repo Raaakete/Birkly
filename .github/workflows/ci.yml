@@ -8,6 +8,25 @@ on:
   workflow_dispatch:
 
 jobs:
+  tests:
+    name: php-tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.1', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php-version }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: none
+
+      - name: Run full CLI test suite
+        run: php tests/run.php --all
+
   syntax:
     name: public-syntax-check
     runs-on: ubuntu-latest
@@ -34,6 +53,3 @@ jobs:
 
       - name: Template engine CI check
         run: ./scripts/ci-check.sh
-
-      - name: Public CI note
-        run: echo 'Public CI OK — syntax and template engine (full suite in private Birkly-Marketplace)'
