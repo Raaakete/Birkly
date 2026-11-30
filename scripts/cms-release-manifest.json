@@ -4,6 +4,42 @@
   "phase": "P36",
   "description": "Runtime-only CMS release zip. Includes bundled starters/ for offline/local onboarding fallback. Official plugins and most dev tooling are not shipped.",
   "release_zip_name_pattern": "Birkly-{version}.zip",
+  "runtime_paths": {
+    "directories": [
+      "admin",
+      "api",
+      "core",
+      "fieldtypes",
+      "lang",
+      "schema",
+      "scripts",
+      "starters",
+      "birkly-client-modules",
+      "plugins",
+      "runtime"
+    ],
+    "files": [
+      "index.php",
+      "server-router.php",
+      "VERSION",
+      "BUILD_REVISION",
+      "birkly-client.js",
+      "birkly-client.source.js",
+      "birkly-template-engine.js",
+      "birkly-analytics.js",
+      "birkly-analytics-consent.js",
+      "birkly-client-sub-entries.js",
+      "birkly-components.js",
+      "birkly-webmcp.js",
+      "NOTICE",
+      "LICENSE",
+      "start-server.sh",
+      "check-php.sh",
+      "check-php.ps1",
+      "start-server.ps1",
+      "install-php.ps1"
+    ]
+  },
   "runtime_skeleton_files": [
     "content/.gitkeep",
     "media/.gitkeep",
