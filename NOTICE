@@ -6,6 +6,34 @@ it under the terms of the GNU Affero General Public License as published by
 the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version.
 
+Birkly Plugin Exception
+Additional permission under section 7 of the GNU Affero General Public
+License, version 3.
+
+As the copyright holder of Birkly, the Birkly copyright holder grants you
+the following additional permission:
+
+You may create, distribute and convey a Plugin under terms of your choice,
+including proprietary terms, even though the Plugin is loaded and run by
+Birkly, provided that the Plugin:
+
+1. interacts with Birkly only through the Plugin Interface; and
+2. does not contain any part of Birkly's source code, apart from the
+   names, signatures and data formats of the Plugin Interface that it
+   needs.
+
+"Plugin" means a separately distributed package that Birkly loads at
+runtime from its plugins directory, for example a folder with its own
+plugin.json.
+
+"Plugin Interface" means the hooks, functions, classes, HTTP APIs, field
+types and file formats that Birkly provides for use by plugins.
+
+This permission does not apply to Birkly itself or to any modified version
+of Birkly. Birkly and any modified version of it remain licensed under the
+GNU AGPL version 3 or later. If you distribute a modified version of
+Birkly, you may remove this additional permission from that version.
+
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the

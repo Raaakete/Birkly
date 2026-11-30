@@ -54,6 +54,10 @@ Contact the Birkly team if you need maintainer access.
 - Do not add planning docs, agent configs, or internal roadmaps to this public repo.
 - Ensure `php -l` passes on files you change.
 
+## License of contributions
+
+By contributing to Birkly, you agree that your contribution is licensed under the GNU AGPL v3 or later together with the Birkly Plugin Exception in NOTICE.
+
 ## Code of conduct
 
 Be respectful and constructive. Security issues: see [SECURITY.md](SECURITY.md).
