@@ -66,4 +66,26 @@ if (!$caught) {
     assert_true(true, 'apply_redirect completes without fatal');
 }
 
-exit($failures > 0 ? 1 : 0);
+if (is_dir($projectRoot)) {
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($projectRoot, RecursiveDirectoryIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($iterator as $item) {
+        if ($item->isDir()) {
+            @rmdir($item->getPathname());
+        } else {
+            @unlink($item->getPathname());
+        }
+    }
+    @rmdir($projectRoot);
+}
+unset($GLOBALS['__birkly_project_root']);
+
+if ($failures > 0) {
+    echo "\nhosting_redirect_bootstrap_test: FAIL ($failures)\n";
+    exit(1);
+}
+
+echo "\nhosting_redirect_bootstrap_test: PASS\n";
+exit(0);
