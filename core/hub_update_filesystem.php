@@ -18,10 +18,6 @@ function birkly_is_docker_deployment(?string $projectRoot = null): bool
         return true;
     }
 
-    if (is_file($root . '/BUILD_REVISION')) {
-        return true;
-    }
-
     return is_file($root . '/.birkly-docker');
 }
 

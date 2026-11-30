@@ -31,7 +31,7 @@ mkdir($root . '/core', 0555, true);
 foreach (['admin', 'api', 'fieldtypes'] as $programDir) {
     mkdir($root . '/' . $programDir, 0555, true);
 }
-file_put_contents($root . '/BUILD_REVISION', 'test');
+touch($root . '/.birkly-docker');
 
 try {
     assert_true('detects docker deployment', birkly_is_docker_deployment($root) === true);
@@ -46,7 +46,7 @@ try {
     foreach (['core', 'admin', 'api', 'fieldtypes'] as $programDir) {
         mkdir($writableRoot . '/' . $programDir, 0755, true);
     }
-    file_put_contents($writableRoot . '/BUILD_REVISION', 'test');
+    touch($writableRoot . '/.birkly-docker');
     try {
         assert_true(
             'docker install mode ignores writable program dirs',
@@ -63,8 +63,8 @@ try {
                 rmdir($writableRoot . '/' . $programDir);
             }
         }
-        if (is_file($writableRoot . '/BUILD_REVISION')) {
-            unlink($writableRoot . '/BUILD_REVISION');
+        if (is_file($writableRoot . '/.birkly-docker')) {
+            unlink($writableRoot . '/.birkly-docker');
         }
         if (is_dir($writableRoot)) {
             rmdir($writableRoot);
@@ -92,6 +92,26 @@ try {
         stripos($msg, 'undo') !== false,
     );
 
+    $zipRoot = $tempBase . '/hub-fs-zip-' . uniqid();
+    mkdir($zipRoot, 0700, true);
+    foreach (['core', 'admin', 'api', 'fieldtypes'] as $programDir) {
+        mkdir($zipRoot . '/' . $programDir, 0755, true);
+    }
+    file_put_contents($zipRoot . '/BUILD_REVISION', "0.0.5\n");
+    assert_true(
+        'release zip layout with BUILD_REVISION is not docker',
+        birkly_is_docker_deployment($zipRoot) === false,
+    );
+    assert_true(
+        'release zip install uses in_app update mode',
+        birkly_hub_update_install_mode($zipRoot) === 'in_app',
+    );
+    foreach (['core', 'admin', 'api', 'fieldtypes'] as $programDir) {
+        rmdir($zipRoot . '/' . $programDir);
+    }
+    unlink($zipRoot . '/BUILD_REVISION');
+    rmdir($zipRoot);
+
     $preflight = birkly_hub_update_preflight_error($root, '0.0.6', '0.0.5');
     assert_true(
         'preflight mentions Docker redeploy',
@@ -109,8 +129,8 @@ try {
             rmdir($root . '/' . $programDir);
         }
     }
-    if (is_file($root . '/BUILD_REVISION')) {
-        unlink($root . '/BUILD_REVISION');
+    if (is_file($root . '/.birkly-docker')) {
+        unlink($root . '/.birkly-docker');
     }
     if (is_dir($root)) {
         rmdir($root);
