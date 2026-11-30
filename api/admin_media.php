@@ -239,18 +239,25 @@ function createFolder() {
         return ['error' => 'Invalid CSRF token'];
     }
     
-    $folderName = $_POST['name'] ?? '';
-    if (empty($folderName)) {
+    require_once __DIR__ . '/../core/request_path_guards.php';
+    require_once __DIR__ . '/../core/media_storage.php';
+    $folderName = birkly_request_scalar_string($_POST['name'] ?? '');
+    if ($folderName === null) {
         return ['error' => 'Folder name is required'];
     }
-    
-    $mediaDir = __DIR__ . '/../media';
-    $folderPath = $mediaDir . '/' . $folderName;
-    
+    if (!birkly_validate_media_folder($folderName)) {
+        return ['error' => 'Invalid folder name'];
+    }
+
+    $folderPath = birkly_path_resolve_under_base(birkly_media_dir(), $folderName);
+    if ($folderPath === null) {
+        return ['error' => 'Invalid folder name'];
+    }
+
     if (is_dir($folderPath)) {
         return ['error' => 'Folder already exists'];
     }
-    
+
     if (mkdir($folderPath, 0755, true)) {
         return [
             'status' => 'ok',
@@ -464,21 +471,31 @@ function uploadMedia() {
     }
     
     $file = $_FILES['file'];
-    $mediaDir = __DIR__ . '/../media';
-    $folder = $_POST['folder'] ?? '';
-    
-    // Create media directory if it doesn't exist
-    if (!is_dir($mediaDir)) {
-        mkdir($mediaDir, 0755, true);
+    require_once __DIR__ . '/../core/request_path_guards.php';
+    require_once __DIR__ . '/../core/media_storage.php';
+    $mediaRoot = birkly_media_dir();
+    $folder = birkly_request_scalar_string($_POST['folder'] ?? '') ?? '';
+
+    if (!is_dir($mediaRoot)) {
+        mkdir($mediaRoot, 0755, true);
     }
-    
-    // Create folder if specified
-    if ($folder) {
-        $folderPath = $mediaDir . '/' . $folder;
-        if (!is_dir($folderPath)) {
-            mkdir($folderPath, 0755, true);
+
+    $mediaDir = $mediaRoot;
+    if ($folder !== '') {
+        if (!birkly_validate_media_folder($folder)) {
+            return [
+                'status' => 'error',
+                'message' => 'Invalid upload folder',
+            ];
         }
-        $mediaDir = $folderPath;
+        $ensured = birkly_ensure_media_folder($folder);
+        if (($ensured['ok'] ?? false) !== true) {
+            return [
+                'status' => 'error',
+                'message' => $ensured['message'] ?? 'Invalid upload folder',
+            ];
+        }
+        $mediaDir = (string) ($ensured['path'] ?? $mediaRoot);
     }
     
     $allowedTypes = admin_media_allowed_mime_types();
@@ -1185,16 +1202,23 @@ function renameFolder() {
         return ['error' => 'Invalid CSRF token'];
     }
     
-    $oldName = $_POST['old_name'] ?? '';
-    $newName = $_POST['new_name'] ?? '';
+    require_once __DIR__ . '/../core/request_path_guards.php';
+    require_once __DIR__ . '/../core/media_storage.php';
+    $oldName = birkly_request_scalar_string($_POST['old_name'] ?? '');
+    $newName = birkly_request_scalar_string($_POST['new_name'] ?? '');
     
-    if (empty($oldName) || empty($newName)) {
+    if ($oldName === null || $newName === null) {
         return ['status' => 'error', 'message' => 'Old and new folder names are required'];
     }
-    
-    $mediaDir = __DIR__ . '/../media';
-    $oldPath = $mediaDir . '/' . $oldName;
-    $newPath = $mediaDir . '/' . $newName;
+    if (!birkly_validate_media_folder($oldName) || !birkly_validate_media_folder($newName)) {
+        return ['status' => 'error', 'message' => 'Invalid folder name'];
+    }
+
+    $oldPath = birkly_path_resolve_under_base(birkly_media_dir(), $oldName);
+    $newPath = birkly_path_resolve_under_base(birkly_media_dir(), $newName);
+    if ($oldPath === null || $newPath === null) {
+        return ['status' => 'error', 'message' => 'Invalid folder name'];
+    }
     
     if (!is_dir($oldPath)) {
         return ['status' => 'error', 'message' => 'Folder does not exist'];
@@ -1227,15 +1251,23 @@ function deleteFolder() {
         return ['error' => 'Invalid CSRF token'];
     }
     
-    $folderName = $_POST['name'] ?? '';
-    $handleFiles = $_POST['handle_files'] ?? 'move'; // 'move' or 'delete'
+    require_once __DIR__ . '/../core/request_path_guards.php';
+    require_once __DIR__ . '/../core/media_storage.php';
+    $folderName = birkly_request_scalar_string($_POST['name'] ?? '');
+    $handleFiles = birkly_request_scalar_string($_POST['handle_files'] ?? 'move') ?? 'move';
     
-    if (empty($folderName)) {
+    if ($folderName === null) {
         return ['status' => 'error', 'message' => 'Folder name is required'];
     }
-    
-    $mediaDir = __DIR__ . '/../media';
-    $folderPath = $mediaDir . '/' . $folderName;
+    if (!birkly_validate_media_folder($folderName)) {
+        return ['status' => 'error', 'message' => 'Invalid folder name'];
+    }
+
+    $mediaDir = birkly_media_dir();
+    $folderPath = birkly_path_resolve_under_base($mediaDir, $folderName);
+    if ($folderPath === null) {
+        return ['status' => 'error', 'message' => 'Invalid folder name'];
+    }
     
     if (!is_dir($folderPath)) {
         return ['status' => 'error', 'message' => 'Folder does not exist'];

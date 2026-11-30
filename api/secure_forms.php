@@ -128,10 +128,15 @@ if ($action === 'submit_form') {
 }
 
 if ($action === 'get_form_config') {
-    $collection = trim($input['collection'] ?? '');
+    $collection = trim((string) ($input['collection'] ?? ''));
     
     if (empty($collection)) {
         echo json_encode(['status' => 'error', 'message' => 'Collection is required']);
+        exit;
+    }
+
+    if (!birkly_validate_content_slug($collection)) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid collection']);
         exit;
     }
     

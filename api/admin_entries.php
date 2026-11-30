@@ -1200,16 +1200,18 @@ function adminEntriesRequestParam(string $key): string
 
 function adminEntriesStrictIdentifier(string $value): ?string
 {
-    if ($value === '' || !preg_match('/^[a-zA-Z0-9_-]+$/', $value)) {
+    require_once __DIR__ . '/../core/request_path_guards.php';
+    $strict = birkly_strict_request_identifier($value);
+    if ($strict === null) {
         return null;
     }
 
     $sanitized = sanitize_identifier($value);
-    if ($sanitized === false || $sanitized !== $value) {
+    if ($sanitized === false || $sanitized !== $strict) {
         return null;
     }
 
-    return $value;
+    return $strict;
 }
 
 function adminEntriesParseVersionRef(string $value): ?string

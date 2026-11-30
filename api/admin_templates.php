@@ -13,6 +13,27 @@ require_once __DIR__ . '/../core/birkly_paths.php';
 require_once __DIR__ . '/../core/entry_multilang.php';
 require_once __DIR__ . '/../core/entry_storage.php';
 require_once __DIR__ . '/../core/entry_slug.php';
+require_once __DIR__ . '/../core/request_path_guards.php';
+
+function admin_templates_validated_collection_slug(mixed $slug): ?string
+{
+    $scalar = birkly_request_scalar_string($slug);
+    if ($scalar === null) {
+        return null;
+    }
+
+    return birkly_validate_content_slug($scalar) ? $scalar : null;
+}
+
+function admin_templates_validated_entry_id(mixed $entryId): ?string
+{
+    $scalar = birkly_request_scalar_string($entryId);
+    if ($scalar === null) {
+        return null;
+    }
+
+    return birkly_validate_content_entry_id($scalar) ? $scalar : null;
+}
 
 // Load fieldtype base and simple autoloader so fieldtypes can be instantiated for list rendering
 $baseFieldPath = __DIR__ . '/../fieldtypes/BaseField.php';
@@ -590,9 +611,12 @@ function birkly_admin_drop_system_duplicate_fields(array $fields): array
 
 function getCollectionEditorData() {
     // Get collection data from URL parameters
-    $collectionSlug = $_GET['collection'] ?? null;
-    $subCollectionSlug = $_GET['sub_collection'] ?? null;
-    $parentSubCollectionSlug = $_GET['parent_sub_collection'] ?? null;
+    $collectionSlug = admin_templates_validated_collection_slug($_GET['collection'] ?? null);
+    $subCollectionSlug = admin_templates_validated_collection_slug($_GET['sub_collection'] ?? null);
+    $parentSubCollectionSlug = admin_templates_validated_collection_slug($_GET['parent_sub_collection'] ?? null);
+    if (isset($_GET['collection']) && $collectionSlug === null) {
+        return ['status' => 'error', 'message' => 'Invalid collection'];
+    }
     $newSubCollection = !empty($_GET['new_sub_collection']);
     
     // Check if this is a sub-collection editor
@@ -1171,12 +1195,18 @@ function birkly_admin_build_multilang_segment_payload(
 
 function getEntryEditorData($includeFieldHtml = false) {
     // Get collection and entry data from URL parameters
-    $collectionSlug = $_GET['collection'] ?? null;
-    $entryId = $_GET['entry'] ?? null;
-    $subCollectionSlug = $_GET['sub_collection'] ?? null;
-    $subEntryId = $_GET['sub_entry'] ?? null;
-    $parentSubCollectionSlug = $_GET['parent_sub_collection'] ?? null;
-    $parentSubEntryId = $_GET['parent_sub_entry'] ?? null;
+    $collectionSlug = admin_templates_validated_collection_slug($_GET['collection'] ?? null);
+    $entryId = admin_templates_validated_entry_id($_GET['entry'] ?? null);
+    $subCollectionSlug = admin_templates_validated_collection_slug($_GET['sub_collection'] ?? null);
+    $subEntryId = admin_templates_validated_entry_id($_GET['sub_entry'] ?? null);
+    $parentSubCollectionSlug = admin_templates_validated_collection_slug($_GET['parent_sub_collection'] ?? null);
+    $parentSubEntryId = admin_templates_validated_entry_id($_GET['parent_sub_entry'] ?? null);
+    if (isset($_GET['collection']) && $collectionSlug === null) {
+        return ['status' => 'error', 'message' => 'Invalid collection'];
+    }
+    if (isset($_GET['entry']) && $entryId === null) {
+        return ['status' => 'error', 'message' => 'Invalid entry'];
+    }
     
     // Debug logging - log full URL and all GET parameters
     $fullUrl = $_SERVER['REQUEST_URI'] ?? 'unknown';
@@ -3248,11 +3278,17 @@ function getOnboardingData() {
  * Get entry detail data (main entry + sub-entries list)
  */
 function getEntryDetailData() {
-    $collectionSlug = $_GET['collection'] ?? null;
-    $entryId = $_GET['entry'] ?? null;
-    $subCollectionSlug = $_GET['sub_collection'] ?? null;
-    $subEntryId = $_GET['sub_entry'] ?? null;
-    $parentSubCollectionSlug = $_GET['parent_sub_collection'] ?? null;
+    $collectionSlug = admin_templates_validated_collection_slug($_GET['collection'] ?? null);
+    $entryId = admin_templates_validated_entry_id($_GET['entry'] ?? null);
+    $subCollectionSlug = admin_templates_validated_collection_slug($_GET['sub_collection'] ?? null);
+    $subEntryId = admin_templates_validated_entry_id($_GET['sub_entry'] ?? null);
+    $parentSubCollectionSlug = admin_templates_validated_collection_slug($_GET['parent_sub_collection'] ?? null);
+    if (isset($_GET['collection']) && $collectionSlug === null) {
+        return ['status' => 'error', 'message' => 'Invalid collection'];
+    }
+    if (isset($_GET['entry']) && $entryId === null) {
+        return ['status' => 'error', 'message' => 'Invalid entry'];
+    }
     $parentSubEntryId = $_GET['parent_sub_entry'] ?? null;
     
     // Check if viewing a sub-entry detail page

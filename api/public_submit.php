@@ -67,6 +67,11 @@ if (strpos($contentType, 'multipart/form-data') === 0) {
 }
 $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 
+require_once __DIR__ . '/../core/request_path_guards.php';
+if (!birkly_validate_content_slug($collectionSlug)) {
+    respond(['status' => 'error', 'message' => 'Invalid collection'], 400);
+}
+
 function respond($data, $code = 200) {
     http_response_code($code);
     echo json_encode($data);
