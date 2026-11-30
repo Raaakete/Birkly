@@ -1183,6 +1183,108 @@ function readJsonRequestBody(): array {
     return cms_mcp_read_json_body();
 }
 
+function adminEntriesRequestParam(string $key): string
+{
+    $fromQuery = $_GET[$key] ?? null;
+    if ($fromQuery !== null && $fromQuery !== '') {
+        return is_scalar($fromQuery) ? (string) $fromQuery : '';
+    }
+
+    $body = readJsonRequestBody();
+    if (!array_key_exists($key, $body) || $body[$key] === null || $body[$key] === '') {
+        return '';
+    }
+
+    return is_scalar($body[$key]) ? (string) $body[$key] : '';
+}
+
+function adminEntriesStrictIdentifier(string $value): ?string
+{
+    require_once __DIR__ . '/../core/request_path_guards.php';
+    $strict = birkly_strict_request_identifier($value);
+    if ($strict === null) {
+        return null;
+    }
+
+    $sanitized = sanitize_identifier($value);
+    if ($sanitized === false || $sanitized !== $strict) {
+        return null;
+    }
+
+    return $strict;
+}
+
+function adminEntriesParseVersionRef(string $value): ?string
+{
+    if ($value === 'current') {
+        return 'current';
+    }
+
+    if (preg_match('/^\d+$/', $value) === 1) {
+        return $value;
+    }
+
+    return null;
+}
+
+/**
+ * @return array{status: 'ok', entry_file: string, versions_dir: string}|array{status: 'error', message: string}
+ */
+function adminEntriesResolveEntryPaths(string $collectionRaw, string $entryIdRaw): array
+{
+    $collectionSlug = adminEntriesStrictIdentifier($collectionRaw);
+    $entryId = adminEntriesStrictIdentifier($entryIdRaw);
+    if ($collectionSlug === null || $entryId === null) {
+        return ['status' => 'error', 'message' => 'Invalid collection or entry identifier'];
+    }
+
+    $paths = getCollectionPaths($collectionSlug);
+    if ($paths === null) {
+        return ['status' => 'error', 'message' => 'Collection not found'];
+    }
+
+    $entryFile = $paths['entries_dir'] . '/' . $entryId . '.json';
+    $versionsDir = $paths['entries_dir'] . '/' . $entryId . '/versions';
+
+    $collectionsRoot = realpath(birkly_project_root() . '/content/collections');
+    if ($collectionsRoot === false) {
+        return ['status' => 'error', 'message' => 'Content storage unavailable'];
+    }
+
+    $collectionsNorm = str_replace('\\', '/', $collectionsRoot);
+    $entryParent = realpath(dirname($entryFile));
+    if ($entryParent === false) {
+        $constructedParent = str_replace('\\', '/', dirname($entryFile));
+        if (!str_starts_with($constructedParent, $collectionsNorm . '/')) {
+            return ['status' => 'error', 'message' => 'Invalid collection or entry identifier'];
+        }
+    } elseif (!str_starts_with(str_replace('\\', '/', $entryParent), $collectionsNorm . '/')) {
+        return ['status' => 'error', 'message' => 'Invalid collection or entry identifier'];
+    }
+
+    $entryFileReal = realpath($entryFile);
+    if ($entryFileReal !== false) {
+        $entryNorm = str_replace('\\', '/', $entryFileReal);
+        if (!str_starts_with($entryNorm, $collectionsNorm . '/')) {
+            return ['status' => 'error', 'message' => 'Invalid collection or entry identifier'];
+        }
+    }
+
+    $versionsParent = realpath(dirname($versionsDir));
+    if ($versionsParent !== false) {
+        $versionsParentNorm = str_replace('\\', '/', $versionsParent);
+        if (!str_starts_with($versionsParentNorm, $collectionsNorm . '/')) {
+            return ['status' => 'error', 'message' => 'Invalid collection or entry identifier'];
+        }
+    }
+
+    return [
+        'status' => 'ok',
+        'entry_file' => $entryFile,
+        'versions_dir' => $versionsDir,
+    ];
+}
+
 function validateStateChangeCsrfToken(string $csrf, string $actionName): bool {
     if (!function_exists('cms_mcp_csrf_valid')) {
         require_once __DIR__ . '/../core/cms_mcp_request.php';
@@ -1739,17 +1841,20 @@ function saveVersionHistory($collectionSlug, $entryId, $entryData) {
  * Get version history
  */
 function getVersionHistory() {
-    $collectionSlug = $_GET['collection'] ?? '';
-    $entryId = $_GET['entry_id'] ?? '';
+    $collectionSlug = adminEntriesRequestParam('collection');
+    $entryId = adminEntriesRequestParam('entry_id');
     
     if (empty($collectionSlug) || empty($entryId)) {
         return ['status' => 'error', 'message' => 'Collection slug and entry ID are required'];
     }
-    
-    $versionsDir = __DIR__ . "/../content/collections/$collectionSlug/entries/$entryId/versions";
-    
-    // Get current entry as latest version
-    $entryFile = __DIR__ . "/../content/collections/$collectionSlug/entries/$entryId.json";
+
+    $resolved = adminEntriesResolveEntryPaths($collectionSlug, $entryId);
+    if ($resolved['status'] !== 'ok') {
+        return ['status' => 'error', 'message' => $resolved['message']];
+    }
+
+    $entryFile = $resolved['entry_file'];
+    $versionsDir = $resolved['versions_dir'];
     $versions = [];
     
     if (file_exists($entryFile)) {
@@ -1794,10 +1899,10 @@ function getVersionHistory() {
  * Get diff between two versions
  */
 function getVersionDiff() {
-    $collectionSlug = $_GET['collection'] ?? '';
-    $entryId = $_GET['entry_id'] ?? '';
-    $version1 = $_GET['version1'] ?? '';
-    $version2 = $_GET['version2'] ?? '';
+    $collectionSlug = adminEntriesRequestParam('collection');
+    $entryId = adminEntriesRequestParam('entry_id');
+    $version1 = adminEntriesRequestParam('version1');
+    $version2 = adminEntriesRequestParam('version2');
     
     if (empty($collectionSlug) || empty($entryId)) {
         return ['status' => 'error', 'message' => 'Collection slug and entry ID are required'];
@@ -1806,18 +1911,29 @@ function getVersionDiff() {
     if (empty($version1) || empty($version2)) {
         return ['status' => 'error', 'message' => 'Both versions are required'];
     }
-    
-    $entryFile = __DIR__ . "/../content/collections/$collectionSlug/entries/$entryId.json";
-    $versionsDir = __DIR__ . "/../content/collections/$collectionSlug/entries/$entryId/versions";
+
+    $version1Ref = adminEntriesParseVersionRef($version1);
+    $version2Ref = adminEntriesParseVersionRef($version2);
+    if ($version1Ref === null || $version2Ref === null) {
+        return ['status' => 'error', 'message' => 'Invalid version reference'];
+    }
+
+    $resolved = adminEntriesResolveEntryPaths($collectionSlug, $entryId);
+    if ($resolved['status'] !== 'ok') {
+        return ['status' => 'error', 'message' => $resolved['message']];
+    }
+
+    $entryFile = $resolved['entry_file'];
+    $versionsDir = $resolved['versions_dir'];
     
     // Load version 1
     $version1Data = null;
-    if ($version1 === 'current') {
+    if ($version1Ref === 'current') {
         if (file_exists($entryFile)) {
             $version1Data = json_decode(file_get_contents($entryFile), true);
         }
     } else {
-        $version1File = "$versionsDir/v{$version1}.json";
+        $version1File = "$versionsDir/v{$version1Ref}.json";
         if (file_exists($version1File)) {
             $version1Data = json_decode(file_get_contents($version1File), true);
         }
@@ -1825,12 +1941,12 @@ function getVersionDiff() {
     
     // Load version 2
     $version2Data = null;
-    if ($version2 === 'current') {
+    if ($version2Ref === 'current') {
         if (file_exists($entryFile)) {
             $version2Data = json_decode(file_get_contents($entryFile), true);
         }
     } else {
-        $version2File = "$versionsDir/v{$version2}.json";
+        $version2File = "$versionsDir/v{$version2Ref}.json";
         if (file_exists($version2File)) {
             $version2Data = json_decode(file_get_contents($version2File), true);
         }
@@ -1945,9 +2061,19 @@ function restoreVersion() {
     if (empty($collectionSlug) || empty($entryId) || empty($versionToRestore)) {
         return ['status' => 'error', 'message' => 'Missing required parameters'];
     }
-    
-    $entryFile = __DIR__ . "/../content/collections/$collectionSlug/entries/$entryId.json";
-    $versionFile = __DIR__ . "/../content/collections/$collectionSlug/entries/$entryId/versions/v{$versionToRestore}.json";
+
+    $versionToRestore = (string) $versionToRestore;
+    if (adminEntriesParseVersionRef($versionToRestore) === null) {
+        return ['status' => 'error', 'message' => 'Invalid version reference'];
+    }
+
+    $resolved = adminEntriesResolveEntryPaths($collectionSlug, $entryId);
+    if ($resolved['status'] !== 'ok') {
+        return ['status' => 'error', 'message' => $resolved['message']];
+    }
+
+    $entryFile = $resolved['entry_file'];
+    $versionFile = $resolved['versions_dir'] . '/v' . $versionToRestore . '.json';
     
     // Load current entry to save as new version
     $currentEntryVersion = 1;
@@ -2020,8 +2146,13 @@ function processReviewAction() {
     if (empty($collectionSlug) || empty($entryId) || empty($action)) {
         return ['status' => 'error', 'message' => 'Missing required parameters'];
     }
-    
-    $entryFile = __DIR__ . "/../content/collections/$collectionSlug/entries/$entryId.json";
+
+    $resolved = adminEntriesResolveEntryPaths($collectionSlug, $entryId);
+    if ($resolved['status'] !== 'ok') {
+        return ['status' => 'error', 'message' => $resolved['message']];
+    }
+
+    $entryFile = $resolved['entry_file'];
     
     if (!file_exists($entryFile)) {
         return ['status' => 'error', 'message' => 'Entry not found'];

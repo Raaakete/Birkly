@@ -2139,12 +2139,22 @@ function birkly_ai_normalize_page_context($raw): array
  */
 function birkly_ai_enrich_page_context(array $context): array
 {
-    $collectionSlug = (string) ($context['collection'] ?? '');
-    if ($collectionSlug === '') {
+    require_once __DIR__ . '/../core/request_path_guards.php';
+    $collectionSlug = birkly_request_scalar_string($context['collection'] ?? '');
+    if ($collectionSlug === null) {
         return $context;
     }
 
-    $collectionPath = __DIR__ . '/../content/collections/' . $collectionSlug;
+    if (!birkly_validate_content_slug($collectionSlug)) {
+        return $context;
+    }
+
+    $resolved = birkly_resolve_collection_directories($collectionSlug);
+    if (($resolved['ok'] ?? false) !== true) {
+        return $context;
+    }
+
+    $collectionPath = $resolved['collection_dir'];
     $collectionFile = $collectionPath . '/collection.json';
     if (is_file($collectionFile)) {
         $collection = json_decode((string) file_get_contents($collectionFile), true);
@@ -2166,9 +2176,9 @@ function birkly_ai_enrich_page_context(array $context): array
         }
     }
 
-    $entryId = (string) ($context['entry_id'] ?? '');
-    if ($entryId !== '') {
-        $entryFile = $collectionPath . '/entries/' . $entryId . '.json';
+    $entryId = birkly_request_scalar_string($context['entry_id'] ?? '');
+    if ($entryId !== null && birkly_validate_content_entry_id($entryId)) {
+        $entryFile = $resolved['entries_dir'] . '/' . $entryId . '.json';
         if (is_file($entryFile)) {
             $entry = json_decode((string) file_get_contents($entryFile), true);
             if (is_array($entry)) {

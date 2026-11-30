@@ -23,6 +23,7 @@ require_once __DIR__ . '/../core/public_read.php';
 require_once __DIR__ . '/rate_limit.php';
 require_once __DIR__ . '/log.php';
 require_once __DIR__ . '/../core/plugin_availability.php';
+require_once __DIR__ . '/../core/request_path_guards.php';
 
 function birkly_public_api_deny(string $reason, string $actionName, ?string $collectionSlug = null, string $logEvent = 'public_api_denied') {
     log_security_event($logEvent, [
@@ -284,8 +285,14 @@ if ($action === 'list_collection_groups') {
 }
 
 if ($action === 'list_entries') {
-    $collection = $input['collection'] ?? '';
-    $id = $input['id'] ?? '';
+    $collection = birkly_request_scalar_string($input['collection'] ?? '') ?? '';
+    $id = birkly_request_scalar_string($input['id'] ?? '') ?? '';
+    if ($collection !== '' && !birkly_validate_public_collection_ref($collection)) {
+        respond(['status' => 'error', 'message' => 'Invalid request']);
+    }
+    if ($id !== '' && !birkly_validate_public_collection_ref($id)) {
+        respond(['status' => 'error', 'message' => 'Invalid request']);
+    }
     $language = $input['language'] ?? $_GET['language'] ?? $_GET['lang'] ?? $input['lang'] ?? 'en';
     $dir = '';
     $collections = $storage->list('collections');
@@ -321,9 +328,18 @@ if ($action === 'list_entries') {
 }
 
 if ($action === 'get_entry') {
-    $collection = $input['collection'] ?? '';
-    $id = $input['id'] ?? '';
-    $entryId = $input['entry'] ?? '';
+    $collection = birkly_request_scalar_string($input['collection'] ?? '') ?? '';
+    $id = birkly_request_scalar_string($input['id'] ?? '') ?? '';
+    $entryId = birkly_request_scalar_string($input['entry'] ?? '') ?? '';
+    if ($collection !== '' && !birkly_validate_public_collection_ref($collection)) {
+        respond(['status' => 'error', 'message' => 'Invalid request']);
+    }
+    if ($id !== '' && !birkly_validate_public_collection_ref($id)) {
+        respond(['status' => 'error', 'message' => 'Invalid request']);
+    }
+    if ($entryId !== '' && !birkly_validate_content_entry_id($entryId)) {
+        respond(['status' => 'error', 'message' => 'Invalid request']);
+    }
     if ($entryId === '' && $id !== '' && $collection !== '') {
         $entryId = $id;
         $id = '';
@@ -381,9 +397,12 @@ if ($action === 'get_site_settings') {
 }
 
 if ($action === 'get_collection_info') {
-    $collection = $input['collection'] ?? '';
-    if (empty($collection)) {
+    $collection = birkly_request_scalar_string($input['collection'] ?? '') ?? '';
+    if ($collection === '') {
         respond(['status'=>'error','message'=>'Collection parameter required']);
+    }
+    if (!birkly_validate_public_collection_ref($collection)) {
+        respond(['status' => 'error', 'message' => 'Invalid request']);
     }
     
     $dir = '';
@@ -434,11 +453,14 @@ if ($action === 'delete_entry') {
     require_once __DIR__ . '/../core/entry_ownership.php';
     birkly_public_load_active_plugins();
     
-    $collection = $input['collection'] ?? '';
-    $id = $input['id'] ?? '';
+    $collection = birkly_request_scalar_string($input['collection'] ?? '') ?? '';
+    $id = birkly_request_scalar_string($input['id'] ?? '') ?? '';
     
-    if (empty($collection) || empty($id)) {
+    if ($collection === '' || $id === '') {
         respond(['status'=>'error','message'=>'Collection and ID required']);
+    }
+    if (!birkly_validate_public_collection_ref($collection) || !birkly_validate_content_entry_id($id)) {
+        respond(['status' => 'error', 'message' => 'Invalid request']);
     }
     
     // Find collection directory

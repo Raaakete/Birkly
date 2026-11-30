@@ -1314,8 +1314,12 @@ function birkly_marketplace_resolve_template_pack_zip_for_slug(string $slug, arr
     $slug = trim($slug);
     $version = trim((string) ($options['version'] ?? ''));
     $explicit = trim((string) ($options['zip_path'] ?? ''));
-    if ($explicit !== '' && is_file($explicit)) {
-        return ['ok' => true, 'path' => $explicit, 'cleanup' => false, 'version' => $version];
+    if ($explicit !== '') {
+        require_once __DIR__ . '/../request_path_guards.php';
+        $resolvedZip = birkly_marketplace_resolve_explicit_zip_path($explicit);
+        if ($resolvedZip !== null) {
+            return ['ok' => true, 'path' => $resolvedZip, 'cleanup' => false, 'version' => $version];
+        }
     }
 
     $cached = birkly_marketplace_cached_template_pack_zip($slug, $version !== '' ? $version : null);
