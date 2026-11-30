@@ -27,6 +27,10 @@ See [What is Birkly?](https://docs.birkly.io/00-overview/what-is-birkly.html) in
 
 Try the current self-host build from **[Releases](https://github.com/Raaakete/Birkly/releases)** — download `birkly-release.zip`, extract, open **`0_START-HERE.html`**, then run `./start-server.sh`. Versioning: **0.0.x** alpha, **0.1.x** beta, **1.0.0** first stable — details in [RELEASE.md](RELEASE.md).
 
+## Ops telemetry (optional)
+
+When enabled (default), the CMS may send pseudonymous install telemetry to Birkly Ops for update notices and feedback-relay provisioning. Hostname and site URL are not included. You can turn this off under **Settings → System → Ops telemetry**. See [PRIVACY.md](PRIVACY.md) for the exact fields; feedback email is relayed only when the submitter allows contact.
+
 ## Quick start
 
 1. Extract the release zip on your server (or run locally).

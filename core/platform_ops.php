@@ -150,6 +150,7 @@ function birkly_ops_register_installation(bool $force = false): string
     }
 
     require_once __DIR__ . '/version.php';
+    require_once __DIR__ . '/hosting_urls.php';
     require_once __DIR__ . '/hosting_probe.php';
 
     $hostingConfig = birkly_hosting_load();
