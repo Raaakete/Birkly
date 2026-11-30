@@ -158,6 +158,27 @@
         if (redoBtn) {
             redoBtn.hidden = !state.can_redo;
         }
+
+        let dockerNotice = el('undo-docker-notice');
+        const noticeText = state.docker_undo_notice || '';
+        if (noticeText) {
+            if (!dockerNotice) {
+                const host = document.querySelector('.main-actions-bar .main-actions-left')
+                    || document.querySelector('[data-updates-page] .settings-stack');
+                if (!host) {
+                    return;
+                }
+                dockerNotice = document.createElement('p');
+                dockerNotice.id = 'undo-docker-notice';
+                dockerNotice.className = 'signal-text u-mt-2';
+                host.appendChild(dockerNotice);
+            }
+            dockerNotice.textContent = noticeText;
+            dockerNotice.hidden = false;
+        } else if (dockerNotice) {
+            dockerNotice.hidden = true;
+            dockerNotice.textContent = '';
+        }
     }
 
     async function undoLastUpdate() {

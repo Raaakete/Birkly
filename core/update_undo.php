@@ -85,10 +85,13 @@ function birkly_update_undo_available(?string $projectRoot = null): bool
 }
 
 /**
- * @return array{ok: bool, can_undo: bool, can_redo: bool, update_applied_at?: string, from_version?: string, to_version?: string}
+ * @return array{ok: bool, can_undo: bool, can_redo: bool, update_applied_at?: string, from_version?: string, to_version?: string, docker_undo_notice?: string, undo_snapshot_available?: bool}
  */
 function birkly_update_undo_status(?string $projectRoot = null): array
 {
+    require_once __DIR__ . '/hub_update_filesystem.php';
+
+    $root = rtrim($projectRoot ?? birkly_project_root(), '/\\');
     $meta = birkly_update_undo_read_meta($projectRoot);
     $canUndo = birkly_update_undo_available($projectRoot);
     $reversible = birkly_update_undo_reversible_root($projectRoot);
@@ -102,7 +105,7 @@ function birkly_update_undo_status(?string $projectRoot = null): array
         ];
     }
 
-    return [
+    $status = [
         'ok' => true,
         'can_undo' => $canUndo,
         'can_redo' => $canRedo,
@@ -110,6 +113,24 @@ function birkly_update_undo_status(?string $projectRoot = null): array
         'from_version' => isset($meta['from_version']) ? (string) $meta['from_version'] : '',
         'to_version' => isset($meta['to_version']) ? (string) $meta['to_version'] : '',
     ];
+
+    if (!birkly_is_docker_deployment($root)) {
+        return $status;
+    }
+
+    $rollbackVersion = (string) ($meta['from_version'] ?? '');
+    $status['can_undo'] = false;
+    $status['can_redo'] = false;
+    $status['undo_snapshot_available'] = $canUndo;
+
+    if ($canUndo || $canRedo) {
+        $status['docker_undo_notice'] = birkly_hub_update_docker_redeploy_message(
+            null,
+            $rollbackVersion !== '' ? $rollbackVersion : null,
+        );
+    }
+
+    return $status;
 }
 
 function birkly_update_undo_remove_tree(string $dir): void
@@ -522,6 +543,36 @@ function birkly_update_undo_execute(string $cmsRoot, bool $redo = false): array
     }
 
     require_once __DIR__ . '/hub_update_filesystem.php';
+
+    if (birkly_is_docker_deployment($cmsRoot)) {
+        $rollbackVersion = '';
+        if ($redo) {
+            $reversibleMeta = $sourceRoot . '/meta.json';
+            if (is_file($reversibleMeta)) {
+                $raw = @file_get_contents($reversibleMeta);
+                if (is_string($raw)) {
+                    $parsed = json_decode($raw, true);
+                    if (is_array($parsed)) {
+                        $rollbackVersion = (string) ($parsed['version'] ?? '');
+                    }
+                }
+            }
+        } else {
+            $meta = birkly_update_undo_read_meta($cmsRoot);
+            if (is_array($meta)) {
+                $rollbackVersion = (string) ($meta['from_version'] ?? '');
+            }
+        }
+
+        return [
+            'ok' => false,
+            'error' => birkly_hub_update_docker_redeploy_message(
+                null,
+                $rollbackVersion !== '' ? $rollbackVersion : null,
+            ),
+        ];
+    }
+
     $fsError = birkly_hub_update_preflight_error($cmsRoot);
     if ($fsError !== null) {
         return ['ok' => false, 'error' => $fsError];

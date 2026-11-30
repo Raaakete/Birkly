@@ -149,6 +149,32 @@ try {
     cleanup_dir($root);
 }
 
+$dockerRoot = sys_get_temp_dir() . '/birkly-undo-docker-' . uniqid();
+mkdir($dockerRoot, 0755, true);
+mkdir($dockerRoot . '/data', 0755, true);
+file_put_contents($dockerRoot . '/.birkly-docker', "1\n");
+
+try {
+    seed_program_tree($dockerRoot, '0.0.4');
+    seed_data_tree($dockerRoot, 'pre-update');
+    assert_true('docker capture ok', birkly_update_undo_capture_before_install($dockerRoot, '0.0.4') === null);
+    seed_program_tree($dockerRoot, '0.0.5');
+    birkly_update_undo_finalize_install($dockerRoot, '0.0.5');
+
+    $dockerStatus = birkly_update_undo_status($dockerRoot);
+    assert_true('docker status omits in-app undo', empty($dockerStatus['can_undo']));
+    assert_true('docker undo notice when snapshot exists', !empty($dockerStatus['docker_undo_notice']));
+    assert_true(
+        'docker notice mentions image redeploy',
+        str_contains((string) ($dockerStatus['docker_undo_notice'] ?? ''), 'Docker')
+    );
+
+    $dockerExec = birkly_update_undo_execute($dockerRoot, false);
+    assert_true('docker blocks in-app undo execute', empty($dockerExec['ok']));
+} finally {
+    cleanup_dir($dockerRoot);
+}
+
 if ($failures > 0) {
     echo "\nversion_update_undo_test: FAIL ($failures)\n";
     exit(1);
