@@ -863,11 +863,13 @@ class BirklyVersion {
             $fromVersion = self::getCurrentVersion();
             $undoCapture = birkly_update_undo_attempt_capture_before_install($cmsRoot, $fromVersion);
             $undoSkipNotice = null;
+            $undoSkipReason = null;
             if ($undoCapture['status'] === 'blocked') {
                 return ['error' => $undoCapture['reason']];
             }
             if ($undoCapture['status'] === 'skipped') {
                 birkly_update_undo_record_install_skip($cmsRoot, $undoCapture['reason']);
+                $undoSkipReason = $undoCapture['reason'];
                 $undoSkipNotice = birkly_update_undo_format_skip_notice($undoCapture['reason']);
             }
 
@@ -946,6 +948,7 @@ class BirklyVersion {
                 'restart_recommended' => true,
                 'finish_on_reload' => self::installHasPendingStagedFiles($cmsRoot),
                 'undo_skip_notice' => $undoSkipNotice,
+                'undo_skip_reason' => $undoSkipReason,
             ];
             
         } catch (Exception $e) {

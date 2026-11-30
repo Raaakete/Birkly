@@ -103,9 +103,10 @@ function birkly_update_undo_status(?string $projectRoot = null): array
             'can_undo' => false,
             'can_redo' => false,
         ];
-        $skipNotice = birkly_update_undo_read_install_skip_notice($projectRoot);
-        if ($skipNotice !== null) {
-            $status['skip_notice'] = $skipNotice;
+        $skipReason = birkly_update_undo_read_install_skip_reason($projectRoot);
+        if ($skipReason !== null) {
+            $status['skip_reason'] = $skipReason;
+            $status['skip_notice'] = birkly_update_undo_format_skip_notice($skipReason);
         }
 
         return $status;
@@ -120,9 +121,10 @@ function birkly_update_undo_status(?string $projectRoot = null): array
         'to_version' => isset($meta['to_version']) ? (string) $meta['to_version'] : '',
     ];
 
-    $skipNotice = birkly_update_undo_read_install_skip_notice($projectRoot);
-    if ($skipNotice !== null && !$canUndo) {
-        $status['skip_notice'] = $skipNotice;
+    $skipReason = birkly_update_undo_read_install_skip_reason($projectRoot);
+    if ($skipReason !== null && !$canUndo) {
+        $status['skip_reason'] = $skipReason;
+        $status['skip_notice'] = birkly_update_undo_format_skip_notice($skipReason);
     }
 
     if (!birkly_is_docker_deployment($root)) {
@@ -294,7 +296,7 @@ function birkly_update_undo_record_install_skip(string $cmsRoot, string $reason)
     );
 }
 
-function birkly_update_undo_read_install_skip_notice(?string $projectRoot = null): ?string
+function birkly_update_undo_read_install_skip_payload(?string $projectRoot = null): ?array
 {
     $path = birkly_update_undo_install_skip_notice_path($projectRoot);
     if (!is_file($path)) {
@@ -307,7 +309,25 @@ function birkly_update_undo_read_install_skip_notice(?string $projectRoot = null
     }
 
     $data = json_decode($raw, true);
-    if (!is_array($data)) {
+    return is_array($data) ? $data : null;
+}
+
+function birkly_update_undo_read_install_skip_reason(?string $projectRoot = null): ?string
+{
+    $data = birkly_update_undo_read_install_skip_payload($projectRoot);
+    if ($data === null) {
+        return null;
+    }
+
+    $reason = (string) ($data['reason'] ?? '');
+
+    return $reason !== '' ? $reason : null;
+}
+
+function birkly_update_undo_read_install_skip_notice(?string $projectRoot = null): ?string
+{
+    $data = birkly_update_undo_read_install_skip_payload($projectRoot);
+    if ($data === null) {
         return null;
     }
 

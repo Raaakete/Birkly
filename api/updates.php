@@ -193,6 +193,7 @@ function installUpdate($data) {
                 'staged_files' => $result['staged_files'] ?? [],
                 'restart_recommended' => !empty($result['restart_recommended']),
                 'undo_skip_notice' => $result['undo_skip_notice'] ?? null,
+                'undo_skip_reason' => $result['undo_skip_reason'] ?? null,
             ]
         ]);
         
