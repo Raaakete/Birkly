@@ -95,6 +95,30 @@ function feedback_cms_version(): string
     return class_exists('BirklyVersion') ? BirklyVersion::getCurrentVersion() : '';
 }
 
+function feedback_sanitize_page_context(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+
+    $parts = parse_url($value);
+    if (is_array($parts) && ($parts['path'] ?? '') !== '') {
+        $path = (string) $parts['path'];
+        if (!empty($parts['query'])) {
+            $path .= '?' . $parts['query'];
+        }
+
+        return substr($path, 0, 500);
+    }
+
+    if (str_starts_with($value, '/')) {
+        return substr($value, 0, 500);
+    }
+
+    return substr($value, 0, 500);
+}
+
 function feedback_parse_contact_allowed(mixed $value): bool
 {
     if (is_bool($value)) {
@@ -222,6 +246,9 @@ function feedback_relay_to_platform(array $record): array
     }
 
     $relayRecord = $record;
+    if (isset($relayRecord['page_context'])) {
+        $relayRecord['page_context'] = feedback_sanitize_page_context((string) $relayRecord['page_context']);
+    }
     $attachments = is_array($record['attachments'] ?? null) ? $record['attachments'] : [];
     if ($attachments !== []) {
         $relayRecord['attachments'] = feedback_relay_attachments_payload((string) ($record['id'] ?? ''), $attachments);
@@ -330,7 +357,7 @@ if (!isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
                 'contact_allowed' => $contactAllowed,
                 'user_email' => $contactAllowed ? trim((string) ($user['email'] ?? '')) : '',
                 'user_role' => $user['role'] ?? '',
-                'page_context' => substr((string) ($input['page_context'] ?? ''), 0, 500),
+                'page_context' => feedback_sanitize_page_context((string) ($input['page_context'] ?? '')),
                 'user_agent' => substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300),
                 'admin_notes' => '',
                 'attachments' => $attachments,

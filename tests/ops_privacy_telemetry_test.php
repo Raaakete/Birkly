@@ -54,6 +54,25 @@ try {
         $errors
     );
 
+    $freshInst = 'inst_' . str_repeat('5', 32);
+    $GLOBALS['__birkly_platform_config'] = [];
+    $GLOBALS['__birkly_installation_id'] = $freshInst;
+    $_SERVER['HTTP_HOST'] = 'myshop.example.com';
+    $idBeforeSecret = birkly_ops_registration_install_id();
+    ops_privacy_assert($idBeforeSecret === $freshInst, 'new install registers as inst_ before relay secret is stored', $errors);
+    $GLOBALS['__birkly_platform_config'] = [
+        'feedback_relay_secret' => 'new-relay-secret',
+        'install_id' => $idBeforeSecret,
+    ];
+    $idAfterPersist = birkly_ops_registration_install_id();
+    ops_privacy_assert($idAfterPersist === $freshInst, 'install_id persisted with relay secret stays inst_', $errors);
+    $paramsFresh = birkly_ops_updates_check_query_params('0.0.5');
+    ops_privacy_assert(
+        ($paramsFresh['installation_id'] ?? '') === $freshInst,
+        'update check matches inst_ after register persist',
+        $errors
+    );
+
     $GLOBALS['__birkly_platform_config'] = ['feedback_relay_secret' => 'legacy-secret'];
     $GLOBALS['__birkly_installation_id'] = 'inst_' . str_repeat('b', 32);
     $_SERVER['HTTP_HOST'] = 'legacy.example.com';
@@ -84,6 +103,15 @@ try {
     ops_privacy_assert(
         birkly_ops_register_installation(true) === 'keep-me',
         'telemetry off: register returns existing secret without network',
+        $errors
+    );
+
+    $GLOBALS['__HARU_INTERNAL_CALL'] = true;
+    require_once $root . '/api/feedback.php';
+    unset($GLOBALS['__HARU_INTERNAL_CALL']);
+    ops_privacy_assert(
+        feedback_sanitize_page_context('https://cms.example.com/admin/?page=settings') === '/admin/?page=settings',
+        'feedback page_context strips host',
         $errors
     );
 } finally {

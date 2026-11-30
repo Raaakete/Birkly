@@ -228,7 +228,11 @@ function birkly_ops_register_installation(bool $force = false): string
     $installation = is_array($data['installation'] ?? null) ? $data['installation'] : [];
     $relaySecret = trim((string) ($installation['feedback_relay_secret'] ?? ''));
     if ($relaySecret !== '' && birkly_feedback_relay_secret() === '') {
-        birkly_platform_persist_config(['feedback_relay_secret' => $relaySecret]);
+        $persist = ['feedback_relay_secret' => $relaySecret];
+        if (trim((string) (birkly_platform_config()['install_id'] ?? '')) === '') {
+            $persist['install_id'] = $installId;
+        }
+        birkly_platform_persist_config($persist);
     } elseif ($force && $relaySecret === '' && birkly_feedback_relay_secret() === '') {
         error_log('ops register ok but no feedback_relay_secret for install ' . $installId);
     }

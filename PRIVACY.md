@@ -14,7 +14,7 @@ Sent to Ops when an admin loads the CMS (throttled, about every six hours) or wh
 
 | Field | Purpose |
 |-------|---------|
-| `installation_id` | Pseudonymous install id (configured id, legacy id, or `inst_…` from `installation.json`) |
+| `installation_id` | Pseudonymous install id (`inst_…` persisted on first register, or a legacy id when one was already in use) |
 | `cms_version` | Installed CMS version |
 | `channel` | Release channel (`alpha`, `beta`, `stable`) |
 | `program_tier` | Alpha/beta program label |
@@ -41,16 +41,16 @@ When an admin submits **Feedback**, the CMS may relay the report to Ops if a rel
 Typical payload:
 
 - `install_id` — same as `birkly_ops_registration_install_id()` (not your hostname)
-- `feedback` — title, description, category, type, page URL in admin, browser user-agent, optional screenshots
+- `feedback` — title, description, category, type, **admin path only** for page context (no hostname), browser user-agent, optional screenshots
 - `submitted_at` — UTC timestamp
 
 **Email address:** included in the relay payload **only if** the submitter enables the contact/follow-up option in the feedback form. Otherwise no account email is sent to Ops.
 
 ## Install identity (no regeneration)
 
-- If `install_id` is set in `settings/platform.json`, that value is always used.
-- If `settings/installation.json` already has an `inst_…` id, that id is kept for new installs.
-- Existing installs that already stored a **feedback relay secret** keep the legacy **project-host** style id so Ops signatures, feedback, and Commerce license activation remain consistent. The CMS does not auto-migrate those installs to `inst_…` ids.
+- If `settings/installation.json` already has an `inst_…` id, that id is kept.
+- On first successful Ops register, the CMS stores `install_id` in `settings/platform.json` together with the feedback relay secret so register, update checks, and feedback all use the same id.
+- Legacy installs that stored a relay secret **before** `install_id` was persisted may still use the old **project-host** style id until you set `install_id` manually; the CMS does not rename Ops records automatically.
 
 ## Related
 
