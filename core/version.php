@@ -859,8 +859,21 @@ class BirklyVersion {
                 return ['error' => self::preUpdateBackupFailedMessage()];
             }
 
+            require_once __DIR__ . '/update_undo.php';
+            $fromVersion = self::getCurrentVersion();
+            $undoCapture = birkly_update_undo_attempt_capture_before_install($cmsRoot, $fromVersion);
+            $undoSkipNotice = null;
+            if ($undoCapture['status'] === 'blocked') {
+                return ['error' => $undoCapture['reason']];
+            }
+            if ($undoCapture['status'] === 'skipped') {
+                birkly_update_undo_record_install_skip($cmsRoot, $undoCapture['reason']);
+                $undoSkipNotice = birkly_update_undo_format_skip_notice($undoCapture['reason']);
+            }
+
             // Create backup
             if (!self::createBackup($cmsRoot, $backupDir)) {
+                birkly_update_undo_wipe_storage($cmsRoot);
                 return ['error' => self::preUpdateBackupFailedMessage()];
             }
             
@@ -905,6 +918,9 @@ class BirklyVersion {
             
             if (!self::moveUpdateFiles($actualCmsRoot, $cmsRoot, $excludeFiles, true)) {
                 self::restoreBackup($backupDir, $cmsRoot);
+                if (function_exists('birkly_update_undo_wipe_storage')) {
+                    birkly_update_undo_wipe_storage($cmsRoot);
+                }
                 birkly_purge_update_staging($cmsRoot);
                 return ['error' => self::updateInstallFailureMessage($cmsRoot, self::$lastMoveError)];
             }
@@ -918,6 +934,10 @@ class BirklyVersion {
             $staged = array_values(array_unique(self::$stagedUpdateRelativePaths));
             birkly_update_staging_manifest_write($staged, $cmsRoot);
 
+            if (function_exists('birkly_update_undo_finalize_install')) {
+                birkly_update_undo_finalize_install($cmsRoot, $version);
+            }
+
             return [
                 'success' => true,
                 'version' => $version,
@@ -925,12 +945,16 @@ class BirklyVersion {
                 'staged_files' => $staged,
                 'restart_recommended' => true,
                 'finish_on_reload' => self::installHasPendingStagedFiles($cmsRoot),
+                'undo_skip_notice' => $undoSkipNotice,
             ];
             
         } catch (Exception $e) {
             // Restore backup on any error
             if (is_dir($backupDir)) {
                 self::restoreBackup($backupDir, $cmsRoot);
+            }
+            if (function_exists('birkly_update_undo_wipe_storage')) {
+                birkly_update_undo_wipe_storage($cmsRoot);
             }
             if (is_file(__DIR__ . '/update_staging.php')) {
                 require_once __DIR__ . '/update_staging.php';
@@ -1365,7 +1389,7 @@ class BirklyVersion {
         $latestVersion = (string) ($updateInfo['latest_version'] ?? $currentVersion);
         $targetForNotice = !empty($updateInfo['update_available']) ? $latestVersion : null;
 
-        return [
+        $status = [
             'status' => 'ok',
             'current_version' => (string) ($updateInfo['current_version'] ?? $currentVersion),
             'latest_version' => $latestVersion,
@@ -1381,5 +1405,12 @@ class BirklyVersion {
                 $targetForNotice,
             ),
         ];
+
+        if (is_file(__DIR__ . '/update_undo.php')) {
+            require_once __DIR__ . '/update_undo.php';
+            $status['undo'] = birkly_update_undo_status(dirname(__DIR__));
+        }
+
+        return $status;
     }
 }

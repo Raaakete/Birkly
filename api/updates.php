@@ -43,6 +43,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'get_update_status':
             getUpdateStatus();
             break;
+        case 'undo_last_update':
+            undoLastUpdate($input);
+            break;
         default:
             http_response_code(400);
             api_json_echo(['status' => 'error', 'message' => 'Invalid action']);
@@ -189,6 +192,7 @@ function installUpdate($data) {
                 'backup_location' => $result['backup_location'],
                 'staged_files' => $result['staged_files'] ?? [],
                 'restart_recommended' => !empty($result['restart_recommended']),
+                'undo_skip_notice' => $result['undo_skip_notice'] ?? null,
             ]
         ]);
         
@@ -206,5 +210,50 @@ function getUpdateStatus() {
     } catch (Throwable $e) {
         log_security_event('update_status_error', ['error' => $e->getMessage(), 'user' => $_SESSION['user']['email']]);
         api_json_echo(['status' => 'error', 'message' => api_sanitize_error_message($e, 'Failed to get update status')]);
+    }
+}
+
+function undoLastUpdate(array $data): void
+{
+    $redo = !empty($data['redo']);
+
+    try {
+        require_once __DIR__ . '/../core/update_undo.php';
+        $cmsRoot = dirname(__DIR__);
+        $result = birkly_update_undo_execute($cmsRoot, $redo);
+
+        if (empty($result['ok'])) {
+            $message = (string) ($result['error'] ?? 'Undo failed');
+            log_security_event('update_undo_failed', [
+                'redo' => $redo,
+                'error' => $message,
+                'user' => $_SESSION['user']['email'] ?? '',
+            ]);
+            api_json_echo(['status' => 'error', 'message' => $message]);
+            return;
+        }
+
+        log_security_event('update_undo_applied', [
+            'redo' => $redo,
+            'version' => $result['version'] ?? '',
+            'user' => $_SESSION['user']['email'] ?? '',
+        ]);
+
+        $message = $redo
+            ? 'Restored the site state from before the undo.'
+            : 'Undo applied. Content and settings changed after the update have been replaced with the pre-update snapshot.';
+
+        if (!empty($result['finish_on_reload'])) {
+            $message .= ' Reload this page to finish applying program files.';
+        }
+
+        api_json_echo([
+            'status' => 'ok',
+            'message' => $message,
+            'data' => $result,
+        ]);
+    } catch (Throwable $e) {
+        log_security_event('update_undo_error', ['error' => $e->getMessage(), 'user' => $_SESSION['user']['email'] ?? '']);
+        api_json_echo(['status' => 'error', 'message' => api_sanitize_error_message($e, 'Undo failed')]);
     }
 }
