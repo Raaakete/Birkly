@@ -87,6 +87,10 @@ https://your-site.example/mcp/agents/ai_agent_personal
 
 Install plugins from the [Birkly Marketplace](https://marketplace.birkly.cloud) or upload a plugin zip in **Settings → Plugins**.
 
+## Privacy and Ops telemetry
+
+By default, the CMS sends **pseudonymous installation telemetry** to Birkly Ops so you receive update notices and (when enabled) relay in-admin feedback. Payloads include an installation id, CMS version, and release channel — not your public site URL or HTTP host on registration. You can turn this off under **Settings → System → Ops telemetry**, or set `"ops_telemetry_enabled": false` in `settings/platform.json`. See [PRIVACY.md](PRIVACY.md) for exactly what is sent when telemetry is on. Feedback reports only include your account email when you opt in to follow-up on that form.
+
 ## Documentation
 
 - **[Birkly-Docs](https://github.com/Raaakete/Birkly-Docs)** — guides, API reference, plugin development

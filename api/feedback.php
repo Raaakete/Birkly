@@ -168,6 +168,12 @@ function feedback_relay_ensure_secret(string $installId): bool
     if (birkly_feedback_relay_secret() !== '') {
         return true;
     }
+    if (!function_exists('birkly_ops_telemetry_enabled')) {
+        require_once __DIR__ . '/../core/platform.php';
+    }
+    if (!birkly_ops_telemetry_enabled()) {
+        return false;
+    }
     if (!is_file(__DIR__ . '/../core/platform_ops.php')) {
         return false;
     }
@@ -191,7 +197,10 @@ function feedback_relay_ensure_secret(string $installId): bool
  */
 function feedback_relay_to_platform(array $record): array
 {
-    $installId = birkly_platform_install_id();
+    if (!function_exists('birkly_ops_registration_install_id')) {
+        require_once __DIR__ . '/../core/platform_ops.php';
+    }
+    $installId = birkly_ops_registration_install_id();
     $url = birkly_feedback_relay_url();
     if ($url === '' && defined('BIRKLY_OPS_DEFAULT_FEEDBACK_RELAY_URL')) {
         $url = BIRKLY_OPS_DEFAULT_FEEDBACK_RELAY_URL;
