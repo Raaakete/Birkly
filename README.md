@@ -27,6 +27,10 @@ See [What is Birkly?](https://docs.birkly.io/00-overview/what-is-birkly.html) in
 
 Try the current self-host build from **[Releases](https://github.com/Raaakete/Birkly/releases)** — download `birkly-release.zip`, extract, open **`0_START-HERE.html`**, then run `./start-server.sh`. Versioning: **0.0.x** alpha, **0.1.x** beta, **1.0.0** first stable — details in [RELEASE.md](RELEASE.md).
 
+## Ops telemetry (optional)
+
+When enabled (default), the CMS may send pseudonymous install telemetry to Birkly Ops for update notices and feedback-relay provisioning. Hostname and site URL are not included. You can turn this off under **Settings → System → Ops telemetry**. See [PRIVACY.md](PRIVACY.md) for the exact fields; feedback email is relayed only when the submitter allows contact.
+
 ## Quick start
 
 1. Extract the release zip on your server (or run locally).
@@ -86,6 +90,10 @@ https://your-site.example/mcp/agents/ai_agent_personal
 | `settings/` | Site and plugin configuration |
 
 Install plugins from the [Birkly Marketplace](https://marketplace.birkly.cloud) or upload a plugin zip in **Settings → Plugins**.
+
+## Privacy and Ops telemetry
+
+By default, the CMS sends **pseudonymous installation telemetry** to Birkly Ops so you receive update notices and (when enabled) relay in-admin feedback. Payloads include an installation id, CMS version, and release channel — not your public site URL or HTTP host on registration. You can turn this off under **Settings → System → Ops telemetry**, or set `"ops_telemetry_enabled": false` in `settings/platform.json`. See [PRIVACY.md](PRIVACY.md) for exactly what is sent when telemetry is on. Feedback reports only include your account email when you opt in to follow-up on that form.
 
 ## Documentation
 

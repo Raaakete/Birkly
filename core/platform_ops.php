@@ -97,10 +97,11 @@ function birkly_ops_request_signature(string $body): string
 }
 
 /**
- * Installation id sent to Ops.
+ * Installation id sent to Ops (register, feedback relay, update checks, diagnostics).
  * A configured install_id is kept. A CMS that already stored a relay secret
- * keeps its legacy id and signs with that secret. A new install sends
- * birkly_installation_id() (inst_ + 32 hex chars) and does not require a platform HMAC.
+ * keeps its legacy host-based id (birkly_platform_install_id()) and signs with that secret
+ * so Commerce licenses and existing Ops records stay aligned — no unified migration.
+ * A new install uses birkly_installation_id() (inst_ + 32 hex chars).
  */
 function birkly_ops_registration_install_id(): string
 {
@@ -132,6 +133,10 @@ function birkly_ops_registration_install_id(): string
  */
 function birkly_ops_register_installation(bool $force = false): string
 {
+    if (!birkly_ops_telemetry_enabled()) {
+        return birkly_feedback_relay_secret();
+    }
+
     $url = birkly_ops_installations_register_url();
     if ($url === '' || !function_exists('curl_init')) {
         return '';
@@ -157,9 +162,7 @@ function birkly_ops_register_installation(bool $force = false): string
         'cms_version' => class_exists('BirklyVersion') ? BirklyVersion::getCurrentVersion() : '0.0.0',
         'channel' => birkly_ops_release_channel(),
         'program_tier' => trim((string) (birkly_platform_config()['program_tier'] ?? 'closed_alpha')),
-        'host' => trim((string) ($_SERVER['HTTP_HOST'] ?? '')),
         'last_seen' => gmdate('c'),
-        'cms_base_url' => (string) ($hostingConfig['cms_base_url'] ?? ''),
         'public_site_mode' => (string) ($hostingConfig['public_site_mode'] ?? 'none'),
         'delivery_health_summary' => (string) ($deliveryProbe['overall'] ?? 'unknown'),
     ];
@@ -225,12 +228,34 @@ function birkly_ops_register_installation(bool $force = false): string
     $installation = is_array($data['installation'] ?? null) ? $data['installation'] : [];
     $relaySecret = trim((string) ($installation['feedback_relay_secret'] ?? ''));
     if ($relaySecret !== '' && birkly_feedback_relay_secret() === '') {
-        birkly_platform_persist_config(['feedback_relay_secret' => $relaySecret]);
+        $persist = ['feedback_relay_secret' => $relaySecret];
+        if (trim((string) (birkly_platform_config()['install_id'] ?? '')) === '') {
+            $persist['install_id'] = $installId;
+        }
+        birkly_platform_persist_config($persist);
     } elseif ($force && $relaySecret === '' && birkly_feedback_relay_secret() === '') {
         error_log('ops register ok but no feedback_relay_secret for install ' . $installId);
     }
 
     return $relaySecret !== '' ? $relaySecret : birkly_feedback_relay_secret();
+}
+
+/**
+ * Query parameters for Ops releases/check (testable; no network).
+ *
+ * @return array<string, string>
+ */
+function birkly_ops_updates_check_query_params(string $currentVersion): array
+{
+    $query = [
+        'channel' => birkly_ops_release_channel(),
+        'version' => $currentVersion,
+    ];
+    if (birkly_ops_telemetry_enabled()) {
+        $query['installation_id'] = birkly_ops_registration_install_id();
+    }
+
+    return $query;
 }
 
 /**
@@ -247,11 +272,7 @@ function birkly_ops_check_updates(string $currentVersion): ?array
         return null;
     }
 
-    $query = http_build_query([
-        'installation_id' => birkly_platform_install_id(),
-        'channel' => birkly_ops_release_channel(),
-        'version' => $currentVersion,
-    ]);
+    $query = http_build_query(birkly_ops_updates_check_query_params($currentVersion));
     $url = str_contains($baseUrl, '?') ? $baseUrl . '&' . $query : $baseUrl . '?' . $query;
 
     $ch = curl_init($url);
@@ -286,7 +307,7 @@ function birkly_ops_check_updates(string $currentVersion): ?array
  */
 function birkly_ops_relay_status(bool $forceRegister = false): array
 {
-    $installId = birkly_platform_install_id();
+    $installId = birkly_ops_registration_install_id();
     $status = [
         'installation_id' => $installId,
         'relay_url' => birkly_feedback_relay_url(),
@@ -294,9 +315,10 @@ function birkly_ops_relay_status(bool $forceRegister = false): array
         'has_relay_secret' => birkly_feedback_relay_secret() !== '',
         'owner_mode' => birkly_is_platform_owner_install(),
         'feedback_ui_enabled' => birkly_feedback_submit_ui_enabled(),
+        'ops_telemetry_enabled' => birkly_ops_telemetry_enabled(),
     ];
 
-    if ($forceRegister) {
+    if ($forceRegister && birkly_ops_telemetry_enabled()) {
         $provisioned = birkly_ops_register_installation(true);
         $status['register_attempted'] = true;
         $status['register_provisioned_secret'] = $provisioned !== '';

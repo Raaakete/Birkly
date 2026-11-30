@@ -142,6 +142,20 @@ function birkly_alpha_program_enabled(): bool
 }
 
 /**
+ * When false, the CMS does not register with Ops and update checks omit installation_id.
+ * Default is true (opt-out via settings/platform.json or admin Settings → System).
+ */
+function birkly_ops_telemetry_enabled(): bool
+{
+    $config = birkly_platform_config();
+    if (array_key_exists('ops_telemetry_enabled', $config)) {
+        return (bool) $config['ops_telemetry_enabled'];
+    }
+
+    return true;
+}
+
+/**
  * Human-readable program tier label (P16-M7 — invite beta, not public flood).
  */
 function birkly_program_status_label(): string
