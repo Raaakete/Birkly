@@ -29,6 +29,8 @@ if ($runAll) {
 
 $totalFailures = 0;
 $ran = 0;
+/** @var list<array{file: string, exit: int}> */
+$failedFiles = [];
 
 foreach ($files as $file) {
     if (basename($file) === 'run.php') {
@@ -43,6 +45,8 @@ foreach ($files as $file) {
     echo implode("\n", $output) . "\n";
     if ($exitCode !== 0) {
         $totalFailures++;
+        $failedFiles[] = ['file' => basename($file), 'exit' => $exitCode];
+        echo ">>> FAILED " . basename($file) . " (exit code {$exitCode})\n";
     }
 }
 
@@ -53,4 +57,7 @@ if ($totalFailures === 0) {
     exit(0);
 }
 echo "$totalFailures test file(s) FAILED.\n";
+foreach ($failedFiles as $failed) {
+    echo "FAILED: {$failed['file']} (exit {$failed['exit']})\n";
+}
 exit(1);
