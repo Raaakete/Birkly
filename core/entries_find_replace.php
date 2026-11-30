@@ -7,6 +7,8 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/entry_storage.php';
+require_once __DIR__ . '/entry_multilang.php';
+require_once __DIR__ . '/entry_multilang_field_mode.php';
 
 /**
  * @param array<string, mixed>|list<mixed> $value
@@ -57,16 +59,110 @@ function birkly_entries_find_replace_schema_field_names(array $schema): array
 /**
  * Replace $find in title and schema content fields only (not id, slug, status, etc.).
  *
- * @return array{changed: bool, entry: array<string, mixed>}
+ * @param list<string> $multilanguageLanguages When non-empty, localized values live under $entry[$langCode].
+ * @return array{changed: bool, entry: array<string, mixed>, languages: list<string>}
  */
 function birkly_entries_apply_find_replace_to_entry(
     array $entry,
     array $schema,
     string $find,
-    string $replace
+    string $replace,
+    array $multilanguageLanguages = []
 ): array {
     $changed = false;
+    $languagesTouched = [];
     $fieldNames = birkly_entries_find_replace_schema_field_names($schema);
+    $fields = is_array($schema['fields'] ?? null) ? $schema['fields'] : [];
+    $multilanguageEnabled = $multilanguageLanguages !== [];
+
+    $trackLang = static function (string $langCode) use (&$languagesTouched): void {
+        if ($langCode !== '' && !in_array($langCode, $languagesTouched, true)) {
+            $languagesTouched[] = $langCode;
+        }
+    };
+
+    if ($multilanguageEnabled) {
+        if (array_key_exists('title', $entry)) {
+            $localChanged = false;
+            $entry['title'] = birkly_entries_find_replace_in_value($entry['title'], $find, $replace, $localChanged);
+            if ($localChanged) {
+                $changed = true;
+            }
+        }
+
+        foreach ($multilanguageLanguages as $langCode) {
+            if (!is_string($langCode) || $langCode === '' || !isset($entry[$langCode]) || !is_array($entry[$langCode])) {
+                continue;
+            }
+            $langBlock = $entry[$langCode];
+            $langChanged = false;
+
+            if (array_key_exists('title', $langBlock)) {
+                $localChanged = false;
+                $langBlock['title'] = birkly_entries_find_replace_in_value($langBlock['title'], $find, $replace, $localChanged);
+                if ($localChanged) {
+                    $langChanged = true;
+                }
+            }
+
+            foreach ($fields as $field) {
+                if (!is_array($field)) {
+                    continue;
+                }
+                $fieldName = trim((string) ($field['name'] ?? ''));
+                if ($fieldName === '' || $fieldName === 'title') {
+                    continue;
+                }
+                if (!in_array($fieldName, $fieldNames, true)) {
+                    continue;
+                }
+                if (birkly_multilang_field_is_shared_for_entry($field, true, $entry)) {
+                    continue;
+                }
+                if (!array_key_exists($fieldName, $langBlock)) {
+                    continue;
+                }
+                $localChanged = false;
+                $langBlock[$fieldName] = birkly_entries_find_replace_in_value(
+                    $langBlock[$fieldName],
+                    $find,
+                    $replace,
+                    $localChanged
+                );
+                if ($localChanged) {
+                    $langChanged = true;
+                }
+            }
+
+            if ($langChanged) {
+                $entry[$langCode] = $langBlock;
+                $changed = true;
+                $trackLang($langCode);
+            }
+        }
+
+        foreach ($fields as $field) {
+            if (!is_array($field)) {
+                continue;
+            }
+            $fieldName = trim((string) ($field['name'] ?? ''));
+            if ($fieldName === '' || $fieldName === 'title' || !in_array($fieldName, $fieldNames, true)) {
+                continue;
+            }
+            if (!birkly_multilang_field_is_shared_for_entry($field, true, $entry)) {
+                continue;
+            }
+            if (array_key_exists($fieldName, $entry)) {
+                $localChanged = false;
+                $entry[$fieldName] = birkly_entries_find_replace_in_value($entry[$fieldName], $find, $replace, $localChanged);
+                if ($localChanged) {
+                    $changed = true;
+                }
+            }
+        }
+
+        return ['changed' => $changed, 'entry' => $entry, 'languages' => $languagesTouched];
+    }
 
     if (array_key_exists('title', $entry)) {
         $localChanged = false;
@@ -98,7 +194,7 @@ function birkly_entries_apply_find_replace_to_entry(
         }
     }
 
-    return ['changed' => $changed, 'entry' => $entry];
+    return ['changed' => $changed, 'entry' => $entry, 'languages' => []];
 }
 
 function birkly_entries_write_version_before_save(
@@ -119,7 +215,7 @@ function birkly_entries_write_version_before_save(
 /**
  * @param list<string>|null $entryIds When set, only these entry ids are scanned.
  * @param array{updated_by?: string, version_author?: string} $actor
- * @return array{status: string, matches: int, updated: int, touched_entry_ids: list<string>, dry_run: bool, message?: string}
+ * @return array{status: string, matches: int, updated: int, touched_entry_ids: list<string>, match_details: list<array{entry_id: string, languages: list<string>}>, matches_by_language: array<string, int>, dry_run: bool, message?: string}
  */
 function birkly_entries_find_replace_collection(
     string $collectionSlug,
@@ -142,6 +238,7 @@ function birkly_entries_find_replace_collection(
     }
 
     $schema = birkly_entry_read_schema($collectionSlug);
+    $multilanguageLanguages = birkly_entry_collection_multilanguage_languages($collectionSlug);
     $updatedBy = trim((string) ($actor['updated_by'] ?? ''));
     $versionAuthor = trim((string) ($actor['version_author'] ?? ''));
     if ($versionAuthor === '' && $updatedBy !== '') {
@@ -156,6 +253,8 @@ function birkly_entries_find_replace_collection(
     $matches = 0;
     $updated = 0;
     $touched = [];
+    $matchDetails = [];
+    $matchesByLanguage = [];
 
     foreach (birkly_entry_list_records($collectionSlug) as $entry) {
         if (!is_array($entry)) {
@@ -169,13 +268,23 @@ function birkly_entries_find_replace_collection(
             continue;
         }
 
-        $result = birkly_entries_apply_find_replace_to_entry($entry, $schema, $find, $replace);
+        $result = birkly_entries_apply_find_replace_to_entry($entry, $schema, $find, $replace, $multilanguageLanguages);
         if (!$result['changed']) {
             continue;
         }
 
         $matches++;
         $touched[] = $entryId;
+        $entryLanguages = is_array($result['languages'] ?? null) ? $result['languages'] : [];
+        if ($entryLanguages !== []) {
+            $matchDetails[] = [
+                'entry_id' => $entryId,
+                'languages' => $entryLanguages,
+            ];
+            foreach ($entryLanguages as $langCode) {
+                $matchesByLanguage[$langCode] = ($matchesByLanguage[$langCode] ?? 0) + 1;
+            }
+        }
         if ($dryRun) {
             continue;
         }
@@ -214,6 +323,8 @@ function birkly_entries_find_replace_collection(
         'matches' => $matches,
         'updated' => $dryRun ? 0 : $updated,
         'touched_entry_ids' => $touched,
+        'match_details' => $matchDetails,
+        'matches_by_language' => $matchesByLanguage,
         'dry_run' => $dryRun,
         'message' => $dryRun
             ? "Dry run: {$matches} entr" . ($matches === 1 ? 'y' : 'ies') . ' would change'

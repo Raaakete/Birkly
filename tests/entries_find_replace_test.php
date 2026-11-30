@@ -112,4 +112,76 @@ fwrite(STDOUT, "version history: PASS\n");
 
 unset($GLOBALS['__birkly_project_root']);
 
+// Multilanguage: localized fields live under top-level language keys (de, en, …).
+$mlRoot = sys_get_temp_dir() . '/birkly_fr_ml_' . bin2hex(random_bytes(4));
+$mlContent = $mlRoot . '/content';
+@mkdir($mlContent . '/collections/blog/entries', 0755, true);
+@mkdir($mlRoot . '/settings', 0755, true);
+file_put_contents($mlRoot . '/settings/storage.json', json_encode([
+    'driver' => 'flatfile',
+    'base_path' => $mlContent,
+], JSON_THROW_ON_ERROR));
+$GLOBALS['__birkly_project_root'] = $mlRoot;
+unset($GLOBALS['__birkly_data_root']);
+$prop->setValue(null, null);
+
+file_put_contents($mlContent . '/collections/blog/collection.json', json_encode([
+    'slug' => 'blog',
+    'multilanguage' => ['enabled' => true, 'languages' => ['en', 'de']],
+], JSON_PRETTY_PRINT));
+file_put_contents($mlContent . '/collections/blog/schema.json', json_encode([
+    'fields' => [
+        ['name' => 'body', 'type' => 'wysiwyg'],
+    ],
+], JSON_PRETTY_PRINT));
+file_put_contents($mlContent . '/collections/blog/entries/post1.json', json_encode([
+    'id' => 'post1',
+    'slug' => 'my-slug',
+    'status' => 'published',
+    'version' => 1,
+    'title' => 'Shared title',
+    'en' => ['title' => 'EN title', 'body' => '<p>needle EN here</p>'],
+    'de' => ['title' => 'DE title', 'body' => '<p>needle DE here</p>'],
+], JSON_PRETTY_PRINT));
+
+$mlDry = birkly_entries_find_replace_collection('blog', 'needle', 'FOUND', true);
+if (($mlDry['matches'] ?? 0) !== 1) {
+    fwrite(STDERR, "FAIL: multilang dry run matches: " . json_encode($mlDry) . "\n");
+    exit(1);
+}
+$byLang = $mlDry['matches_by_language'] ?? [];
+if (($byLang['en'] ?? 0) !== 1 || ($byLang['de'] ?? 0) !== 1) {
+    fwrite(STDERR, "FAIL: multilang matches_by_language: " . json_encode($byLang) . "\n");
+    exit(1);
+}
+
+$mlApply = birkly_entries_find_replace_collection('blog', 'needle', 'FOUND', false, ['post1'], [
+    'updated_by' => 'test-user',
+    'version_author' => 'test@test.local',
+]);
+if (($mlApply['updated'] ?? 0) !== 1) {
+    fwrite(STDERR, "FAIL: multilang apply\n");
+    exit(1);
+}
+$mlAfter = json_decode((string) file_get_contents($mlContent . '/collections/blog/entries/post1.json'), true);
+if (!is_array($mlAfter)) {
+    fwrite(STDERR, "FAIL: multilang entry not readable\n");
+    exit(1);
+}
+if (($mlAfter['slug'] ?? '') !== 'my-slug' || ($mlAfter['status'] ?? '') !== 'published' || ($mlAfter['id'] ?? '') !== 'post1') {
+    fwrite(STDERR, "FAIL: system fields modified: " . json_encode($mlAfter) . "\n");
+    exit(1);
+}
+if (!str_contains((string) ($mlAfter['en']['body'] ?? ''), 'FOUND') || !str_contains((string) ($mlAfter['de']['body'] ?? ''), 'FOUND')) {
+    fwrite(STDERR, "FAIL: language bodies not updated\n");
+    exit(1);
+}
+if (str_contains((string) ($mlAfter['en']['body'] ?? ''), 'needle') || str_contains((string) ($mlAfter['de']['body'] ?? ''), 'needle')) {
+    fwrite(STDERR, "FAIL: needle still present in language bodies\n");
+    exit(1);
+}
+fwrite(STDOUT, "multilanguage find_replace: PASS\n");
+
+unset($GLOBALS['__birkly_project_root']);
+
 fwrite(STDOUT, "entries find_replace: PASS\n");
