@@ -125,4 +125,6 @@ Self-host builds are published on [GitHub Releases](https://github.com/Raaakete/
 
 Birkly is released under the GNU Affero General Public License v3.0 or any later version. See [LICENSE](LICENSE).
 
+Plugins that use only Birkly's plugin interface may use any license, including commercial licenses. See the Birkly Plugin Exception in NOTICE.
+
 The Map field includes [Leaflet](https://leafletjs.com) 1.9.4 so the admin map works without loading it from another website. Leaflet stays under the BSD 2-Clause license in `fieldtypes/Map/leaflet/LICENSE`. That license applies only to those files.
