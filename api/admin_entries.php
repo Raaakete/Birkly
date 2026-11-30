@@ -1183,6 +1183,21 @@ function readJsonRequestBody(): array {
     return cms_mcp_read_json_body();
 }
 
+function adminEntriesRequestParam(string $key): string
+{
+    $fromQuery = $_GET[$key] ?? null;
+    if ($fromQuery !== null && $fromQuery !== '') {
+        return is_scalar($fromQuery) ? (string) $fromQuery : '';
+    }
+
+    $body = readJsonRequestBody();
+    if (!array_key_exists($key, $body) || $body[$key] === null || $body[$key] === '') {
+        return '';
+    }
+
+    return is_scalar($body[$key]) ? (string) $body[$key] : '';
+}
+
 function validateStateChangeCsrfToken(string $csrf, string $actionName): bool {
     if (!function_exists('cms_mcp_csrf_valid')) {
         require_once __DIR__ . '/../core/cms_mcp_request.php';
@@ -1739,8 +1754,8 @@ function saveVersionHistory($collectionSlug, $entryId, $entryData) {
  * Get version history
  */
 function getVersionHistory() {
-    $collectionSlug = $_GET['collection'] ?? '';
-    $entryId = $_GET['entry_id'] ?? '';
+    $collectionSlug = adminEntriesRequestParam('collection');
+    $entryId = adminEntriesRequestParam('entry_id');
     
     if (empty($collectionSlug) || empty($entryId)) {
         return ['status' => 'error', 'message' => 'Collection slug and entry ID are required'];
@@ -1794,10 +1809,10 @@ function getVersionHistory() {
  * Get diff between two versions
  */
 function getVersionDiff() {
-    $collectionSlug = $_GET['collection'] ?? '';
-    $entryId = $_GET['entry_id'] ?? '';
-    $version1 = $_GET['version1'] ?? '';
-    $version2 = $_GET['version2'] ?? '';
+    $collectionSlug = adminEntriesRequestParam('collection');
+    $entryId = adminEntriesRequestParam('entry_id');
+    $version1 = adminEntriesRequestParam('version1');
+    $version2 = adminEntriesRequestParam('version2');
     
     if (empty($collectionSlug) || empty($entryId)) {
         return ['status' => 'error', 'message' => 'Collection slug and entry ID are required'];
