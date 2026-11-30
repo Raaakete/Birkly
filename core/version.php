@@ -478,11 +478,15 @@ class BirklyVersion {
     /**
      * Verify Hub can overwrite CMS program directories before applying an update package.
      */
-    private static function checkUpdateInstallFilesystem(string $cmsRoot): ?string
+    private static function checkUpdateInstallFilesystem(string $cmsRoot, ?string $targetVersion = null): ?string
     {
         require_once __DIR__ . '/hub_update_filesystem.php';
 
-        return birkly_hub_update_preflight_error($cmsRoot);
+        return birkly_hub_update_preflight_error(
+            $cmsRoot,
+            $targetVersion,
+            self::getCurrentVersion(),
+        );
     }
 
     private static function updateInstallFailureMessage(string $cmsRoot, ?string $relativePath): string
@@ -893,7 +897,7 @@ class BirklyVersion {
             
             $excludeFiles = self::updateInstallExcludePrefixes();
 
-            $filesystemError = self::checkUpdateInstallFilesystem($cmsRoot);
+            $filesystemError = self::checkUpdateInstallFilesystem($cmsRoot, $version);
             if ($filesystemError !== null) {
                 self::restoreBackup($backupDir, $cmsRoot);
                 return ['error' => $filesystemError];
@@ -1322,6 +1326,20 @@ class BirklyVersion {
         return is_string($clean) ? $clean : '';
     }
 
+    private static function hubUpdateInstallNotice(
+        string $installMode,
+        string $currentVersion,
+        ?string $targetVersion,
+    ): string {
+        if ($installMode !== 'docker_redeploy') {
+            return '';
+        }
+
+        require_once __DIR__ . '/hub_update_filesystem.php';
+
+        return birkly_hub_update_docker_redeploy_message($targetVersion, $currentVersion);
+    }
+
     public static function getUpdateStatus(): array {
         $currentVersion = self::getCurrentVersion();
         $updateInfo = self::checkForUpdates();
@@ -1340,25 +1358,28 @@ class BirklyVersion {
                 'prerelease' => false,
                 'update_check_error' => self::sanitizeUpdateText((string) $updateInfo['error']),
                 'install_mode' => $installMode,
-                'install_notice' => $installMode === 'docker_redeploy'
-                    ? birkly_hub_update_docker_redeploy_message()
-                    : '',
+                'install_notice' => self::hubUpdateInstallNotice($installMode, $currentVersion, null),
             ];
         }
+
+        $latestVersion = (string) ($updateInfo['latest_version'] ?? $currentVersion);
+        $targetForNotice = !empty($updateInfo['update_available']) ? $latestVersion : null;
 
         return [
             'status' => 'ok',
             'current_version' => (string) ($updateInfo['current_version'] ?? $currentVersion),
-            'latest_version' => (string) ($updateInfo['latest_version'] ?? $currentVersion),
+            'latest_version' => $latestVersion,
             'update_available' => !empty($updateInfo['update_available']),
             'release_notes' => self::sanitizeUpdateText((string) ($updateInfo['release_notes'] ?? '')),
             'published_at' => (string) ($updateInfo['published_at'] ?? ''),
             'prerelease' => !empty($updateInfo['prerelease']),
             'source' => $updateInfo['source'] ?? null,
             'install_mode' => $installMode,
-            'install_notice' => $installMode === 'docker_redeploy'
-                ? birkly_hub_update_docker_redeploy_message()
-                : '',
+            'install_notice' => self::hubUpdateInstallNotice(
+                $installMode,
+                (string) ($updateInfo['current_version'] ?? $currentVersion),
+                $targetForNotice,
+            ),
         ];
     }
 }
