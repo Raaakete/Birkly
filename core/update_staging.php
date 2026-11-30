@@ -481,10 +481,10 @@ function birkly_update_staging_scan_roots(?string $projectRoot = null): array
     return $dirs;
 }
 
-function birkly_apply_staged_update_files(?string $projectRoot = null): void
+function birkly_apply_staged_update_files(?string $projectRoot = null, bool $force = false): void
 {
     static $ran = false;
-    if ($ran) {
+    if ($ran && !$force) {
         return;
     }
     $ran = true;

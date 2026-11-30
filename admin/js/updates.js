@@ -145,11 +145,85 @@
         }
     }
 
+    function applyUndoControls(undo) {
+        const undoBtn = el('undo-last-update-btn');
+        const redoBtn = el('redo-last-undo-btn');
+        if (!undoBtn && !redoBtn) {
+            return;
+        }
+        const state = undo && typeof undo === 'object' ? undo : {};
+        if (undoBtn) {
+            undoBtn.hidden = !state.can_undo;
+        }
+        if (redoBtn) {
+            redoBtn.hidden = !state.can_redo;
+        }
+    }
+
+    async function undoLastUpdate() {
+        const undoMeta = updateData && updateData.undo ? updateData.undo : {};
+        const applied = undoMeta.update_applied_at || updT('unknown', 'unknown date');
+        const confirmed = await BirklyFeedback.confirm(
+            updT(
+                'updates_js_confirm_undo_last_update',
+                'Undo the last CMS update and restore the site as it was on {date}? Content, users, settings, and project files changed after that update will be lost. Media uploads are not restored.',
+                { date: applied }
+            )
+        );
+        if (!confirmed) {
+            return;
+        }
+
+        const undoBtn = el('undo-last-update-btn');
+        if (undoBtn) {
+            undoBtn.disabled = true;
+        }
+
+        try {
+            const result = await updatesApi('undo_last_update', {});
+            if (result.status === 'ok') {
+                BirklyFeedback.toast(
+                    result.message || updT('updates_js_undo_last_update_success', 'Undo completed. Reload the page if prompted.'),
+                    'success'
+                );
+                window.location.reload();
+            } else {
+                BirklyFeedback.toast(result.message || updT('updates_js_install_failed', 'Installation failed'), 'error');
+            }
+        } catch (error) {
+            BirklyFeedback.toast(error.message || updT('updates_js_install_failed', 'Installation failed'), 'error');
+        } finally {
+            if (undoBtn) {
+                undoBtn.disabled = false;
+            }
+        }
+    }
+
+    async function redoLastUndo() {
+        if (!(await BirklyFeedback.confirm(updT('updates_js_redo_undo_confirm', 'Restore the site to how it was immediately before you ran Undo?')))) {
+            return;
+        }
+
+        try {
+            const result = await updatesApi('undo_last_update', { redo: true });
+            if (result.status === 'ok') {
+                BirklyFeedback.toast(result.message || updT('updates_js_undo_last_update_success', 'Undo completed. Reload the page if prompted.'), 'success');
+                window.location.reload();
+            } else {
+                BirklyFeedback.toast(result.message || updT('updates_js_install_failed', 'Installation failed'), 'error');
+            }
+        } catch (error) {
+            BirklyFeedback.toast(error.message || updT('updates_js_install_failed', 'Installation failed'), 'error');
+        }
+    }
+
     function applyUpdateStatus(result) {
         if (!result || result.status !== 'ok' || !result.current_version) {
             showError(result && result.message ? result.message : updT('updates_js_check_failed', 'Could not check for updates'));
             return;
         }
+
+        applyUndoControls(result.undo);
 
         updateData = {
             current_version: result.current_version,
@@ -158,6 +232,7 @@
             release_notes: result.release_notes || '',
             published_at: result.published_at || '',
             prerelease: !!result.prerelease,
+            undo: result.undo || null,
         };
 
         if (result.update_check_error) {
@@ -376,6 +451,8 @@
 
         el('check-updates-btn')?.addEventListener('click', checkForUpdates);
         el('download-update-btn')?.addEventListener('click', downloadUpdate);
+        el('undo-last-update-btn')?.addEventListener('click', undoLastUpdate);
+        el('redo-last-undo-btn')?.addEventListener('click', redoLastUndo);
     }
 
     window.initUpdatesManager = initUpdatesManager;
