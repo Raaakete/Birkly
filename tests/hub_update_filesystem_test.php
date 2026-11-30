@@ -40,11 +40,67 @@ try {
         'install mode is docker_redeploy',
         birkly_hub_update_install_mode($root) === 'docker_redeploy',
     );
-    $msg = birkly_hub_update_preflight_error($root);
+
+    $writableRoot = $tempBase . '/hub-fs-w-' . uniqid();
+    mkdir($writableRoot, 0700, true);
+    foreach (['core', 'admin', 'api', 'fieldtypes'] as $programDir) {
+        mkdir($writableRoot . '/' . $programDir, 0755, true);
+    }
+    file_put_contents($writableRoot . '/BUILD_REVISION', 'test');
+    try {
+        assert_true(
+            'docker install mode ignores writable program dirs',
+            birkly_hub_update_install_mode($writableRoot) === 'docker_redeploy',
+        );
+        $writablePreflight = birkly_hub_update_preflight_error($writableRoot, '0.0.6', '0.0.5');
+        assert_true(
+            'writable docker preflight still blocks in-app install',
+            is_string($writablePreflight) && str_contains($writablePreflight, 'Docker'),
+        );
+    } finally {
+        foreach (['core', 'admin', 'api', 'fieldtypes'] as $programDir) {
+            if (is_dir($writableRoot . '/' . $programDir)) {
+                rmdir($writableRoot . '/' . $programDir);
+            }
+        }
+        if (is_file($writableRoot . '/BUILD_REVISION')) {
+            unlink($writableRoot . '/BUILD_REVISION');
+        }
+        if (is_dir($writableRoot)) {
+            rmdir($writableRoot);
+        }
+    }
+
+    assert_true(
+        'docker image reference includes version tag',
+        birkly_hub_update_docker_image_reference('0.0.6') === 'ghcr.io/raaakete/birkly:0.0.6',
+    );
+
+    $msg = birkly_hub_update_docker_redeploy_message('0.0.6', '0.0.5');
+    assert_true(
+        'redeploy message includes target image tag',
+        str_contains($msg, 'ghcr.io/raaakete/birkly:0.0.6'),
+        'got: ' . $msg,
+    );
+    assert_true(
+        'redeploy message includes rollback image tag',
+        str_contains($msg, 'ghcr.io/raaakete/birkly:0.0.5'),
+        'got: ' . $msg,
+    );
+    assert_true(
+        'redeploy message mentions undo',
+        stripos($msg, 'undo') !== false,
+    );
+
+    $preflight = birkly_hub_update_preflight_error($root, '0.0.6', '0.0.5');
     assert_true(
         'preflight mentions Docker redeploy',
-        is_string($msg) && str_contains($msg, 'Docker'),
-        'got: ' . var_export($msg, true),
+        is_string($preflight) && str_contains($preflight, 'Docker'),
+        'got: ' . var_export($preflight, true),
+    );
+    assert_true(
+        'preflight includes target ghcr tag',
+        is_string($preflight) && str_contains($preflight, 'ghcr.io/raaakete/birkly:0.0.6'),
     );
 } finally {
     foreach (['core', 'admin', 'api', 'fieldtypes'] as $programDir) {

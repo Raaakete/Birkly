@@ -72,19 +72,50 @@ function birkly_hub_update_program_dirs_writable(?string $projectRoot = null): b
  */
 function birkly_hub_update_install_mode(?string $projectRoot = null): string
 {
-    if (birkly_is_docker_deployment($projectRoot) && !birkly_hub_update_program_dirs_writable($projectRoot)) {
+    if (birkly_is_docker_deployment($projectRoot)) {
         return 'docker_redeploy';
     }
 
     return 'in_app';
 }
 
-function birkly_hub_update_docker_redeploy_message(): string
+function birkly_hub_update_docker_image_reference(?string $version = null): string
 {
-    return 'Hub could not write to core/, admin/, or api/ in this container. '
-        . 'The CMS entrypoint should fix permissions on startup; redeploy the Docker app once so the latest image runs, then try Hub Install again. '
-        . 'If Install still fails, ask your host to run the container with a user that can chown program folders, or mount program trees writable by PHP. '
-        . 'Content, media, settings, and installed plugins on the data volume are not replaced by a CMS update.';
+    $image = 'ghcr.io/raaakete/birkly';
+    if ($version === null || $version === '') {
+        return $image;
+    }
+
+    $version = trim($version);
+    if (preg_match('/^\d+\.\d+\.\d+/', $version) === 1) {
+        return $image . ':' . $version;
+    }
+
+    return $image;
+}
+
+/**
+ * @param null|string $targetVersion Available CMS update version, if any.
+ * @param null|string $currentVersion Running CMS version (for rollback image tag).
+ */
+function birkly_hub_update_docker_redeploy_message(?string $targetVersion = null, ?string $currentVersion = null): string
+{
+    $targetRef = birkly_hub_update_docker_image_reference($targetVersion);
+
+    $message = 'This Birkly instance runs in Docker. Update the CMS by redeploying the container image — Hub Install does not replace program files baked into the image. ';
+    if ($targetVersion !== null && $targetVersion !== '') {
+        $message .= 'Redeploy: (1) Set the image to ' . $targetRef . ' in your host (Dokploy, docker compose, etc.). '
+            . '(2) Rebuild or redeploy the application. (3) Reload admin and confirm the version.';
+    } else {
+        $message .= 'Redeploy: pull and run ' . $targetRef . ' with the tag that matches the available CMS version, then reload admin.';
+    }
+    $message .= ' Content, media, settings, and plugins on the data volume are not replaced.';
+
+    if ($currentVersion !== null && $currentVersion !== '' && preg_match('/^\d+\.\d+\.\d+/', trim($currentVersion)) === 1) {
+        $message .= ' To undo, redeploy the previous image tag ' . birkly_hub_update_docker_image_reference($currentVersion) . '.';
+    }
+
+    return $message;
 }
 
 function birkly_hub_update_host_permission_message(string $dir): string
@@ -97,9 +128,13 @@ function birkly_hub_update_host_permission_message(string $dir): string
 /**
  * @return null|string User-facing error, or null when in-app install may proceed.
  */
-function birkly_hub_update_preflight_error(?string $projectRoot = null): ?string
+function birkly_hub_update_preflight_error(?string $projectRoot = null, ?string $targetVersion = null, ?string $currentVersion = null): ?string
 {
     $root = rtrim($projectRoot ?? birkly_project_root(), '/\\');
+
+    if (birkly_is_docker_deployment($root)) {
+        return birkly_hub_update_docker_redeploy_message($targetVersion, $currentVersion);
+    }
 
     if (birkly_hub_update_program_dirs_writable($root)) {
         require_once __DIR__ . '/update_staging.php';
@@ -110,10 +145,6 @@ function birkly_hub_update_preflight_error(?string $projectRoot = null): ?string
         }
 
         return null;
-    }
-
-    if (birkly_is_docker_deployment($root)) {
-        return birkly_hub_update_docker_redeploy_message();
     }
 
     foreach (birkly_hub_update_program_dir_status($root) as $dir => $row) {
