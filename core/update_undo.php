@@ -372,35 +372,15 @@ function birkly_update_undo_capture_pair(string $cmsRoot, string $destRoot): boo
     return true;
 }
 
-function birkly_update_undo_merge_tree_into(string $source, string $target): bool
+function birkly_update_undo_replace_tree(string $source, string $target): bool
 {
+    birkly_update_undo_remove_tree($target);
+
     if (!is_dir($source)) {
         return true;
     }
 
-    $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($source, RecursiveDirectoryIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::SELF_FIRST
-    );
-
-    foreach ($iterator as $item) {
-        $relative = str_replace('\\', '/', $iterator->getSubPathName());
-        $destPath = $target . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
-
-        if ($item->isDir()) {
-            if (!is_dir($destPath) && !@mkdir($destPath, 0755, true)) {
-                return false;
-            }
-
-            continue;
-        }
-
-        if (!birkly_update_undo_copy_file($item->getPathname(), $destPath)) {
-            return false;
-        }
-    }
-
-    return true;
+    return birkly_update_undo_copy_tree($source, $target);
 }
 
 function birkly_update_stage_file_replacement(string $cmsRoot, string $relativePath, string $sourceFile): bool
@@ -574,16 +554,15 @@ function birkly_update_undo_execute(string $cmsRoot, bool $redo = false): array
         return ['ok' => false, 'error' => $programResult['error'] ?? 'Program restore failed.'];
     }
 
-    if (is_dir($dataDir)) {
-        foreach (birkly_cms_release_undo_data_trees() as $tree) {
-            $from = $dataDir . '/' . $tree;
-            $into = $cmsRoot . '/' . $tree;
-            if (!is_dir($from)) {
-                continue;
-            }
-            if (!birkly_update_undo_merge_tree_into($from, $into)) {
-                return ['ok' => false, 'error' => 'Data restore failed for ' . $tree . '/.'];
-            }
+    foreach (birkly_cms_release_undo_data_trees() as $tree) {
+        $from = $dataDir . '/' . $tree;
+        $into = $cmsRoot . '/' . $tree;
+        if (!is_dir($dataDir)) {
+            birkly_update_undo_remove_tree($into);
+            continue;
+        }
+        if (!birkly_update_undo_replace_tree(is_dir($from) ? $from : '', $into)) {
+            return ['ok' => false, 'error' => 'Data restore failed for ' . $tree . '/.'];
         }
     }
 
@@ -604,6 +583,10 @@ function birkly_update_undo_execute(string $cmsRoot, bool $redo = false): array
 
     if ($restoredVersion !== '') {
         @file_put_contents($cmsRoot . '/VERSION', $restoredVersion . "\n");
+    }
+
+    if ($action === 'redo') {
+        birkly_update_undo_remove_tree(birkly_update_undo_reversible_root($cmsRoot));
     }
 
     return [

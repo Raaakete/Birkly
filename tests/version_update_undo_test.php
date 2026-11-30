@@ -105,11 +105,13 @@ try {
     seed_data_tree($root, 'post-update');
     mkdir($root . '/data/migrations', 0755, true);
     file_put_contents($root . '/data/migrations/sub_entry_status_published_v1.flag', "migrated\n");
+    file_put_contents($root . '/content/only-after-update.txt', 'orphan');
     birkly_update_undo_finalize_install($root, '0.0.5');
 
     assert_true('VERSION is 0.0.5 after update', trim((string) file_get_contents($root . '/VERSION')) === '0.0.5');
     assert_true('post-update data live', (string) file_get_contents($root . '/content/marker.txt') === 'post-update');
     assert_true('migration flag present after update', is_file($root . '/data/migrations/sub_entry_status_published_v1.flag'));
+    assert_true('orphan content file after update', is_file($root . '/content/only-after-update.txt'));
 
     $undo = birkly_update_undo_execute($root, false);
     assert_true('undo succeeds', !empty($undo['ok']), (string) ($undo['error'] ?? ''));
@@ -118,9 +120,10 @@ try {
     assert_true('program rolled back to 0.0.4', str_contains((string) file_get_contents($root . '/core/boot.php'), '0.0.4'));
     assert_true('VERSION restored to 0.0.4', trim((string) file_get_contents($root . '/VERSION')) === '0.0.4');
     assert_true('data snapshot restored (pre-update)', (string) file_get_contents($root . '/content/marker.txt') === 'pre-update');
+    assert_true('orphan content file removed on replace restore', !is_file($root . '/content/only-after-update.txt'));
     assert_true(
-        'migration under data/ survives undo (not in data snapshot)',
-        is_file($root . '/data/migrations/sub_entry_status_published_v1.flag')
+        'migrations removed on undo when absent from pre-update snapshot',
+        !is_file($root . '/data/migrations/sub_entry_status_published_v1.flag')
     );
     assert_true('plugins included in undo', is_file($root . '/plugins/sample-plugin/plugin.json'));
 
@@ -141,7 +144,7 @@ try {
 
     $status = birkly_update_undo_status($root);
     assert_true('undo still available after redo', !empty($status['can_undo']));
-    assert_true('redo available after undo was run', !empty($status['can_redo']));
+    assert_true('redo hidden after successful redo', empty($status['can_redo']));
 } finally {
     cleanup_dir($root);
 }

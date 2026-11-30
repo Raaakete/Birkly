@@ -95,5 +95,5 @@ function birkly_cms_release_runtime_paths(?string $projectRoot = null): array
  */
 function birkly_cms_release_undo_data_trees(): array
 {
-    return ['settings', 'content', 'users', 'project'];
+    return ['settings', 'content', 'users', 'project', 'data/migrations'];
 }
