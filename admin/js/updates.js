@@ -160,7 +160,7 @@
         }
 
         let dockerNotice = el('undo-docker-notice');
-        const noticeText = state.docker_undo_notice || '';
+        const noticeText = state.docker_undo_notice || state.skip_notice || '';
         if (noticeText) {
             if (!dockerNotice) {
                 const host = document.querySelector('.main-actions-bar .main-actions-left')
@@ -438,6 +438,9 @@
                         ? updT('updates_js_install_restart_server', 'Update installed. Close the Birkly server window completely, start it again, then reload this page.')
                         : updT('updates_js_install_success_reload', 'Update installed successfully. The page will reload.'));
                 BirklyFeedback.toast(installMsg, 'success');
+                if (result.data && result.data.undo_skip_notice) {
+                    BirklyFeedback.toast(result.data.undo_skip_notice, 'warning');
+                }
                 window.location.reload();
             } else {
                 BirklyFeedback.toast(result.message || updT('updates_js_install_failed', 'Installation failed'), 'error')

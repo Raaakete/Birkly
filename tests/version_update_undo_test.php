@@ -149,6 +149,39 @@ try {
     cleanup_dir($root);
 }
 
+$unreadableRoot = sys_get_temp_dir() . '/birkly-undo-unreadable-' . uniqid();
+mkdir($unreadableRoot, 0755, true);
+mkdir($unreadableRoot . '/data', 0755, true);
+
+try {
+    seed_program_tree($unreadableRoot, '0.0.4');
+    seed_data_tree($unreadableRoot, 'pre-update');
+    $blockedFile = $unreadableRoot . '/content/unreadable.dat';
+    file_put_contents($blockedFile, "cannot copy\n");
+    @chmod($blockedFile, 0000);
+
+    $attempt = birkly_update_undo_attempt_capture_before_install($unreadableRoot, '0.0.4');
+    assert_true('unreadable content skips undo capture', ($attempt['status'] ?? '') === 'skipped', json_encode($attempt));
+    assert_true('skip reason mentions content', str_contains((string) ($attempt['reason'] ?? ''), 'content'));
+
+    birkly_update_undo_record_install_skip($unreadableRoot, (string) $attempt['reason']);
+    birkly_update_undo_finalize_install($unreadableRoot, '0.0.5');
+    $skipStatus = birkly_update_undo_status($unreadableRoot);
+    assert_true('can_undo false when capture skipped', empty($skipStatus['can_undo']));
+    assert_true('admin skip notice present', !empty($skipStatus['skip_notice']));
+    assert_true(
+        'skip notice uses required wording',
+        str_starts_with((string) ($skipStatus['skip_notice'] ?? ''), 'Undo is not available for this update:')
+    );
+
+    @chmod($blockedFile, 0644);
+} finally {
+    if (isset($blockedFile) && is_file($blockedFile)) {
+        @chmod($blockedFile, 0644);
+    }
+    cleanup_dir($unreadableRoot);
+}
+
 $dockerRoot = sys_get_temp_dir() . '/birkly-undo-docker-' . uniqid();
 mkdir($dockerRoot, 0755, true);
 mkdir($dockerRoot . '/data', 0755, true);

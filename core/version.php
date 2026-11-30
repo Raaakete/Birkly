@@ -861,9 +861,14 @@ class BirklyVersion {
 
             require_once __DIR__ . '/update_undo.php';
             $fromVersion = self::getCurrentVersion();
-            $undoPreflight = birkly_update_undo_capture_before_install($cmsRoot, $fromVersion);
-            if ($undoPreflight !== null) {
-                return ['error' => $undoPreflight];
+            $undoCapture = birkly_update_undo_attempt_capture_before_install($cmsRoot, $fromVersion);
+            $undoSkipNotice = null;
+            if ($undoCapture['status'] === 'blocked') {
+                return ['error' => $undoCapture['reason']];
+            }
+            if ($undoCapture['status'] === 'skipped') {
+                birkly_update_undo_record_install_skip($cmsRoot, $undoCapture['reason']);
+                $undoSkipNotice = birkly_update_undo_format_skip_notice($undoCapture['reason']);
             }
 
             // Create backup
@@ -940,6 +945,7 @@ class BirklyVersion {
                 'staged_files' => $staged,
                 'restart_recommended' => true,
                 'finish_on_reload' => self::installHasPendingStagedFiles($cmsRoot),
+                'undo_skip_notice' => $undoSkipNotice,
             ];
             
         } catch (Exception $e) {

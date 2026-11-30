@@ -98,11 +98,17 @@ function birkly_update_undo_status(?string $projectRoot = null): array
     $canRedo = is_file($reversible . '/meta.json') && is_dir($reversible . '/program');
 
     if ($meta === null) {
-        return [
+        $status = [
             'ok' => true,
             'can_undo' => false,
             'can_redo' => false,
         ];
+        $skipNotice = birkly_update_undo_read_install_skip_notice($projectRoot);
+        if ($skipNotice !== null) {
+            $status['skip_notice'] = $skipNotice;
+        }
+
+        return $status;
     }
 
     $status = [
@@ -113,6 +119,11 @@ function birkly_update_undo_status(?string $projectRoot = null): array
         'from_version' => isset($meta['from_version']) ? (string) $meta['from_version'] : '',
         'to_version' => isset($meta['to_version']) ? (string) $meta['to_version'] : '',
     ];
+
+    $skipNotice = birkly_update_undo_read_install_skip_notice($projectRoot);
+    if ($skipNotice !== null && !$canUndo) {
+        $status['skip_notice'] = $skipNotice;
+    }
 
     if (!birkly_is_docker_deployment($root)) {
         return $status;
@@ -251,10 +262,90 @@ function birkly_update_undo_disk_preflight(string $cmsRoot, int $bytesNeeded): ?
     return null;
 }
 
+function birkly_update_undo_install_skip_notice_path(?string $projectRoot = null): string
+{
+    return birkly_update_undo_root($projectRoot) . '/install_skip.json';
+}
+
+function birkly_update_undo_format_skip_notice(string $reason): string
+{
+    return 'Undo is not available for this update: ' . $reason;
+}
+
+function birkly_update_undo_record_install_skip(string $cmsRoot, string $reason): void
+{
+    $cmsRoot = rtrim($cmsRoot, '/\\');
+    birkly_ensure_runtime_dirs($cmsRoot);
+    $dir = birkly_update_undo_root($cmsRoot);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+        return;
+    }
+
+    @file_put_contents(
+        birkly_update_undo_install_skip_notice_path($cmsRoot),
+        json_encode(
+            [
+                'reason' => $reason,
+                'message' => birkly_update_undo_format_skip_notice($reason),
+                'recorded_at' => gmdate('c'),
+            ],
+            JSON_PRETTY_PRINT
+        ) . "\n"
+    );
+}
+
+function birkly_update_undo_read_install_skip_notice(?string $projectRoot = null): ?string
+{
+    $path = birkly_update_undo_install_skip_notice_path($projectRoot);
+    if (!is_file($path)) {
+        return null;
+    }
+
+    $raw = @file_get_contents($path);
+    if (!is_string($raw) || $raw === '') {
+        return null;
+    }
+
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        return null;
+    }
+
+    $message = (string) ($data['message'] ?? '');
+    if ($message !== '') {
+        return $message;
+    }
+
+    $reason = (string) ($data['reason'] ?? '');
+    return $reason !== '' ? birkly_update_undo_format_skip_notice($reason) : null;
+}
+
+function birkly_update_undo_clear_install_skip(string $cmsRoot): void
+{
+    $path = birkly_update_undo_install_skip_notice_path($cmsRoot);
+    if (is_file($path)) {
+        @unlink($path);
+    }
+}
+
 /**
- * @return null|string Error message, or null on success.
+ * @return array{status: 'ok'}|array{status: 'blocked', reason: string}|array{status: 'skipped', reason: string}
  */
-function birkly_update_undo_capture_before_install(string $cmsRoot, string $fromVersion): ?string
+function birkly_update_undo_abandon_capture(string $cmsRoot, string $reason, bool $blockInstall): array
+{
+    birkly_update_undo_wipe_storage($cmsRoot);
+
+    if ($blockInstall) {
+        return ['status' => 'blocked', 'reason' => $reason];
+    }
+
+    return ['status' => 'skipped', 'reason' => $reason];
+}
+
+/**
+ * @return array{status: 'ok'}|array{status: 'blocked', reason: string}|array{status: 'skipped', reason: string}
+ */
+function birkly_update_undo_attempt_capture_before_install(string $cmsRoot, string $fromVersion): array
 {
     $cmsRoot = rtrim($cmsRoot, '/\\');
     birkly_ensure_runtime_dirs($cmsRoot);
@@ -264,19 +355,19 @@ function birkly_update_undo_capture_before_install(string $cmsRoot, string $from
     $estimateRoots = array_merge($runtime['directories'], $runtime['files'], $dataTrees);
     $diskError = birkly_update_undo_disk_preflight($cmsRoot, birkly_update_undo_estimate_bytes($cmsRoot, $estimateRoots));
     if ($diskError !== null) {
-        return $diskError;
+        return ['status' => 'blocked', 'reason' => $diskError];
     }
 
     birkly_update_undo_wipe_storage($cmsRoot);
 
     $base = birkly_update_undo_root($cmsRoot);
     if (!is_dir($base) && !@mkdir($base, 0755, true)) {
-        return 'Could not create update undo storage under data/update_undo/.';
+        return birkly_update_undo_abandon_capture($cmsRoot, 'Could not create update undo storage under data/update_undo/.', false);
     }
 
     $programDest = birkly_update_undo_program_dir($cmsRoot);
     if (!is_dir($programDest) && !@mkdir($programDest, 0755, true)) {
-        return 'Could not create program snapshot for undo.';
+        return birkly_update_undo_abandon_capture($cmsRoot, 'Could not create program snapshot for undo.', false);
     }
 
     foreach ($runtime['directories'] as $dir) {
@@ -285,9 +376,7 @@ function birkly_update_undo_capture_before_install(string $cmsRoot, string $from
             continue;
         }
         if (!birkly_update_undo_copy_tree($src, $programDest . '/' . $dir)) {
-            birkly_update_undo_wipe_storage($cmsRoot);
-
-            return 'Program snapshot failed while copying ' . $dir . '/.';
+            return birkly_update_undo_abandon_capture($cmsRoot, 'Program snapshot failed while copying ' . $dir . '/.', false);
         }
     }
 
@@ -297,9 +386,7 @@ function birkly_update_undo_capture_before_install(string $cmsRoot, string $from
             continue;
         }
         if (!birkly_update_undo_copy_file($src, $programDest . '/' . $file)) {
-            birkly_update_undo_wipe_storage($cmsRoot);
-
-            return 'Program snapshot failed while copying ' . $file . '.';
+            return birkly_update_undo_abandon_capture($cmsRoot, 'Program snapshot failed while copying ' . $file . '.', false);
         }
     }
 
@@ -310,9 +397,7 @@ function birkly_update_undo_capture_before_install(string $cmsRoot, string $from
             continue;
         }
         if (!birkly_update_undo_copy_tree($src, $dataDest . '/' . $tree)) {
-            birkly_update_undo_wipe_storage($cmsRoot);
-
-            return 'Data snapshot failed while copying ' . $tree . '/.';
+            return birkly_update_undo_abandon_capture($cmsRoot, 'Data snapshot failed while copying ' . $tree . '/.', false);
         }
     }
 
@@ -326,12 +411,29 @@ function birkly_update_undo_capture_before_install(string $cmsRoot, string $from
         'undo_available' => false,
     ];
     if (!birkly_update_undo_write_meta($meta, $cmsRoot)) {
-        birkly_update_undo_wipe_storage($cmsRoot);
-
-        return 'Could not write undo metadata.';
+        return birkly_update_undo_abandon_capture($cmsRoot, 'Could not write undo metadata.', false);
     }
 
-    return null;
+    birkly_update_undo_clear_install_skip($cmsRoot);
+
+    return ['status' => 'ok'];
+}
+
+/**
+ * @return null|string Error message, or null on success (disk or snapshot failure).
+ */
+function birkly_update_undo_capture_before_install(string $cmsRoot, string $fromVersion): ?string
+{
+    $result = birkly_update_undo_attempt_capture_before_install($cmsRoot, $fromVersion);
+    if ($result['status'] === 'ok') {
+        return null;
+    }
+
+    if ($result['status'] === 'blocked') {
+        return $result['reason'];
+    }
+
+    return $result['reason'];
 }
 
 function birkly_update_undo_finalize_install(string $cmsRoot, string $toVersion): void
