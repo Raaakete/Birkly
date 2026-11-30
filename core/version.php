@@ -855,16 +855,8 @@ class BirklyVersion {
                 return ['error' => self::preUpdateBackupFailedMessage()];
             }
 
-            require_once __DIR__ . '/update_undo.php';
-            $fromVersion = self::getCurrentVersion();
-            $undoPreflight = birkly_update_undo_capture_before_install($cmsRoot, $fromVersion);
-            if ($undoPreflight !== null) {
-                return ['error' => $undoPreflight];
-            }
-
             // Create backup
             if (!self::createBackup($cmsRoot, $backupDir)) {
-                birkly_update_undo_wipe_storage($cmsRoot);
                 return ['error' => self::preUpdateBackupFailedMessage()];
             }
             
@@ -909,9 +901,6 @@ class BirklyVersion {
             
             if (!self::moveUpdateFiles($actualCmsRoot, $cmsRoot, $excludeFiles, true)) {
                 self::restoreBackup($backupDir, $cmsRoot);
-                if (function_exists('birkly_update_undo_wipe_storage')) {
-                    birkly_update_undo_wipe_storage($cmsRoot);
-                }
                 birkly_purge_update_staging($cmsRoot);
                 return ['error' => self::updateInstallFailureMessage($cmsRoot, self::$lastMoveError)];
             }
@@ -924,10 +913,6 @@ class BirklyVersion {
 
             $staged = array_values(array_unique(self::$stagedUpdateRelativePaths));
             birkly_update_staging_manifest_write($staged, $cmsRoot);
-
-            if (function_exists('birkly_update_undo_finalize_install')) {
-                birkly_update_undo_finalize_install($cmsRoot, $version);
-            }
 
             return [
                 'success' => true,
@@ -942,9 +927,6 @@ class BirklyVersion {
             // Restore backup on any error
             if (is_dir($backupDir)) {
                 self::restoreBackup($backupDir, $cmsRoot);
-            }
-            if (function_exists('birkly_update_undo_wipe_storage')) {
-                birkly_update_undo_wipe_storage($cmsRoot);
             }
             if (is_file(__DIR__ . '/update_staging.php')) {
                 require_once __DIR__ . '/update_staging.php';
@@ -1364,7 +1346,7 @@ class BirklyVersion {
             ];
         }
 
-        $status = [
+        return [
             'status' => 'ok',
             'current_version' => (string) ($updateInfo['current_version'] ?? $currentVersion),
             'latest_version' => (string) ($updateInfo['latest_version'] ?? $currentVersion),
@@ -1378,12 +1360,5 @@ class BirklyVersion {
                 ? birkly_hub_update_docker_redeploy_message()
                 : '',
         ];
-
-        if (is_file(__DIR__ . '/update_undo.php')) {
-            require_once __DIR__ . '/update_undo.php';
-            $status['undo'] = birkly_update_undo_status(dirname(__DIR__));
-        }
-
-        return $status;
     }
 }
