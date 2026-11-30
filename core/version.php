@@ -912,6 +912,7 @@ class BirklyVersion {
             self::cleanupTempFiles($tempFile, $tempExtractDir);
 
             $staged = array_values(array_unique(self::$stagedUpdateRelativePaths));
+            birkly_update_staging_manifest_write($staged, $cmsRoot);
 
             return [
                 'success' => true,

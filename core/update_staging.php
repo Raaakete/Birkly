@@ -27,6 +27,13 @@ function birkly_update_deferred_self_replace_paths(): array
 /**
  * Hub install + deferred apply order (core before api; entrypoints last).
  */
+function birkly_update_is_root_level_path(string $relativePath): bool
+{
+    $path = str_replace('\\', '/', $relativePath);
+
+    return $path !== '' && !str_contains($path, '/');
+}
+
 function birkly_update_install_path_priority(string $relativePath): int
 {
     $path = str_replace('\\', '/', $relativePath);
@@ -39,6 +46,15 @@ function birkly_update_install_path_priority(string $relativePath): int
     if ($path === 'core/version.php') {
         return 980;
     }
+    if ($path === 'index.php') {
+        return 970;
+    }
+    if ($path === 'server-router.php') {
+        return 965;
+    }
+    if (birkly_update_is_root_level_path($path)) {
+        return 950;
+    }
     if (str_starts_with($path, 'core/')) {
         return 10;
     }
@@ -50,6 +66,21 @@ function birkly_update_install_path_priority(string $relativePath): int
     }
     if (str_starts_with($path, 'api/')) {
         return 50;
+    }
+    if (str_starts_with($path, 'lang/')) {
+        return 35;
+    }
+    if (str_starts_with($path, 'schema/')) {
+        return 36;
+    }
+    if (str_starts_with($path, 'scripts/')) {
+        return 37;
+    }
+    if (str_starts_with($path, 'starters/')) {
+        return 38;
+    }
+    if (str_starts_with($path, 'birkly-client-modules/')) {
+        return 39;
     }
 
     return 40;
@@ -121,27 +152,124 @@ function birkly_update_staging_relative_from_paths(string $stagedPath, string $p
     return null;
 }
 
+function birkly_update_staging_manifest_path(?string $projectRoot = null): string
+{
+    return birkly_update_offload_staging_root($projectRoot) . '/pending-manifest.json';
+}
+
 /**
- * @return list<string>
+ * @param list<string> $relativePaths
  */
-function birkly_list_pending_staged_relative_paths(?string $projectRoot = null): array
+function birkly_update_staging_manifest_write(array $relativePaths, ?string $projectRoot = null): void
 {
     if (!function_exists('birkly_project_root')) {
         require_once __DIR__ . '/birkly_paths.php';
     }
 
     $root = rtrim($projectRoot ?? birkly_project_root(), '/\\');
+    $normalized = [];
+    foreach ($relativePaths as $relative) {
+        if (!is_string($relative) || $relative === '') {
+            continue;
+        }
+        $normalized[] = str_replace('\\', '/', $relative);
+    }
+    $normalized = array_values(array_unique($normalized));
+    sort($normalized);
+
+    $path = birkly_update_staging_manifest_path($root);
+    $dir = dirname($path);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+        return;
+    }
+
+    if ($normalized === []) {
+        if (is_file($path)) {
+            @unlink($path);
+        }
+
+        return;
+    }
+
+    $payload = json_encode([
+        'version' => 1,
+        'paths' => $normalized,
+        'written_at' => gmdate('c'),
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    if (is_string($payload)) {
+        @file_put_contents($path, $payload . "\n");
+    }
+}
+
+/**
+ * @return list<string>
+ */
+function birkly_update_staging_manifest_read(?string $projectRoot = null): array
+{
+    $path = birkly_update_staging_manifest_path($projectRoot);
+    if (!is_file($path)) {
+        return [];
+    }
+
+    $raw = @file_get_contents($path);
+    if (!is_string($raw) || $raw === '') {
+        return [];
+    }
+
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        return [];
+    }
+
+    $paths = $data['paths'] ?? [];
+    if (!is_array($paths)) {
+        return [];
+    }
+
+    $out = [];
+    foreach ($paths as $relative) {
+        if (is_string($relative) && $relative !== '') {
+            $out[] = str_replace('\\', '/', $relative);
+        }
+    }
+
+    return array_values(array_unique($out));
+}
+
+function birkly_update_staged_blob_paths(string $relativePath, string $root): array
+{
+    $relativePath = str_replace('\\', '/', $relativePath);
+    $target = $root . '/' . str_replace('/', DIRECTORY_SEPARATOR, $relativePath);
+    $candidates = [];
+    $coLocated = $target . birkly_update_staging_suffix();
+    if (is_file($coLocated)) {
+        $candidates[] = $coLocated;
+    }
+    $offload = birkly_update_offload_staging_path($relativePath, $root);
+    if (is_file($offload)) {
+        $candidates[] = $offload;
+    }
+
+    return $candidates;
+}
+
+function birkly_update_staging_relative_path_has_blob(string $relativePath, string $root): bool
+{
+    return birkly_update_staged_blob_paths($relativePath, $root) !== [];
+}
+
+/**
+ * Discover co-located and offloaded *.birkly-staged files under known CMS trees.
+ *
+ * @return list<string>
+ */
+function birkly_discover_staged_relative_paths_on_disk(string $root): array
+{
     $paths = [];
     $suffix = birkly_update_staging_suffix();
 
-    foreach (birkly_update_staging_scan_roots($root) as $scan) {
-        if (is_file($scan) && str_ends_with($scan, $suffix)) {
-            $relative = birkly_update_staging_relative_from_paths($scan, $root);
-            if ($relative !== null) {
-                $paths[] = $relative;
-            }
-            continue;
-        }
+    foreach (birkly_update_staging_scan_directory_roots($root) as $scan) {
         if (!is_dir($scan)) {
             continue;
         }
@@ -160,7 +288,104 @@ function birkly_list_pending_staged_relative_paths(?string $projectRoot = null):
         }
     }
 
+    foreach (birkly_update_staging_scan_root_level_staged($root) as $relative) {
+        $paths[] = $relative;
+    }
+
+    $offloadRoot = birkly_update_offload_staging_root($root);
+    if (is_dir($offloadRoot)) {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($offloadRoot, RecursiveDirectoryIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if (!$file->isFile() || !str_ends_with($file->getFilename(), $suffix)) {
+                continue;
+            }
+            if (str_ends_with($file->getPathname(), '/pending-manifest.json')) {
+                continue;
+            }
+            $relative = birkly_update_staging_relative_from_paths($file->getPathname(), $root);
+            if ($relative !== null) {
+                $paths[] = $relative;
+            }
+        }
+    }
+
     return array_values(array_unique($paths));
+}
+
+/**
+ * @return list<string> Root-level *.birkly-staged only (e.g. index.php.birkly-staged).
+ */
+function birkly_update_staging_scan_root_level_staged(string $root): array
+{
+    $root = rtrim($root, '/\\');
+    $suffix = birkly_update_staging_suffix();
+    $paths = [];
+
+    foreach (scandir($root) ?: [] as $entry) {
+        if ($entry === '.' || $entry === '..') {
+            continue;
+        }
+        if (!str_ends_with($entry, $suffix)) {
+            continue;
+        }
+        $relative = substr($entry, 0, -strlen($suffix));
+        if ($relative !== '') {
+            $paths[] = str_replace('\\', '/', $relative);
+        }
+    }
+
+    return $paths;
+}
+
+/**
+ * Directories scanned for staged suffix files (not individual mistaken paths like index.php).
+ *
+ * @return list<string>
+ */
+function birkly_update_staging_scan_directory_roots(string $root): array
+{
+    $root = rtrim($root, '/\\');
+
+    return [
+        $root . '/api',
+        $root . '/core',
+        $root . '/admin',
+        $root . '/fieldtypes',
+        $root . '/lang',
+        $root . '/schema',
+        $root . '/scripts',
+        $root . '/starters',
+        $root . '/birkly-client-modules',
+    ];
+}
+
+/**
+ * @return list<string>
+ */
+function birkly_list_pending_staged_relative_paths(?string $projectRoot = null): array
+{
+    if (!function_exists('birkly_project_root')) {
+        require_once __DIR__ . '/birkly_paths.php';
+    }
+
+    $root = rtrim($projectRoot ?? birkly_project_root(), '/\\');
+    $candidates = array_merge(
+        birkly_update_staging_manifest_read($root),
+        birkly_discover_staged_relative_paths_on_disk($root)
+    );
+    $candidates = array_values(array_unique($candidates));
+
+    $pending = [];
+    foreach ($candidates as $relative) {
+        if (!birkly_update_staging_relative_path_has_blob($relative, $root)) {
+            continue;
+        }
+        $pending[] = $relative;
+    }
+
+    return array_values(array_unique($pending));
 }
 
 function birkly_count_blocking_pending_staged_update_files(?string $projectRoot = null): int
@@ -200,6 +425,11 @@ function birkly_purge_update_staging(?string $projectRoot = null): void
         }
     }
 
+    $manifestPath = birkly_update_staging_manifest_path($root);
+    if (is_file($manifestPath)) {
+        @unlink($manifestPath);
+    }
+
     $offloadRoot = birkly_update_offload_staging_root($root);
     if (is_dir($offloadRoot)) {
         $iterator = new RecursiveIteratorIterator(
@@ -236,6 +466,7 @@ function birkly_update_offload_staging_path(string $relativePath, ?string $proje
 
 /**
  * @return list<string>
+ * @deprecated Use birkly_update_staging_scan_directory_roots() and birkly_list_pending_staged_relative_paths().
  */
 function birkly_update_staging_scan_roots(?string $projectRoot = null): array
 {
@@ -244,15 +475,10 @@ function birkly_update_staging_scan_roots(?string $projectRoot = null): array
     }
 
     $root = rtrim($projectRoot ?? birkly_project_root(), '/\\');
+    $dirs = birkly_update_staging_scan_directory_roots($root);
+    $dirs[] = birkly_update_offload_staging_root($root);
 
-    return [
-        $root . '/data/cms_update_staging',
-        $root . '/api',
-        $root . '/core',
-        $root . '/admin',
-        $root . '/fieldtypes',
-        $root . '/index.php',
-    ];
+    return $dirs;
 }
 
 function birkly_apply_staged_update_files(?string $projectRoot = null): void
@@ -269,9 +495,14 @@ function birkly_apply_staged_update_files(?string $projectRoot = null): void
 
     $root = rtrim($projectRoot ?? birkly_project_root(), '/\\');
 
+    $promoted = [];
     foreach (birkly_collect_staged_update_promotions($root) as $promotion) {
-        birkly_promote_staged_file($promotion['staged'], $promotion['target']);
+        if (birkly_promote_staged_file($promotion['staged'], $promotion['target'])) {
+            $promoted[] = $promotion['relative'];
+        }
     }
+
+    birkly_update_staging_manifest_write(birkly_list_pending_staged_relative_paths($root), $root);
 }
 
 function birkly_apply_one_staged_file(string $stagedPath): void
@@ -330,32 +561,5 @@ function birkly_promote_staged_file(string $stagingPath, string $target): bool
  */
 function birkly_count_pending_staged_update_files(?string $projectRoot = null): int
 {
-    if (!function_exists('birkly_project_root')) {
-        require_once __DIR__ . '/birkly_paths.php';
-    }
-
-    $root = rtrim($projectRoot ?? birkly_project_root(), '/\\');
-    $count = 0;
-    $suffix = birkly_update_staging_suffix();
-
-    foreach (birkly_update_staging_scan_roots($root) as $scan) {
-        if (is_file($scan) && str_ends_with($scan, $suffix)) {
-            $count++;
-            continue;
-        }
-        if (!is_dir($scan)) {
-            continue;
-        }
-
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($scan, RecursiveDirectoryIterator::SKIP_DOTS)
-        );
-        foreach ($iterator as $file) {
-            if ($file->isFile() && str_ends_with($file->getFilename(), $suffix)) {
-                $count++;
-            }
-        }
-    }
-
-    return $count;
+    return count(birkly_list_pending_staged_relative_paths($projectRoot));
 }
