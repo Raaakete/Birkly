@@ -36,6 +36,36 @@ function birkly_ai_collection_action_allowed_keys(): array
 }
 
 /** @return list<string> */
+/**
+ * @param list<string> $unsetFields
+ * @param list<string> $languageCodes
+ */
+function birkly_ai_validate_unset_fields(array $unsetFields, array $languageCodes): ?string
+{
+    require_once __DIR__ . '/entry_multilang_field_mode.php';
+    $protected = [
+        'id', 'slug', 'title', 'status', 'version',
+        'created_at', 'created_by', 'updated_at', 'updated_by', 'published_at', 'expires_at',
+        BIRKLY_MULTILANG_ENTRY_MODES_KEY,
+    ];
+    foreach ($languageCodes as $langCode) {
+        if (is_string($langCode) && $langCode !== '') {
+            $protected[] = $langCode;
+        }
+    }
+    foreach ($unsetFields as $fieldName) {
+        $fieldName = trim((string) $fieldName);
+        if ($fieldName === '') {
+            continue;
+        }
+        if (in_array($fieldName, $protected, true)) {
+            return 'Cannot unset protected field: ' . $fieldName;
+        }
+    }
+
+    return null;
+}
+
 function birkly_ai_entry_write_meta_keys(): array
 {
     return [

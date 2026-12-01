@@ -195,9 +195,14 @@ function birkly_ai_apply_entry_field_updates(
     $fields = is_array($schema['fields'] ?? null) ? $schema['fields'] : [];
 
     if (isset($updateData['unset_fields']) && is_array($updateData['unset_fields'])) {
+        require_once __DIR__ . '/../core/ai_write_validation.php';
+        $unsetError = birkly_ai_validate_unset_fields($updateData['unset_fields'], $multilanguageLanguages);
+        if ($unsetError !== null) {
+            throw new InvalidArgumentException($unsetError);
+        }
         foreach ($updateData['unset_fields'] as $fieldName) {
             $fieldName = trim((string) $fieldName);
-            if ($fieldName === '' || $fieldName === 'title') {
+            if ($fieldName === '') {
                 continue;
             }
             unset($entryOutput[$fieldName]);

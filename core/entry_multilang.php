@@ -220,6 +220,29 @@ function birkly_entry_multilang_apply_field_value(string $html, string $fieldNam
 /**
  * @return list<string>
  */
+function birkly_entry_collection_multilanguage_languages(string $collectionSlug): array
+{
+    require_once __DIR__ . '/entry_storage.php';
+    $collectionMeta = birkly_entry_read_collection_meta($collectionSlug);
+    if (!is_array($collectionMeta) || empty($collectionMeta['multilanguage']['enabled'])) {
+        return [];
+    }
+
+    $languages = $collectionMeta['multilanguage']['languages'] ?? [];
+    if (!is_array($languages)) {
+        return [];
+    }
+
+    $normalized = [];
+    foreach ($languages as $langCode) {
+        if (is_string($langCode) && $langCode !== '') {
+            $normalized[] = $langCode;
+        }
+    }
+
+    return $normalized;
+}
+
 /**
  * Reject top-level writes to localized schema fields (multilanguage collections).
  *
@@ -265,29 +288,6 @@ function birkly_multilang_reject_top_level_localized_writes(
     return 'On multilanguage entries, localized fields must be set inside a language block ('
         . implode(', ', $multilanguageLanguages) . '). Top-level keys not allowed: '
         . implode(', ', $blocked) . '.';
-}
-
-function birkly_entry_collection_multilanguage_languages(string $collectionSlug): array
-{
-    require_once __DIR__ . '/entry_storage.php';
-    $collectionMeta = birkly_entry_read_collection_meta($collectionSlug);
-    if (!is_array($collectionMeta) || empty($collectionMeta['multilanguage']['enabled'])) {
-        return [];
-    }
-
-    $languages = $collectionMeta['multilanguage']['languages'] ?? [];
-    if (!is_array($languages)) {
-        return [];
-    }
-
-    $normalized = [];
-    foreach ($languages as $langCode) {
-        if (is_string($langCode) && $langCode !== '') {
-            $normalized[] = $langCode;
-        }
-    }
-
-    return $normalized;
 }
 
 /**
@@ -444,7 +444,6 @@ function birkly_entry_apply_multilang_fields(
             $rawValue = birkly_entry_lang_field_raw($entryData, $langCode, $fieldName);
             if ($rawValue === null
                 && $langCode === $primaryLang
-                && !empty($entryData['__birkly_allow_primary_lang_top_level_fallback'])
                 && array_key_exists($fieldName, $entryData)
                 && !is_array($entryData[$fieldName])) {
                 $rawValue = $entryData[$fieldName];
