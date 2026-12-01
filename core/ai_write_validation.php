@@ -41,6 +41,7 @@ function birkly_ai_entry_write_meta_keys(): array
     return [
         'collection', 'title', 'slug', 'status', 'id', 'data', 'type', 'action', 'description',
         'arguments', 'payload', 'created_at', 'updated_at', 'published_at', 'created_by', 'updated_by',
+        'unset_fields',
     ];
 }
 

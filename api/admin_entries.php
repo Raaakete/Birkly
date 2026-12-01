@@ -677,6 +677,7 @@ function saveEntry() {
             $entryOutput[BIRKLY_MULTILANG_ENTRY_MODES_KEY] = $fieldModes;
         }
 
+        $entryData['__birkly_allow_primary_lang_top_level_fallback'] = true;
         $entryOutput = birkly_entry_apply_multilang_fields(
             $entryOutput,
             $entryData,
@@ -685,6 +686,7 @@ function saveEntry() {
             is_array($entry) ? $entry : null,
             $entryId
         );
+        unset($entryOutput['__birkly_allow_primary_lang_top_level_fallback']);
         $entryOutput = birkly_entry_strip_legacy_multilang_flat_fields(
             $entryOutput,
             $fields,

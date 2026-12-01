@@ -220,6 +220,53 @@ function birkly_entry_multilang_apply_field_value(string $html, string $fieldNam
 /**
  * @return list<string>
  */
+/**
+ * Reject top-level writes to localized schema fields (multilanguage collections).
+ *
+ * @param array<string, mixed> $entryData
+ * @param list<array<string, mixed>> $fields
+ * @param list<string> $multilanguageLanguages
+ * @return string|null Error message when invalid
+ */
+function birkly_multilang_reject_top_level_localized_writes(
+    array $entryData,
+    array $fields,
+    array $multilanguageLanguages,
+    ?array $existingEntry = null
+): ?string {
+    if ($multilanguageLanguages === []) {
+        return null;
+    }
+
+    require_once __DIR__ . '/entry_multilang_field_mode.php';
+    $entryContext = is_array($existingEntry) ? $existingEntry : [];
+    $blocked = [];
+    foreach ($fields as $field) {
+        if (!is_array($field)) {
+            continue;
+        }
+        $fieldName = (string) ($field['name'] ?? '');
+        if ($fieldName === '' || $fieldName === 'title') {
+            continue;
+        }
+        if (birkly_multilang_field_is_shared_for_entry($field, true, $entryContext)) {
+            continue;
+        }
+        if (array_key_exists($fieldName, $entryData) && !is_array($entryData[$fieldName])) {
+            $blocked[] = $fieldName;
+        }
+    }
+
+    if ($blocked === []) {
+        return null;
+    }
+    sort($blocked);
+
+    return 'On multilanguage entries, localized fields must be set inside a language block ('
+        . implode(', ', $multilanguageLanguages) . '). Top-level keys not allowed: '
+        . implode(', ', $blocked) . '.';
+}
+
 function birkly_entry_collection_multilanguage_languages(string $collectionSlug): array
 {
     require_once __DIR__ . '/entry_storage.php';
@@ -397,6 +444,7 @@ function birkly_entry_apply_multilang_fields(
             $rawValue = birkly_entry_lang_field_raw($entryData, $langCode, $fieldName);
             if ($rawValue === null
                 && $langCode === $primaryLang
+                && !empty($entryData['__birkly_allow_primary_lang_top_level_fallback'])
                 && array_key_exists($fieldName, $entryData)
                 && !is_array($entryData[$fieldName])) {
                 $rawValue = $entryData[$fieldName];

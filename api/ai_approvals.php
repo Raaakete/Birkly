@@ -859,8 +859,21 @@ function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null)
     $updatedBy = $aiUser['id'] ?? $originalUserId ?? 'ai';
     $oldEntry = $entry;
 
+    require_once __DIR__ . '/../core/entries_find_replace.php';
+    require_once __DIR__ . '/../core/content_resolve.php';
+    $collectionSlug = trim((string) ($actionData['collection'] ?? ''));
+    if ($collectionSlug === '') {
+        $collectionSlug = $collection;
+    }
+  birkly_entries_write_version_before_save($collectionSlug, $entryId, $entry, (string) ($aiUser['id'] ?? $updatedBy));
+
     require_once __DIR__ . '/ai_helpers.php';
-    $entry = birkly_ai_apply_entry_field_updates($entry, $updateData, $collection, $entryId);
+    try {
+        $entry = birkly_ai_apply_entry_field_updates($entry, $updateData, $collection, $entryId);
+    } catch (InvalidArgumentException $e) {
+        return ['success' => false, 'message' => $e->getMessage()];
+    }
+    $entry['version'] = (int) ($entry['version'] ?? 1) + 1;
     $entry['updated_at'] = date('c');
     $entry['updated_by'] = $updatedBy;
     
@@ -1653,6 +1666,18 @@ function executeUpdateSubEntry($actionData, $aiUser = null, $originalUserId = nu
 
     if (empty($parentCollection) || empty($parentEntryId) || empty($subCollection) || empty($subEntryId)) {
         return ['success' => false, 'message' => 'collection, entry_id, sub_collection, and sub_entry_id are required'];
+    }
+
+    require_once __DIR__ . '/../core/entries_find_replace.php';
+    require_once __DIR__ . '/../core/entry_storage.php';
+    $parentEntry = birkly_entry_read_record((string) $parentCollection, (string) $parentEntryId);
+    if (is_array($parentEntry)) {
+        birkly_entries_write_version_before_save(
+            (string) $parentCollection,
+            (string) $parentEntryId,
+            $parentEntry,
+            (string) ($aiUser['id'] ?? $originalUserId ?? 'ai')
+        );
     }
 
     $result = updateSubEntry($parentCollection, $parentEntryId, $subCollection, $subEntryId, $data);
