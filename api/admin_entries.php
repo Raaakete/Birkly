@@ -1452,9 +1452,14 @@ function duplicateEntry(): array {
 }
 
 function listEntries() {
+    require_once __DIR__ . '/../core/request_path_guards.php';
     $collectionSlug = trim((string) ($_GET['collection'] ?? ''));
-    if ($collectionSlug === '') {
+    if ($collectionSlug === '' || birkly_strict_request_identifier($collectionSlug) === null) {
         return ['status' => 'error', 'message' => 'Collection slug is required'];
+    }
+    $resolved = birkly_resolve_collection_directories($collectionSlug);
+    if (!($resolved['ok'] ?? false)) {
+        return ['status' => 'error', 'message' => (string) ($resolved['message'] ?? 'Invalid collection slug')];
     }
 
     $GLOBALS['__HARU_INTERNAL_CALL'] = true;
