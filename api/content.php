@@ -429,8 +429,17 @@ if ($action === 'duplicate_collection') {
 
 // Handle entries
 if ($action === 'list_entries') {
-    $collection = $input['collection'] ?? $_GET['collection'] ?? '';
-    $id = $input['id'] ?? $_GET['id'] ?? '';
+    require_once __DIR__ . '/../core/request_path_guards.php';
+    $collection = birkly_request_scalar_string($input['collection'] ?? $_GET['collection'] ?? '');
+    $id = birkly_request_scalar_string($input['id'] ?? $_GET['id'] ?? '');
+    if ($id !== null && birkly_strict_request_identifier($id) === null) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid collection id']);
+        exit;
+    }
+    if ($collection !== null && !birkly_validate_public_collection_ref($collection)) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid collection slug']);
+        exit;
+    }
     $dir = '';
     $collections = $storage->list('collections');
     if ($id) {
@@ -931,8 +940,13 @@ if ($action === 'get_schema') {
 }
 
 if ($action === 'get_entry_with_children') {
-    $id = $input['id'] ?? $_GET['id'] ?? '';
-    $collection = $input['collection'] ?? $_GET['collection'] ?? '';
+    require_once __DIR__ . '/../core/request_path_guards.php';
+    $id = birkly_request_scalar_string($input['id'] ?? $_GET['id'] ?? '');
+    $collection = birkly_request_scalar_string($input['collection'] ?? $_GET['collection'] ?? '');
+    if ($id === null || $collection === null || birkly_strict_request_identifier($id) === null
+        || !birkly_validate_public_collection_ref($collection)) {
+        respond(['status' => 'error', 'message' => 'ID and collection required']);
+    }
     $include_children = isset($input['include_children']) ? (bool)$input['include_children'] : (isset($_GET['include_children']) ? (bool)$_GET['include_children'] : true);
     $max_depth = isset($input['max_depth']) ? (int)$input['max_depth'] : (isset($_GET['max_depth']) ? (int)$_GET['max_depth'] : 3);
     $sub_collections = $input['sub_collections'] ?? $_GET['sub_collections'] ?? null;
@@ -1007,9 +1021,16 @@ if ($action === 'get_entry_with_children') {
 }
 
 if ($action === 'get_entry') {
-    $collection = $input['collection'] ?? $_GET['collection'] ?? '';
-    $entryId = $input['id'] ?? $_GET['id'] ?? '';
-    $slug = $input['slug'] ?? $_GET['slug'] ?? '';
+    require_once __DIR__ . '/../core/request_path_guards.php';
+    $collection = birkly_request_scalar_string($input['collection'] ?? $_GET['collection'] ?? '');
+    $entryId = birkly_request_scalar_string($input['id'] ?? $_GET['id'] ?? '');
+    $slug = birkly_request_scalar_string($input['slug'] ?? $_GET['slug'] ?? '');
+    if ($collection !== null && !birkly_validate_public_collection_ref($collection)) {
+        respond(['status' => 'error', 'message' => 'Invalid collection']);
+    }
+    if ($entryId !== null && birkly_strict_request_identifier($entryId) === null) {
+        respond(['status' => 'error', 'message' => 'Invalid entry id']);
+    }
     $language = $input['language'] ?? $_GET['language'] ?? 'en'; // Default to 'en'
     $dir = '';
     $collections = $storage->list('collections');
