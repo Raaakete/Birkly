@@ -884,9 +884,9 @@ function birkly_marketplace_environment(?string $siteUrl = null): string
 function birkly_marketplace_activation_context(): array
 {
     $siteUrl = birkly_marketplace_site_url();
+
     return [
         'environment' => birkly_marketplace_environment($siteUrl),
-        'site_url' => $siteUrl,
     ];
 }
 
@@ -937,7 +937,6 @@ function birkly_marketplace_start_checkout(string $slug, array $options = []): a
         'offer_slug' => $slug,
         'installation_id' => birkly_installation_id(),
         'environment' => $context['environment'],
-        'site_url' => $context['site_url'],
         'return_url' => (string) ($options['return_url'] ?? birkly_marketplace_return_url($slug, (string) ($options['plan_id'] ?? ''))),
     ];
 
@@ -1694,7 +1693,6 @@ function birkly_marketplace_activate_license(string $licenseKey, array $options 
         'license_key' => $licenseKey,
         'installation_id' => birkly_installation_id(),
         'environment' => (string) ($options['environment'] ?? $context['environment']),
-        'site_url' => (string) ($options['site_url'] ?? $context['site_url']),
     ];
     if (isset($options['offer_slug']) && trim((string) $options['offer_slug']) !== '') {
         $payload['offer_slug'] = trim((string) $options['offer_slug']);
