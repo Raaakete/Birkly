@@ -919,6 +919,7 @@ function birkly_marketplace_error_message(string $code, string $fallback = ''): 
         'seat_limit', 'seat_limit_reached', 'activation_limit_reached' => 'This license has reached its activation or seat limit. Deactivate another installation or buy more seats.',
         'wrong_offer', 'offer_mismatch', 'license_offer_mismatch' => 'This license belongs to a different Hub offer.',
         'license_required', 'checkout_required' => 'This paid offer needs checkout or a valid license key before install.',
+        'rate_limited' => 'The marketplace is temporarily limiting requests. Try again in a few minutes.',
         default => $fallback !== '' ? $fallback : 'Marketplace entitlement check failed.',
     };
 }
@@ -1794,19 +1795,59 @@ function birkly_marketplace_release_license_key(string $slug, ?string $licenseKe
  */
 function birkly_marketplace_request_signed_artifact_url(string $slug, string $version, ?string $licenseKey = null): array
 {
-    $query = [];
     $licenseKey = birkly_marketplace_release_license_key($slug, $licenseKey);
+    $path = '/api/v1/artifacts/' . rawurlencode($slug) . '/' . rawurlencode($version) . '/signed-url';
+    $installationId = birkly_installation_id();
+
+    if ($licenseKey !== '' && $installationId !== '') {
+        $post = birkly_marketplace_request('POST', $path, [
+            'license_key' => $licenseKey,
+            'installation_id' => $installationId,
+        ], [], true);
+        $postStatus = (int) ($post['status'] ?? 0);
+        if ($postStatus === 429) {
+            return [
+                'ok' => false,
+                'code' => 'rate_limited',
+                'error' => birkly_marketplace_error_message('rate_limited'),
+            ];
+        }
+        if (!empty($post['ok']) && is_array($post['data'])) {
+            return birkly_marketplace_normalize_signed_artifact_response($post['data']);
+        }
+        if ($postStatus !== 404 && $postStatus !== 405) {
+            $code = (string) ($post['data']['error'] ?? $post['error'] ?? 'signed_url_unavailable');
+            return ['ok' => false, 'error' => $code];
+        }
+    }
+
+    $query = [];
     if ($licenseKey !== '') {
         $query['license_key'] = $licenseKey;
     }
 
-    $path = '/api/v1/artifacts/' . rawurlencode($slug) . '/' . rawurlencode($version) . '/signed-url';
     $response = birkly_marketplace_request('GET', $path, null, $query, true);
+    if ((int) ($response['status'] ?? 0) === 429) {
+        return [
+            'ok' => false,
+            'code' => 'rate_limited',
+            'error' => birkly_marketplace_error_message('rate_limited'),
+        ];
+    }
     if (!$response['ok'] || !is_array($response['data'])) {
         return ['ok' => false, 'error' => $response['error'] ?? 'signed_url_unavailable'];
     }
 
-    $downloadUrl = trim((string) ($response['data']['download_url'] ?? ''));
+    return birkly_marketplace_normalize_signed_artifact_response($response['data']);
+}
+
+/**
+ * @param array<string, mixed> $data
+ * @return array{ok:bool,download_url?:string,expires_at?:string,error?:string,code?:string}
+ */
+function birkly_marketplace_normalize_signed_artifact_response(array $data): array
+{
+    $downloadUrl = trim((string) ($data['download_url'] ?? ''));
     if ($downloadUrl === '') {
         return ['ok' => false, 'error' => 'signed_url_missing'];
     }
@@ -1814,7 +1855,7 @@ function birkly_marketplace_request_signed_artifact_url(string $slug, string $ve
     return [
         'ok' => true,
         'download_url' => birkly_marketplace_rewrite_service_url($downloadUrl),
-        'expires_at' => (string) ($response['data']['expires_at'] ?? ''),
+        'expires_at' => (string) ($data['expires_at'] ?? ''),
     ];
 }
 
