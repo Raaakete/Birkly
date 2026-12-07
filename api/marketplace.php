@@ -248,6 +248,7 @@ if ($action === 'activate_license') {
             $offerVersion,
             $attachedPluginId
         );
+        birkly_marketplace_license_status_on_activation($offerSlug, $licenseKey);
     }
 
     echo json_encode([
@@ -552,6 +553,7 @@ if ($action === 'install') {
         }
         $entitlementToken = (string) ($activation['entitlement_token'] ?? '');
         $entitlement = is_array($activation['entitlement'] ?? null) ? $activation['entitlement'] : [];
+        birkly_marketplace_license_status_on_activation($slug, $licenseKey);
     }
 
     if ($version === '') {

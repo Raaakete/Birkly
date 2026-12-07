@@ -1889,6 +1889,7 @@
         "hub_license_check_paused": "Les mises à jour de ce plugin sont en pause tant que la licence n'est pas valide.",
         "hub_license_status_unreachable": "Nous n'avons pas pu confirmer récemment votre licence pour {plugin}. Les mises à jour restent disponibles jusqu'au {date}.",
         "hub_license_status_invalid": "Aucune licence valide pour {plugin}. Le plugin continue de fonctionner, mais les mises à jour sont en pause. Vérifiez votre licence dans Hub → Licences.",
+        "hub_license_status_unrecognized": "Votre licence pour {plugin} n'est pas reconnue pour ce site. Les mises à jour restent disponibles jusqu'au {date}. Vérifiez-la dans Hub → Licences.",
         "hub_licenses_none": "Aucune licence n'est encore associée à cette installation.",
         "hub_licenses_none_hint": "Activez une clé de licence ci-dessus, ou installez une offre payante depuis Découvrir.",
         "hub_no_plugin_settings": "Aucune Paramètres verfügbar.",

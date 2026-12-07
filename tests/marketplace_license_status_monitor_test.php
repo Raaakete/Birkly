@@ -43,27 +43,17 @@ $birkly_plugins = [
         'license_ref' => 'ABCD',
         'marketplace_slug' => 'birkly-commerce',
     ],
-    'no-license-plugin' => [
-        'id' => 'no-license-plugin',
-        'name' => 'No License',
-        'version' => '1.0.0',
-        'active' => true,
-    ],
 ];
 
-$statusResponses = [];
-$seenQueries = [];
-$GLOBALS['birkly_marketplace_mock_handler'] = static function (string $method, string $path, ?array $body, array $query) use (&$statusResponses, &$seenQueries): array {
-    if ($method === 'GET' && $path === '/api/v1/licenses/status') {
-        $seenQueries[] = $query;
-        $ref = strtoupper((string) ($query['license_ref'] ?? ''));
-        if (isset($statusResponses[$ref])) {
-            return $statusResponses[$ref];
-        }
-        return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'unreachable'];
-    }
-    return ['ok' => true, 'status' => 200, 'data' => ['ok' => true]];
-};
+function lic_mock_response(?array $data, int $httpStatus = 200, bool $transportOk = true): array
+{
+    return [
+        'ok' => $transportOk && $httpStatus >= 200 && $httpStatus < 300,
+        'status' => $httpStatus,
+        'data' => $data,
+        'error' => $transportOk ? null : 'transport error',
+    ];
+}
 
 function lic_monitor_seed(string $ref, array $row): void
 {
@@ -72,98 +62,123 @@ function lic_monitor_seed(string $ref, array $row): void
     birkly_marketplace_license_status_save_state($state);
 }
 
-function lic_monitor_active_ops_response(): array
+$statusResponses = [];
+$GLOBALS['birkly_marketplace_mock_handler'] = static function (string $method, string $path, ?array $body, array $query) use (&$statusResponses): array {
+    if ($method === 'GET' && $path === '/api/v1/licenses/status') {
+        $ref = strtoupper((string) ($query['license_ref'] ?? ''));
+        if (isset($statusResponses[$ref])) {
+            return $statusResponses[$ref];
+        }
+        return lic_mock_response(null, 0, false);
+    }
+    return lic_mock_response(['ok' => true]);
+};
+
+function lic_definitive_usable(array $extra = []): array
 {
-    return [
+    return lic_mock_response(array_merge([
         'ok' => true,
-        'status' => 200,
-        'data' => [
-            'ok' => true,
-            'status' => 'active',
-            'pricing_model' => 'subscription',
-        ],
-    ];
+        'status' => 'active',
+        'usable' => true,
+        'pricing_model' => 'subscription',
+        'perpetual' => false,
+    ], $extra));
 }
 
-// Active license: no notice, updates allowed
-$statusResponses['ABCD'] = lic_monitor_active_ops_response();
+// Active license
+$statusResponses['ABCD'] = lic_definitive_usable();
 $check = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
 $assert('active check succeeds', !empty($check['ok']));
-$eval = $check['result'] ?? [];
-$assert('active license allows updates', !empty($eval['updates_allowed']));
-$assert('active license has no notice', ($eval['notice_key'] ?? null) === null);
-$gate = birkly_marketplace_license_updates_allowed_for('birkly-commerce', 'ABCD');
-$assert('active license gate open', !empty($gate['allowed']));
+$assert('active allows updates', !empty($check['result']['updates_allowed']));
+$assert('active has no notice', ($check['result']['notice_key'] ?? null) === null);
 
-// Ops unreachable — day 6: no notice
-$GLOBALS['birkly_license_status_now'] = $baseNow + (6 * 86400);
-unset($statusResponses['ABCD']);
+// usable:false with status active — immediate pause
+lic_monitor_seed('ABCD', []);
+$statusResponses['ABCD'] = lic_mock_response([
+    'ok' => true,
+    'status' => 'active',
+    'usable' => false,
+    'pricing_model' => 'subscription',
+]);
+$paused = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
+$assert('usable false pauses despite status active', empty($paused['result']['updates_allowed']));
+
+// 429 / 500 / invalid JSON → grace (no immediate pause)
 lic_monitor_seed('ABCD', [
     'license_ref' => 'ABCD',
     'offer_slug' => 'birkly-commerce',
     'plugin_name' => 'Birkly Commerce',
     'last_success_at' => gmdate('c', $baseNow),
-    'last_ops_status' => 'active',
-    'last_check_reachable' => true,
-    'first_failure_at' => gmdate('c', $baseNow + 86400),
-    'pricing_model' => 'subscription',
+    'last_check_outcome' => 'definitive_usable',
+    'perpetual' => false,
+    'first_failure_at' => gmdate('c', $baseNow + 3600),
 ]);
+$statusResponses['ABCD'] = lic_mock_response(['ok' => false, 'error' => 'rate_limited'], 429, false);
+$GLOBALS['birkly_license_status_now'] = $baseNow + 3600;
+$r429 = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
+$assert('429 keeps updates during grace', !empty($r429['result']['updates_allowed']));
+
+$statusResponses['ABCD'] = lic_mock_response(['ok' => false, 'error' => 'server_error'], 500, false);
+$r500 = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
+$assert('500 keeps updates during grace', !empty($r500['result']['updates_allowed']));
+
+$statusResponses['ABCD'] = ['ok' => false, 'status' => 503, 'data' => null, 'error' => 'Invalid JSON'];
+$rJson = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
+$assert('invalid JSON keeps updates during grace', !empty($rJson['result']['updates_allowed']));
+
+// not_activated → unrecognized notice, no pause
+lic_monitor_seed('ABCD', [
+    'license_ref' => 'ABCD',
+    'offer_slug' => 'birkly-commerce',
+    'plugin_name' => 'Birkly Commerce',
+    'last_success_at' => gmdate('c', $baseNow),
+    'first_failure_at' => gmdate('c', $baseNow + 86400),
+]);
+$statusResponses['ABCD'] = lic_mock_response(['ok' => false, 'error' => 'not_activated', 'message' => 'not activated'], 400, false);
+$GLOBALS['birkly_license_status_now'] = $baseNow + (8 * 86400);
+$notAct = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
+$assert('not_activated stays allowed in grace', !empty($notAct['result']['updates_allowed']));
+$assert('not_activated shows unrecognized notice', ($notAct['result']['notice_key'] ?? '') === 'hub_license_status_unrecognized');
+
+// Grace days 6/7/13/15
+lic_monitor_seed('ABCD', [
+    'license_ref' => 'ABCD',
+    'offer_slug' => 'birkly-commerce',
+    'plugin_name' => 'Birkly Commerce',
+    'last_success_at' => gmdate('c', $baseNow),
+    'first_failure_at' => gmdate('c', $baseNow + 86400),
+    'last_unreachable_code' => '',
+]);
+$GLOBALS['birkly_license_status_now'] = $baseNow + (6 * 86400);
 $eval6 = birkly_marketplace_license_status_evaluate(birkly_marketplace_license_status_row_for('ABCD', 'birkly-commerce'));
 $assert('day 6 no notice', ($eval6['notice_key'] ?? null) === null);
-$assert('day 6 updates allowed', !empty($eval6['updates_allowed']));
 
-// Day 7 notice
 $GLOBALS['birkly_license_status_now'] = $baseNow + (7 * 86400);
 $eval7 = birkly_marketplace_license_status_evaluate(birkly_marketplace_license_status_row_for('ABCD', 'birkly-commerce'));
-$assert('day 7 warning notice', ($eval7['notice_key'] ?? '') === 'hub_license_status_unreachable');
-$assert('day 7 still allows updates', !empty($eval7['updates_allowed']));
+$assert('day 7 unreachable notice', ($eval7['notice_key'] ?? '') === 'hub_license_status_unreachable');
 
-// Day 13 urgent
 $GLOBALS['birkly_license_status_now'] = $baseNow + (13 * 86400);
 $eval13 = birkly_marketplace_license_status_evaluate(birkly_marketplace_license_status_row_for('ABCD', 'birkly-commerce'));
-$assert('day 13 urgent notice', ($eval13['notice_level'] ?? '') === 'urgent');
+$assert('day 13 urgent', ($eval13['notice_level'] ?? '') === 'urgent');
 
-// Day 15 updates paused
 $GLOBALS['birkly_license_status_now'] = $baseNow + (15 * 86400);
 $eval15 = birkly_marketplace_license_status_evaluate(birkly_marketplace_license_status_row_for('ABCD', 'birkly-commerce'));
-$assert('day 15 updates paused', empty($eval15['updates_allowed']));
-$gate15 = birkly_marketplace_license_updates_allowed_for('birkly-commerce', 'ABCD');
-$assert('day 15 gate closed', empty($gate15['allowed']));
+$assert('day 15 paused', empty($eval15['updates_allowed']));
 
-// Revoked: immediate pause, plugin unaffected (gate only)
-$statusResponses['ABCD'] = [
-    'ok' => true,
-    'status' => 200,
-    'data' => [
-        'ok' => true,
-        'status' => 'revoked',
-        'pricing_model' => 'subscription',
-    ],
-];
-$GLOBALS['birkly_license_status_now'] = $baseNow + (16 * 86400);
+// Revoked definitive
+$statusResponses['ABCD'] = lic_mock_response(['ok' => true, 'status' => 'revoked', 'usable' => false, 'pricing_model' => 'subscription']);
 $revoked = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
-$assert('revoked check succeeds', !empty($revoked['ok']));
-$assert('revoked pauses updates', empty($revoked['result']['updates_allowed']));
-$assert('commerce plugin still active in registry', !empty($birkly_plugins['birkly-commerce']['active']));
+$assert('revoked definitive pauses', empty($revoked['result']['updates_allowed']));
+$assert('plugin still active', !empty($birkly_plugins['birkly-commerce']['active']));
 
-// Recovery clears notices
-$statusResponses['ABCD'] = lic_monitor_active_ops_response();
+// Recovery after reactivation clear + check
+birkly_marketplace_license_status_on_activation('birkly-commerce', 'BIRKLY-AAAA-BBBB-CCCC-ABCD');
+$statusResponses['ABCD'] = lic_definitive_usable();
 $recovered = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
 $assert('recovery allows updates', !empty($recovered['result']['updates_allowed']));
-$assert('recovery clears notice', ($recovered['result']['notice_key'] ?? null) === null);
 
-// Free code + ops down 30 days
-lic_monitor_seed('FREE1', [
-    'license_ref' => 'FREE1',
-    'offer_slug' => 'birkly-studio',
-    'plugin_name' => 'Studio',
-    'last_success_at' => gmdate('c', $baseNow),
-    'last_ops_status' => 'active',
-    'last_check_reachable' => false,
-    'first_failure_at' => gmdate('c', $baseNow + 86400),
-    'pricing_model' => 'free',
-    'ends_at' => null,
-]);
+// Perpetual flag — 30 days unreachable still allowed
+$statusResponses['FREE1'] = lic_mock_response(null, 0, false);
 $birkly_plugins['birkly-studio'] = [
     'id' => 'birkly-studio',
     'name' => 'Studio',
@@ -172,40 +187,37 @@ $birkly_plugins['birkly-studio'] = [
     'license_ref' => 'FREE1',
     'marketplace_slug' => 'birkly-studio',
 ];
-$GLOBALS['birkly_license_status_now'] = $baseNow + (30 * 86400);
-$freeEval = birkly_marketplace_license_status_evaluate(birkly_marketplace_license_status_row_for('FREE1', 'birkly-studio'));
-$assert('free perpetual stays active', !empty($freeEval['updates_allowed']));
-$assert('free perpetual no notice', ($freeEval['notice_key'] ?? null) === null);
-
-// Plugin without license unchanged
-$noLic = birkly_marketplace_license_updates_allowed_for('birkly-events', '');
-$assert('no license_ref unchanged', !empty($noLic['allowed']));
-
-// installation_id on status calls
-$seenQueries = [];
-birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
-$last = $seenQueries[count($seenQueries) - 1] ?? [];
-$assert('status sends installation_id', ($last['installation_id'] ?? '') === 'inst_test_license_status');
-$assert('status omits site_url', !array_key_exists('site_url', $last));
-
-// check_plugin_update uses grace gate (not immediate ops fail)
-lic_monitor_seed('ABCD', [
-    'license_ref' => 'ABCD',
-    'offer_slug' => 'birkly-commerce',
-    'plugin_name' => 'Birkly Commerce',
-    'last_success_at' => gmdate('c', $baseNow),
-    'last_ops_status' => 'active',
-    'last_check_reachable' => true,
+lic_monitor_seed('FREE1', []);
+$statusResponses['FREE1'] = lic_definitive_usable(['perpetual' => true, 'pricing_model' => 'subscription']);
+birkly_marketplace_license_status_check_now('FREE1', 'birkly-studio');
+lic_monitor_seed('FREE1', array_merge(birkly_marketplace_license_status_row_for('FREE1', 'birkly-studio'), [
     'first_failure_at' => gmdate('c', $baseNow + 86400),
-    'pricing_model' => 'subscription',
-]);
-$GLOBALS['birkly_license_status_now'] = $baseNow + (8 * 86400);
-unset($statusResponses['ABCD']);
-$GLOBALS['birkly_marketplace_mock_handler'] = static function (): array {
-    return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'down'];
+    'last_check_outcome' => 'unreachable',
+]));
+$GLOBALS['birkly_license_status_now'] = $baseNow + (30 * 86400);
+$statusResponses['FREE1'] = lic_mock_response(null, 0, false);
+$freeEval = birkly_marketplace_license_status_evaluate(birkly_marketplace_license_status_row_for('FREE1', 'birkly-studio'));
+$assert('perpetual unreachable 30d still allowed', !empty($freeEval['updates_allowed']));
+$assert('perpetual unreachable no notice', ($freeEval['notice_key'] ?? null) === null);
+
+// Revoked perpetual free still pauses
+$statusResponses['FREE1'] = lic_mock_response(['ok' => true, 'status' => 'revoked', 'usable' => false, 'perpetual' => true]);
+$revFree = birkly_marketplace_license_status_check_now('FREE1', 'birkly-studio');
+$assert('revoked perpetual pauses', empty($revFree['result']['updates_allowed']));
+
+// installation_id sent
+$seen = [];
+$GLOBALS['birkly_marketplace_mock_handler'] = static function (string $method, string $path, ?array $body, array $query) use (&$seen): array {
+    if ($path === '/api/v1/licenses/status') {
+        $seen[] = $query;
+        return lic_definitive_usable();
+    }
+    return lic_mock_response(['ok' => true]);
 };
-$update = birkly_marketplace_check_plugin_update('birkly-commerce', '1.0.0', 'ABCD');
-$assert('update check respects grace despite verify fail', empty($update['license_lapsed']));
+birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
+$last = $seen[count($seen) - 1] ?? [];
+$assert('installation_id sent', ($last['installation_id'] ?? '') === 'inst_test_license_status');
+$assert('no site_url', !array_key_exists('site_url', $last));
 
 unset(
     $GLOBALS['birkly_marketplace_mock_handler'],

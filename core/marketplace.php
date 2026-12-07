@@ -524,7 +524,8 @@ function birkly_marketplace_request(
     string $path,
     ?array $body = null,
     array $query = [],
-    bool $forceLive = false
+    bool $forceLive = false,
+    int $timeoutSeconds = 20
 ): array {
     if (isset($GLOBALS['birkly_marketplace_mock_handler']) && is_callable($GLOBALS['birkly_marketplace_mock_handler'])) {
         return ($GLOBALS['birkly_marketplace_mock_handler'])($method, $path, $body, $query);
@@ -546,7 +547,7 @@ function birkly_marketplace_request(
         $headers[] = 'Content-Type: application/json';
     }
 
-    $fetch = birkly_marketplace_http_fetch($url, $method, $headers, $payload, 20);
+    $fetch = birkly_marketplace_http_fetch($url, $method, $headers, $payload, $timeoutSeconds);
     $status = (int) ($fetch['status'] ?? 0);
     if (!$fetch['ok']) {
         return [

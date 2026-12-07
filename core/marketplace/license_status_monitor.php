@@ -1,8 +1,6 @@
 <?php
 /**
  * P106 — periodic ops license status checks, 14-day offline grace, admin notices.
- *
- * Storage is installation-local only (no site URLs or buyer data).
  */
 
 declare(strict_types=1);
@@ -11,6 +9,14 @@ const BIRKLY_LICENSE_STATUS_GRACE_SECONDS = 14 * 86400;
 const BIRKLY_LICENSE_STATUS_CHECK_INTERVAL = 86400;
 const BIRKLY_LICENSE_STATUS_NOTICE_SOFT_DAYS = 7;
 const BIRKLY_LICENSE_STATUS_NOTICE_URGENT_DAYS = 13;
+const BIRKLY_LICENSE_STATUS_HTTP_TIMEOUT = 5;
+
+/** @var list<string> */
+const BIRKLY_LICENSE_STATUS_RECOGNITION_ERRORS = [
+    'license_not_found',
+    'not_activated',
+    'offer_mismatch',
+];
 
 function birkly_license_status_now(): int
 {
@@ -26,6 +32,11 @@ function birkly_marketplace_license_status_state_path(): string
     require_once dirname(__DIR__, 2) . '/api/storage.php';
 
     return rtrim(birkly_marketplace_settings_dir(), '/\\') . '/license_status_checks.json';
+}
+
+function birkly_marketplace_license_status_lock_path(): string
+{
+    return rtrim(birkly_marketplace_settings_dir(), '/\\') . '/license_status_checks.lock';
 }
 
 /**
@@ -89,20 +100,21 @@ function birkly_marketplace_license_status_reset(): void
     unset($GLOBALS['__birkly_license_status_state']);
 }
 
-function birkly_marketplace_license_status_active_ops_statuses(): array
+function birkly_marketplace_license_status_is_perpetual(array $row): bool
 {
-    return ['active', 'trialing', 'grace'];
+    if (!empty($row['perpetual'])) {
+        return true;
+    }
+
+    return birkly_marketplace_license_status_is_perpetual_free($row);
 }
 
 function birkly_marketplace_license_status_is_perpetual_free(array $row): bool
 {
     $model = strtolower(trim((string) ($row['pricing_model'] ?? '')));
     $endsAt = trim((string) ($row['ends_at'] ?? ''));
-    if ($model !== 'free') {
-        return false;
-    }
 
-    return $endsAt === '';
+    return $model === 'free' && $endsAt === '';
 }
 
 /**
@@ -163,7 +175,17 @@ function birkly_marketplace_license_status_targets(): array
 }
 
 /**
- * @return array{ok: bool, reachable: bool, active: bool, status?: string, pricing_model?: string, ends_at?: ?string, error?: string, code?: string}
+ * @return array{
+ *   outcome: string,
+ *   definitive?: bool,
+ *   usable?: bool,
+ *   status?: string,
+ *   perpetual?: bool,
+ *   pricing_model?: string,
+ *   code?: string,
+ *   error?: string,
+ *   http_status?: int
+ * }
  */
 function birkly_marketplace_license_status_query_ops(string $offerSlug, string $licenseRef): array
 {
@@ -173,51 +195,54 @@ function birkly_marketplace_license_status_query_ops(string $offerSlug, string $
     $offerSlug = trim($offerSlug);
     $installId = birkly_installation_id();
 
-    $response = birkly_marketplace_request('GET', '/api/v1/licenses/status', null, [
-        'license_ref' => $licenseRef,
-        'offer_slug' => $offerSlug,
-        'installation_id' => $installId,
-    ]);
+    $response = birkly_marketplace_request(
+        'GET',
+        '/api/v1/licenses/status',
+        null,
+        [
+            'license_ref' => $licenseRef,
+            'offer_slug' => $offerSlug,
+            'installation_id' => $installId,
+        ],
+        false,
+        BIRKLY_LICENSE_STATUS_HTTP_TIMEOUT
+    );
 
-    if (!is_array($response['data'] ?? null)) {
+    $httpStatus = (int) ($response['status'] ?? 0);
+    $data = is_array($response['data'] ?? null) ? $response['data'] : null;
+
+    if ($data === null) {
         return [
-            'ok' => false,
-            'reachable' => false,
-            'active' => false,
-            'error' => $response['error'] ?? 'License status check failed',
+            'outcome' => 'unreachable',
+            'definitive' => false,
             'code' => 'status_failed',
+            'error' => $response['error'] ?? 'License status check failed',
+            'http_status' => $httpStatus,
         ];
     }
 
-    $data = $response['data'];
-    if (empty($data['ok'])) {
-        $status = (string) ($data['status'] ?? 'inactive');
-        $activeStatuses = birkly_marketplace_license_status_active_ops_statuses();
+    if ($httpStatus === 200 && !empty($data['ok'])) {
+        $usable = ($data['usable'] ?? false) === true;
 
         return [
-            'ok' => true,
-            'reachable' => true,
-            'active' => in_array($status, $activeStatuses, true),
-            'status' => $status,
+            'outcome' => $usable ? 'definitive_usable' : 'definitive_not_usable',
+            'definitive' => true,
+            'usable' => $usable,
+            'status' => (string) ($data['status'] ?? 'active'),
+            'perpetual' => !empty($data['perpetual']),
             'pricing_model' => (string) ($data['pricing_model'] ?? 'one_time'),
-            'ends_at' => isset($data['ends_at']) ? (string) $data['ends_at'] : null,
-            'error' => in_array($status, $activeStatuses, true)
-                ? null
-                : birkly_marketplace_error_message($status),
-            'code' => (string) ($data['error'] ?? $status),
+            'http_status' => $httpStatus,
         ];
     }
 
-    $status = (string) ($data['status'] ?? 'active');
-    $activeStatuses = birkly_marketplace_license_status_active_ops_statuses();
+    $code = (string) ($data['error'] ?? 'status_failed');
 
     return [
-        'ok' => true,
-        'reachable' => true,
-        'active' => in_array($status, $activeStatuses, true),
-        'status' => $status,
-        'pricing_model' => (string) ($data['pricing_model'] ?? 'one_time'),
-        'ends_at' => isset($data['ends_at']) ? (string) $data['ends_at'] : null,
+        'outcome' => 'unreachable',
+        'definitive' => false,
+        'code' => $code,
+        'error' => (string) ($data['message'] ?? $response['error'] ?? 'License status check failed'),
+        'http_status' => $httpStatus,
     ];
 }
 
@@ -240,20 +265,29 @@ function birkly_marketplace_license_status_apply_check(array $target, array $ops
         $row['plugin_name'] = (string) $target['plugin_name'];
     }
     $row['last_check_at'] = gmdate('c', $now);
-    $row['last_check_reachable'] = !empty($ops['reachable']);
+    $row['last_check_outcome'] = (string) ($ops['outcome'] ?? 'unreachable');
 
-    if (!empty($ops['reachable']) && !empty($ops['ok'])) {
-        $row['last_ops_status'] = (string) ($ops['status'] ?? 'unknown');
-        $row['pricing_model'] = (string) ($ops['pricing_model'] ?? 'one_time');
-        $row['ends_at'] = $ops['ends_at'] ?? null;
-        if (!empty($ops['active'])) {
-            $row['last_success_at'] = gmdate('c', $now);
-            unset($row['first_failure_at']);
-        } else {
-            $row['first_failure_at'] = gmdate('c', $now);
-        }
-    } elseif (empty($ops['reachable'])) {
+    $outcome = (string) ($ops['outcome'] ?? 'unreachable');
+    if ($outcome === 'definitive_usable') {
+        $row['last_success_at'] = gmdate('c', $now);
+        $row['last_ops_usable'] = true;
+        $row['perpetual'] = !empty($ops['perpetual']);
+        $row['pricing_model'] = (string) ($ops['pricing_model'] ?? $row['pricing_model'] ?? 'one_time');
+        $row['last_ops_status'] = (string) ($ops['status'] ?? 'active');
+        unset($row['first_failure_at'], $row['last_unreachable_code']);
+    } elseif ($outcome === 'definitive_not_usable') {
+        $row['last_ops_usable'] = false;
+        $row['perpetual'] = !empty($ops['perpetual']);
+        $row['pricing_model'] = (string) ($ops['pricing_model'] ?? $row['pricing_model'] ?? 'one_time');
+        $row['last_ops_status'] = (string) ($ops['status'] ?? 'inactive');
+        $row['last_definitive_at'] = gmdate('c', $now);
+    } else {
+        $row['last_check_reachable'] = false;
         $row['first_failure_at'] = $row['first_failure_at'] ?? gmdate('c', $now);
+        $code = (string) ($ops['code'] ?? '');
+        if (in_array($code, BIRKLY_LICENSE_STATUS_RECOGNITION_ERRORS, true)) {
+            $row['last_unreachable_code'] = $code;
+        }
     }
 
     $state['licenses'][$ref] = $row;
@@ -263,7 +297,7 @@ function birkly_marketplace_license_status_apply_check(array $target, array $ops
 }
 
 /**
- * @return array{checked: int, results: list<array<string, mixed>>}
+ * @return array{checked: int, results: list<array<string, mixed>>, skipped?: bool}
  */
 function birkly_marketplace_license_status_run_all(bool $force = false): array
 {
@@ -274,16 +308,20 @@ function birkly_marketplace_license_status_run_all(bool $force = false): array
         return ['checked' => 0, 'results' => [], 'skipped' => true];
     }
 
+    $targets = birkly_marketplace_license_status_targets();
+    if ($targets === []) {
+        return ['checked' => 0, 'results' => [], 'skipped' => true];
+    }
+
     $results = [];
-    foreach (birkly_marketplace_license_status_targets() as $target) {
+    foreach ($targets as $target) {
         $ops = birkly_marketplace_license_status_query_ops($target['offer_slug'], $target['license_ref']);
         $stored = birkly_marketplace_license_status_apply_check($target, $ops);
         $eval = birkly_marketplace_license_status_evaluate($stored);
         $results[] = array_merge($eval, [
             'license_ref' => $target['license_ref'],
             'offer_slug' => $target['offer_slug'],
-            'ops_reachable' => !empty($ops['reachable']),
-            'ops_active' => !empty($ops['active']),
+            'ops_outcome' => $ops['outcome'] ?? null,
         ]);
     }
 
@@ -296,15 +334,39 @@ function birkly_marketplace_license_status_run_all(bool $force = false): array
 
 function birkly_marketplace_license_status_maybe_run_scheduled(): void
 {
-  if (birkly_marketplace_license_status_targets() === []) {
-    return;
-  }
+    $state = birkly_marketplace_license_status_load_state();
+    $now = birkly_license_status_now();
+    $lastRun = strtotime((string) ($state['scheduler']['last_run_at'] ?? '')) ?: 0;
+    if ($lastRun > 0 && ($now - $lastRun) < BIRKLY_LICENSE_STATUS_CHECK_INTERVAL) {
+        return;
+    }
 
-  try {
-    birkly_marketplace_license_status_run_all(false);
-  } catch (Throwable $e) {
-    error_log('birkly_marketplace_license_status_run_all: ' . $e->getMessage());
-  }
+    $lockPath = birkly_marketplace_license_status_lock_path();
+    $lockDir = dirname($lockPath);
+    if (!is_dir($lockDir)) {
+        mkdir($lockDir, 0755, true);
+    }
+    $lock = fopen($lockPath, 'c+');
+    if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+        if (is_resource($lock)) {
+            fclose($lock);
+        }
+        return;
+    }
+
+    try {
+        $state = birkly_marketplace_license_status_load_state();
+        $lastRun = strtotime((string) ($state['scheduler']['last_run_at'] ?? '')) ?: 0;
+        if ($lastRun > 0 && ($now - $lastRun) < BIRKLY_LICENSE_STATUS_CHECK_INTERVAL) {
+            return;
+        }
+        birkly_marketplace_license_status_run_all(false);
+    } catch (Throwable $e) {
+        error_log('birkly_marketplace_license_status_run_all: ' . $e->getMessage());
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
 }
 
 /**
@@ -315,64 +377,72 @@ function birkly_marketplace_license_status_maybe_run_scheduled(): void
  *   notice_key: ?string,
  *   notice_params: array<string, mixed>,
  *   grace_ends_at: ?string,
- *   perpetual_free: bool,
+ *   perpetual: bool,
  *   ops_inactive: bool
  * }
  */
 function birkly_marketplace_license_status_evaluate(array $stored): array
 {
     $now = birkly_license_status_now();
-    if (birkly_marketplace_license_status_is_perpetual_free($stored)) {
-        return [
-            'updates_allowed' => true,
-            'notice_level' => null,
-            'notice_key' => null,
-            'notice_params' => [],
-            'grace_ends_at' => null,
-            'perpetual_free' => true,
-            'ops_inactive' => false,
-        ];
+    $perpetual = birkly_marketplace_license_status_is_perpetual($stored);
+    $pluginLabel = (string) ($stored['plugin_name'] ?? $stored['offer_slug'] ?? 'plugin');
+    $lastSuccess = strtotime((string) ($stored['last_success_at'] ?? '')) ?: 0;
+    $graceEndsAt = $lastSuccess > 0 ? gmdate('c', $lastSuccess + BIRKLY_LICENSE_STATUS_GRACE_SECONDS) : null;
+    $params = ['plugin' => $pluginLabel];
+    if ($graceEndsAt !== null) {
+        $params['date'] = date('M j, Y', strtotime($graceEndsAt) ?: $now);
     }
 
-    $lastSuccess = strtotime((string) ($stored['last_success_at'] ?? '')) ?: 0;
-    $lastStatus = strtolower(trim((string) ($stored['last_ops_status'] ?? '')));
-    $activeStatuses = birkly_marketplace_license_status_active_ops_statuses();
-    $pluginLabel = (string) ($stored['plugin_name'] ?? $stored['offer_slug'] ?? 'plugin');
-
-    $graceEndsAt = $lastSuccess > 0 ? gmdate('c', $lastSuccess + BIRKLY_LICENSE_STATUS_GRACE_SECONDS) : null;
-    $reachable = !empty($stored['last_check_reachable']);
-    $opsInactive = $reachable && $lastStatus !== '' && !in_array($lastStatus, $activeStatuses, true);
-
-    if ($opsInactive) {
+    if (($stored['last_check_outcome'] ?? '') === 'definitive_not_usable') {
         return [
             'updates_allowed' => false,
             'notice_level' => 'error',
             'notice_key' => 'hub_license_status_invalid',
             'notice_params' => ['plugin' => $pluginLabel],
             'grace_ends_at' => $graceEndsAt,
-            'perpetual_free' => false,
+            'perpetual' => $perpetual,
             'ops_inactive' => true,
         ];
     }
 
+    if ($perpetual) {
+        return [
+            'updates_allowed' => true,
+            'notice_level' => null,
+            'notice_key' => null,
+            'notice_params' => [],
+            'grace_ends_at' => $graceEndsAt,
+            'perpetual' => true,
+            'ops_inactive' => false,
+        ];
+    }
+
     if ($lastSuccess === 0) {
+        $recognition = (string) ($stored['last_unreachable_code'] ?? '');
+        if (in_array($recognition, BIRKLY_LICENSE_STATUS_RECOGNITION_ERRORS, true)) {
+            return [
+                'updates_allowed' => true,
+                'notice_level' => 'warning',
+                'notice_key' => 'hub_license_status_unrecognized',
+                'notice_params' => $params,
+                'grace_ends_at' => null,
+                'perpetual' => false,
+                'ops_inactive' => false,
+            ];
+        }
+
         return [
             'updates_allowed' => true,
             'notice_level' => null,
             'notice_key' => null,
             'notice_params' => [],
             'grace_ends_at' => null,
-            'perpetual_free' => false,
+            'perpetual' => false,
             'ops_inactive' => false,
         ];
     }
 
     $elapsed = $now - $lastSuccess;
-    $params = ['plugin' => $pluginLabel];
-    if ($graceEndsAt !== null) {
-        $params['date'] = date('M j, Y', strtotime($graceEndsAt) ?: $now);
-    }
-
     if ($elapsed > BIRKLY_LICENSE_STATUS_GRACE_SECONDS) {
         return [
             'updates_allowed' => false,
@@ -380,7 +450,20 @@ function birkly_marketplace_license_status_evaluate(array $stored): array
             'notice_key' => 'hub_license_status_invalid',
             'notice_params' => ['plugin' => $pluginLabel],
             'grace_ends_at' => $graceEndsAt,
-            'perpetual_free' => false,
+            'perpetual' => false,
+            'ops_inactive' => false,
+        ];
+    }
+
+    $recognition = (string) ($stored['last_unreachable_code'] ?? '');
+    if (in_array($recognition, BIRKLY_LICENSE_STATUS_RECOGNITION_ERRORS, true)) {
+        return [
+            'updates_allowed' => true,
+            'notice_level' => $elapsed >= (BIRKLY_LICENSE_STATUS_NOTICE_URGENT_DAYS * 86400) ? 'urgent' : 'warning',
+            'notice_key' => 'hub_license_status_unrecognized',
+            'notice_params' => $params,
+            'grace_ends_at' => $graceEndsAt,
+            'perpetual' => false,
             'ops_inactive' => false,
         ];
     }
@@ -408,7 +491,7 @@ function birkly_marketplace_license_status_evaluate(array $stored): array
         'notice_key' => $noticeKey,
         'notice_params' => $params,
         'grace_ends_at' => $graceEndsAt,
-        'perpetual_free' => false,
+        'perpetual' => false,
         'ops_inactive' => false,
     ];
 }
@@ -426,6 +509,32 @@ function birkly_marketplace_license_status_row_for(string $licenseRef, string $o
     }
 
     return $row;
+}
+
+function birkly_marketplace_license_status_clear_for_ref(string $licenseRef): void
+{
+    $licenseRef = strtoupper(trim($licenseRef));
+    if ($licenseRef === '') {
+        return;
+    }
+    $state = birkly_marketplace_license_status_load_state();
+    unset($state['licenses'][$licenseRef]);
+    birkly_marketplace_license_status_save_state($state);
+}
+
+function birkly_marketplace_license_status_on_activation(string $offerSlug, string $licenseKey): void
+{
+    $offerSlug = trim($offerSlug);
+    $licenseKey = trim($licenseKey);
+    if ($offerSlug === '' || $licenseKey === '') {
+        return;
+    }
+    $ref = strtoupper(birkly_marketplace_license_ref($licenseKey));
+    if ($ref === '') {
+        return;
+    }
+    birkly_marketplace_license_status_clear_for_ref($ref);
+    birkly_marketplace_license_status_check_now($ref, $offerSlug);
 }
 
 /**
@@ -451,12 +560,9 @@ function birkly_marketplace_license_updates_allowed_for(string $offerSlug, strin
         require_once dirname(__DIR__) . '/i18n.php';
     }
     $pluginLabel = (string) ($eval['notice_params']['plugin'] ?? $offerSlug);
+    $noticeKey = (string) ($eval['notice_key'] ?? 'hub_license_status_invalid');
     $fallback = 'No valid license for ' . $pluginLabel . '. The plugin keeps working, but updates are paused.';
-    $message = birkly_translate_with_fallback(
-        'admin.hub_license_status_invalid',
-        $fallback,
-        ['plugin' => $pluginLabel]
-    );
+    $message = birkly_translate_with_fallback('admin.' . $noticeKey, $fallback, ['plugin' => $pluginLabel]);
 
     return [
         'allowed' => false,
@@ -483,9 +589,11 @@ function birkly_marketplace_license_status_admin_notices(): array
         }
         $key = (string) $eval['notice_key'];
         $params = is_array($eval['notice_params']) ? $eval['notice_params'] : [];
-        $message = $key === 'hub_license_status_unreachable'
-            ? __('admin.hub_license_status_unreachable', $params)
-            : __('admin.hub_license_status_invalid', $params);
+        $message = match ($key) {
+            'hub_license_status_unreachable' => __('admin.hub_license_status_unreachable', $params),
+            'hub_license_status_unrecognized' => __('admin.hub_license_status_unrecognized', $params),
+            default => __('admin.hub_license_status_invalid', $params),
+        };
         $notices[] = [
             'level' => (string) $eval['notice_level'],
             'message' => $message,
@@ -528,9 +636,8 @@ function birkly_marketplace_license_status_check_now(string $licenseRef, string 
         'result' => array_merge($eval, [
             'license_ref' => $licenseRef,
             'offer_slug' => $offerSlug,
-            'ops_reachable' => !empty($ops['reachable']),
-            'ops_active' => !empty($ops['active']),
-            'ops_status' => $ops['status'] ?? null,
+            'ops_outcome' => $ops['outcome'] ?? null,
+            'ops_usable' => $ops['usable'] ?? null,
             'stored' => $stored,
         ]),
     ];
