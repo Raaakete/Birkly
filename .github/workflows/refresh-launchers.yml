@@ -1,4 +1,5 @@
-# Build universal Birkly Launch.app (lipo) and refresh release/launchers/ — run manually on macOS.
+# Build universal Birkly Launch.app (lipo), refresh release/launchers/, and push a branch for a PR.
+# Does not open a PR or push to main — open the compare URL from the job summary when binaries changed.
 name: Refresh launchers
 on:
   workflow_dispatch:
@@ -6,19 +7,44 @@ on:
 jobs:
   refresh:
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: tools/birkly-launch/go.mod
+          cache: false
+
       - run: |
           chmod +x scripts/build-birkly-launch.sh scripts/sync-release-launchers.sh
           ./scripts/build-birkly-launch.sh
           file "Birkly Launch.app/Contents/MacOS/birkly-launch"
           ./scripts/sync-release-launchers.sh
-      - run: |
+
+      - name: Push launcher refresh branch
+        env:
+          BRANCH: chore/refresh-launchers-${{ github.run_id }}
+        run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add release/launchers/
-          git diff --staged --quiet || git commit -m "chore: refresh vendored launchers (universal macOS)"
-          git push
+          if git diff --staged --quiet; then
+            echo "No launcher changes to commit; skipping branch push."
+            exit 0
+          fi
+          git commit -m "chore: refresh vendored launchers (universal macOS)"
+          git checkout -B "$BRANCH"
+          git push --force-with-lease origin "HEAD:refs/heads/$BRANCH"
+          compare_url="${{ github.server_url }}/${{ github.repository }}/compare/main...${BRANCH}?expand=1"
+          echo "Open a PR from this branch (GITHUB_TOKEN pushes do not trigger CI):"
+          echo "$compare_url"
+          {
+            echo "### Launcher refresh branch pushed"
+            echo ""
+            echo "Branch: \`$BRANCH\`"
+            echo ""
+            echo "[Open compare / create PR]($compare_url)"
+          } >> "$GITHUB_STEP_SUMMARY"
