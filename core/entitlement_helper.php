@@ -3,6 +3,8 @@
  * Marketplace entitlement helper for paid/free Hub plugins.
  */
 
+require_once __DIR__ . '/marketplace/entitlement_keys.php';
+
 function birkly_entitlement_base64url_decode(string $value): string|false
 {
     $value = strtr($value, '-_', '+/');
@@ -12,6 +14,11 @@ function birkly_entitlement_base64url_decode(string $value): string|false
     }
 
     return base64_decode($value, true);
+}
+
+function birkly_entitlement_base64url_encode(string $raw): string
+{
+    return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
 }
 
 function birkly_entitlement_secret(): string
@@ -27,16 +34,87 @@ function birkly_entitlement_secret(): string
     return '';
 }
 
+function birkly_entitlement_sodium_verify_available(): bool
+{
+    if (array_key_exists('birkly_test_sodium_verify_available', $GLOBALS)) {
+        return (bool) $GLOBALS['birkly_test_sodium_verify_available'];
+    }
+
+    return function_exists('sodium_crypto_sign_verify_detached');
+}
+
+function birkly_entitlement_register_sodium_missing_notice(): void
+{
+    $GLOBALS['birkly_entitlement_sodium_missing_notice'] = true;
+}
+
+function birkly_entitlement_sodium_missing_notice(): bool
+{
+    return !empty($GLOBALS['birkly_entitlement_sodium_missing_notice']);
+}
+
+function birkly_entitlement_verify_ed25519_signature(
+    string $payloadPart,
+    string $signatureB64,
+    string $kid
+): bool {
+    if (!birkly_entitlement_sodium_verify_available()) {
+        return false;
+    }
+    $publicB64 = birkly_marketplace_entitlement_public_key_for_kid($kid);
+    if ($publicB64 === null) {
+        return false;
+    }
+    $public = base64_decode($publicB64, true);
+    if ($public === false || strlen($public) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
+        return false;
+    }
+    $signature = birkly_entitlement_base64url_decode($signatureB64);
+    if ($signature === false || strlen($signature) !== SODIUM_CRYPTO_SIGN_BYTES) {
+        return false;
+    }
+
+    try {
+        return sodium_crypto_sign_verify_detached($signature, $payloadPart, $public);
+    } catch (Throwable) {
+        return false;
+    }
+}
+
+/**
+ * @param array<string, mixed> $options
+ */
+function birkly_entitlement_token_payload_matches_site(array $payload, array $options): bool
+{
+    $expectedInstall = trim((string) ($options['installation_id'] ?? ''));
+    if ($expectedInstall !== '') {
+        $tokenInstall = trim((string) ($payload['installation_id'] ?? ''));
+        if ($tokenInstall !== '' && !hash_equals($expectedInstall, $tokenInstall)) {
+            return false;
+        }
+    }
+
+    $expectedOffer = trim((string) ($options['offer_slug'] ?? ''));
+    if ($expectedOffer !== '') {
+        $tokenOffer = trim((string) ($payload['offer_slug'] ?? ''));
+        if ($tokenOffer !== '' && !hash_equals($expectedOffer, $tokenOffer)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /**
  * Decode and verify a marketplace entitlement token.
  *
- * Token format: base64url(json).hmac_sha256. When no shared secret is configured
- * the CMS trusts marketplace-issued tokens and relies on online re-checks when
- * marketplace APIs are reachable.
+ * Token format: base64url(json).hmac_sha256. Optional detached Ed25519 signature
+ * is stored separately (entitlement_token_v2 + entitlement_kid).
  *
+ * @param array<string,mixed> $options
  * @return array<string,mixed>|null
  */
-function birkly_entitlement_token_payload(string $token): ?array
+function birkly_entitlement_token_payload(string $token, array $options = []): ?array
 {
     $token = trim($token);
     if ($token === '' || !str_contains($token, '.')) {
@@ -54,21 +132,71 @@ function birkly_entitlement_token_payload(string $token): ?array
         return null;
     }
 
-    $secret = birkly_entitlement_secret();
-    $payload['_token_verified'] = false;
-    $payload['_token_trusted'] = $secret === '';
-    if ($secret !== '') {
-        $rawHmac = hash_hmac('sha256', $payloadPart, $secret, true);
-        $hexHmac = hash_hmac('sha256', $payloadPart, $secret);
-        $b64Hmac = rtrim(strtr(base64_encode($rawHmac), '+/', '-_'), '=');
-        if (!hash_equals($hexHmac, $signature) && !hash_equals($b64Hmac, $signature)) {
+    $tokenV2 = trim((string) ($options['entitlement_token_v2'] ?? ''));
+    $tokenKid = trim((string) ($options['entitlement_kid'] ?? ''));
+    $v2FieldsPresent = $tokenV2 !== '' || $tokenKid !== '';
+    $requireV2 = !empty($options['require_v2']);
+    $verified = false;
+
+    if ($tokenV2 !== '' && $tokenKid !== '') {
+        if (birkly_entitlement_sodium_verify_available()) {
+            $publicKey = birkly_marketplace_entitlement_public_key_for_kid($tokenKid);
+            if ($publicKey === null) {
+                return null;
+            }
+            if (!birkly_entitlement_verify_ed25519_signature($payloadPart, $tokenV2, $tokenKid)) {
+                return null;
+            }
+            $verified = true;
+        } else {
+            birkly_entitlement_register_sodium_missing_notice();
+        }
+    } elseif ($v2FieldsPresent) {
+        return null;
+    }
+
+    if (!$verified) {
+        $secret = birkly_entitlement_secret();
+        if ($secret !== '') {
+            $rawHmac = hash_hmac('sha256', $payloadPart, $secret, true);
+            $hexHmac = hash_hmac('sha256', $payloadPart, $secret);
+            $b64Hmac = rtrim(strtr(base64_encode($rawHmac), '+/', '-_'), '=');
+            if (!hash_equals($hexHmac, $signature) && !hash_equals($b64Hmac, $signature)) {
+                return null;
+            }
+            $verified = true;
+        } elseif ($requireV2 && birkly_entitlement_sodium_verify_available()) {
             return null;
         }
-        $payload['_token_verified'] = true;
-        $payload['_token_trusted'] = true;
+    }
+
+    $payload['_token_verified'] = $verified;
+    $payload['_token_trusted'] = $verified || (birkly_entitlement_secret() === '' && !$requireV2);
+
+    if (!$payload['_token_trusted']) {
+        return null;
+    }
+
+    if (!birkly_entitlement_token_payload_matches_site($payload, $options)) {
+        return null;
     }
 
     return $payload;
+}
+
+/**
+ * @return list<array{level: string, message: string}>
+ */
+function birkly_entitlement_admin_notices(): array
+{
+    if (!birkly_entitlement_sodium_missing_notice()) {
+        return [];
+    }
+
+    return [[
+        'level' => 'warning',
+        'message' => 'Your server\'s PHP is missing the sodium extension, so license tokens can\'t be verified. Ask your host to enable it.',
+    ]];
 }
 
 function birkly_entitlement_timestamp(mixed $value): ?int
@@ -164,6 +292,17 @@ function birkly_entitlement_evaluate(array $entitlement, array $options = []): a
     $model = birkly_entitlement_pricing_model($entitlement);
     if ($model === '' && $status === 'trialing') {
         $model = 'trial';
+    }
+
+    $refreshBy = (int) ($entitlement['refresh_by'] ?? 0);
+    if ($refreshBy > 0 && $now > $refreshBy && in_array($status, ['active', 'trialing', 'grace'], true)) {
+        return [
+            'ok' => false,
+            'active' => false,
+            'status' => 'expired',
+            'code' => 'entitlement_expired',
+            'message' => birkly_entitlement_status_label('entitlement_expired'),
+        ];
     }
 
     if (in_array($status, ['held', 'revoked', 'inactive', 'expired'], true)) {
@@ -262,6 +401,9 @@ function birkly_plugin_entitlement_status(string $pluginId, ?string $capability 
     if (!function_exists('birkly_marketplace_plugin_offer_slug')) {
         require_once __DIR__ . '/marketplace.php';
     }
+    if (!function_exists('birkly_installation_id')) {
+        require_once __DIR__ . '/marketplace.php';
+    }
 
     global $birkly_plugins;
     $plugins = get_all_plugins();
@@ -278,8 +420,15 @@ function birkly_plugin_entitlement_status(string $pluginId, ?string $capability 
 
     $entitlement = is_array($plugin['entitlement'] ?? null) ? $plugin['entitlement'] : [];
     $token = trim((string) ($plugin['entitlement_token'] ?? ''));
+    $offerSlug = birkly_marketplace_plugin_offer_slug($pluginId, $plugin);
     if ($token !== '') {
-        $payload = birkly_entitlement_token_payload($token);
+        $payload = birkly_entitlement_token_payload($token, [
+            'entitlement_token_v2' => (string) ($plugin['entitlement_token_v2'] ?? ''),
+            'entitlement_kid' => (string) ($plugin['entitlement_kid'] ?? ''),
+            'offer_slug' => $offerSlug,
+            'installation_id' => birkly_installation_id(),
+            'require_v2' => trim((string) ($plugin['entitlement_token_v2'] ?? '')) !== '',
+        ]);
         if ($payload === null) {
             return [
                 'ok' => false,
@@ -302,7 +451,6 @@ function birkly_plugin_entitlement_status(string $pluginId, ?string $capability 
         ];
     }
 
-    $offerSlug = birkly_marketplace_plugin_offer_slug($pluginId, $plugin);
     $result = birkly_entitlement_evaluate($entitlement, [
         'offer_slug' => $offerSlug,
         'grace_started_at' => $plugin['entitlement_grace_started_at'] ?? null,

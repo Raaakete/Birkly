@@ -1085,7 +1085,9 @@ function birkly_marketplace_attach_entitlement_to_installed_offer(
     string $offerSlug,
     string $licenseKey = '',
     string $entitlementToken = '',
-    array $entitlement = []
+    array $entitlement = [],
+    string $entitlementTokenV2 = '',
+    string $entitlementKid = ''
 ): ?string {
     $offerSlug = trim($offerSlug);
     if ($offerSlug === '' || (!function_exists('get_all_plugins') && !function_exists('load_plugins'))) {
@@ -1109,6 +1111,12 @@ function birkly_marketplace_attach_entitlement_to_installed_offer(
         }
         if ($entitlementToken !== '') {
             $birkly_plugins[$id]['entitlement_token'] = $entitlementToken;
+        }
+        if ($entitlementTokenV2 !== '') {
+            $birkly_plugins[$id]['entitlement_token_v2'] = $entitlementTokenV2;
+        }
+        if ($entitlementKid !== '') {
+            $birkly_plugins[$id]['entitlement_kid'] = $entitlementKid;
         }
         if ($entitlement !== []) {
             $birkly_plugins[$id]['entitlement'] = $entitlement;
@@ -1144,6 +1152,8 @@ function birkly_marketplace_clear_plugin_entitlement(string $pluginId): bool
     unset(
         $birkly_plugins[$pluginId]['license_ref'],
         $birkly_plugins[$pluginId]['entitlement_token'],
+        $birkly_plugins[$pluginId]['entitlement_token_v2'],
+        $birkly_plugins[$pluginId]['entitlement_kid'],
         $birkly_plugins[$pluginId]['entitlement'],
         $birkly_plugins[$pluginId]['entitlement_grace_started_at']
     );
@@ -1721,7 +1731,7 @@ function birkly_marketplace_activate_license(string $licenseKey, array $options 
     }
 
     $entitlement = is_array($data['entitlement'] ?? null) ? $data['entitlement'] : [];
-    return [
+    $result = [
         'ok' => true,
         'code' => (string) ($data['code'] ?? 'activated'),
         'offer_slug' => (string) (($data['offer_slug'] ?? '') ?: ($entitlement['offer_slug'] ?? '')),
@@ -1730,6 +1740,57 @@ function birkly_marketplace_activate_license(string $licenseKey, array $options 
         'entitlement' => $entitlement,
         'activation' => is_array($data['activation'] ?? null) ? $data['activation'] : [],
     ];
+    if (!empty($data['entitlement_token_v2']) && !empty($data['entitlement_kid'])) {
+        $result['entitlement_token_v2'] = (string) $data['entitlement_token_v2'];
+        $result['entitlement_kid'] = (string) $data['entitlement_kid'];
+    }
+
+    return $result;
+}
+
+/**
+ * Persist entitlement tokens from a licenses/activate response on plugin state and hub_licenses.json.
+ *
+ * @param array<string, mixed> $activation
+ */
+function birkly_marketplace_store_license_activation(
+    string $offerSlug,
+    string $licenseKey,
+    array $activation,
+    string $offerTitle = '',
+    string $offerVersion = '',
+    ?string $attachedPluginId = null
+): void {
+    $offerSlug = trim($offerSlug);
+    $licenseKey = trim($licenseKey);
+    if ($offerSlug === '' || $licenseKey === '') {
+        return;
+    }
+
+    $entitlement = is_array($activation['entitlement'] ?? null) ? $activation['entitlement'] : [];
+    $token = (string) ($activation['entitlement_token'] ?? '');
+    $tokenV2 = (string) ($activation['entitlement_token_v2'] ?? '');
+    $tokenKid = (string) ($activation['entitlement_kid'] ?? '');
+
+    birkly_marketplace_remember_hub_license(
+        $offerSlug,
+        $licenseKey,
+        $token,
+        $entitlement,
+        $offerTitle,
+        $offerVersion,
+        $attachedPluginId,
+        $tokenV2,
+        $tokenKid
+    );
+    birkly_marketplace_attach_entitlement_to_installed_offer(
+        $offerSlug,
+        $licenseKey,
+        $token,
+        $entitlement,
+        $tokenV2,
+        $tokenKid
+    );
 }
 
 /**

@@ -317,6 +317,7 @@ function birkly_marketplace_license_status_run_all(bool $force = false): array
     foreach ($targets as $target) {
         $ops = birkly_marketplace_license_status_query_ops($target['offer_slug'], $target['license_ref']);
         $stored = birkly_marketplace_license_status_apply_check($target, $ops);
+        birkly_marketplace_refresh_entitlement_tokens_for_target($target);
         $eval = birkly_marketplace_license_status_evaluate($stored);
         $results[] = array_merge($eval, [
             'license_ref' => $target['license_ref'],
@@ -532,6 +533,50 @@ function birkly_marketplace_license_status_clear_for_ref(string $licenseRef): vo
     birkly_marketplace_license_status_save_state($state);
 }
 
+/**
+ * Re-issue entitlement_token(+v2) via licenses/activate (already_activated uses no extra seat).
+ *
+ * @param array{license_ref: string, offer_slug: string, plugin_id?: string, plugin_name?: string} $target
+ */
+function birkly_marketplace_refresh_entitlement_tokens_for_target(array $target): void
+{
+    $offerSlug = trim((string) ($target['offer_slug'] ?? ''));
+    if ($offerSlug === '') {
+        return;
+    }
+
+    require_once __DIR__ . '/hub_licenses.php';
+    $licenses = birkly_marketplace_load_hub_licenses();
+    $row = $licenses[$offerSlug] ?? null;
+    if (!is_array($row)) {
+        return;
+    }
+
+    $licenseKey = trim((string) ($row['license_key'] ?? ''));
+    if ($licenseKey === '') {
+        return;
+    }
+
+    $activation = birkly_marketplace_activate_license($licenseKey, ['offer_slug' => $offerSlug]);
+    if (!($activation['ok'] ?? false)) {
+        return;
+    }
+
+    $pluginId = trim((string) ($target['plugin_id'] ?? ''));
+    if ($pluginId === '') {
+        $pluginId = trim((string) ($row['plugin_id'] ?? ''));
+    }
+
+    birkly_marketplace_store_license_activation(
+        $offerSlug,
+        $licenseKey,
+        $activation,
+        (string) ($row['title'] ?? $offerSlug),
+        (string) ($row['version'] ?? ''),
+        $pluginId !== '' ? $pluginId : null
+    );
+}
+
 function birkly_marketplace_license_status_on_activation(string $offerSlug, string $licenseKey): void
 {
     $offerSlug = trim($offerSlug);
@@ -610,6 +655,18 @@ function birkly_marketplace_license_status_admin_notices(): array
             'message' => $message,
             'license_ref' => (string) $ref,
             'offer_slug' => (string) ($row['offer_slug'] ?? ''),
+        ];
+    }
+
+    if (!function_exists('birkly_entitlement_admin_notices')) {
+        require_once dirname(__DIR__) . '/entitlement_helper.php';
+    }
+    foreach (birkly_entitlement_admin_notices() as $notice) {
+        $notices[] = [
+            'level' => (string) ($notice['level'] ?? 'warning'),
+            'message' => (string) ($notice['message'] ?? ''),
+            'license_ref' => '',
+            'offer_slug' => '',
         ];
     }
 

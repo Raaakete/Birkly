@@ -587,7 +587,9 @@ function birkly_marketplace_install_plugin(
     bool $upgrade = false,
     bool $consentAccepted = false,
     string $entitlementToken = '',
-    array $entitlement = []
+    array $entitlement = [],
+    string $entitlementTokenV2 = '',
+    string $entitlementKid = ''
 ): array {
     birkly_marketplace_ensure_plugins_core();
 
@@ -664,7 +666,16 @@ function birkly_marketplace_install_plugin(
         return ['ok' => false, 'errors' => $depErrors, 'preflight' => $preview];
     }
 
-    birkly_marketplace_save_plugin_source($pluginId, $slug, $version, $licenseKey, $entitlementToken, $entitlement);
+    birkly_marketplace_save_plugin_source(
+        $pluginId,
+        $slug,
+        $version,
+        $licenseKey,
+        $entitlementToken,
+        $entitlement,
+        $entitlementTokenV2,
+        $entitlementKid
+    );
 
     if ($consentAccepted) {
         $permInfo = birkly_marketplace_install_permissions($slug, $version);
@@ -692,7 +703,9 @@ function birkly_marketplace_save_plugin_source(
     string $version,
     string $licenseKey,
     string $entitlementToken = '',
-    array $entitlement = []
+    array $entitlement = [],
+    string $entitlementTokenV2 = '',
+    string $entitlementKid = ''
 ): void
 {
     birkly_marketplace_ensure_plugins_core();
@@ -709,6 +722,12 @@ function birkly_marketplace_save_plugin_source(
         }
         if ($entitlementToken !== '') {
             $birkly_plugins[$pluginId]['entitlement_token'] = $entitlementToken;
+        }
+        if ($entitlementTokenV2 !== '') {
+            $birkly_plugins[$pluginId]['entitlement_token_v2'] = $entitlementTokenV2;
+        }
+        if ($entitlementKid !== '') {
+            $birkly_plugins[$pluginId]['entitlement_kid'] = $entitlementKid;
         }
         if ($entitlement !== []) {
             $birkly_plugins[$pluginId]['entitlement'] = $entitlement;
@@ -730,7 +749,9 @@ function birkly_marketplace_save_plugin_source(
                 $entitlement,
                 (string) ($birkly_plugins[$pluginId]['name'] ?? $slug),
                 $version,
-                $pluginId
+                $pluginId,
+                $entitlementTokenV2,
+                $entitlementKid
             );
         }
     }
@@ -1096,6 +1117,8 @@ function birkly_marketplace_install_offer(
         $upgrade,
         $consentAccepted,
         (string) ($options['entitlement_token'] ?? ''),
-        is_array($options['entitlement'] ?? null) ? $options['entitlement'] : []
+        is_array($options['entitlement'] ?? null) ? $options['entitlement'] : [],
+        (string) ($options['entitlement_token_v2'] ?? ''),
+        (string) ($options['entitlement_kid'] ?? '')
     );
 }

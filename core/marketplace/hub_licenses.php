@@ -57,7 +57,9 @@ function birkly_marketplace_remember_hub_license(
     array $entitlement = [],
     string $title = '',
     string $version = '',
-    ?string $pluginId = null
+    ?string $pluginId = null,
+    string $entitlementTokenV2 = '',
+    string $entitlementKid = ''
 ): array {
     $offerSlug = trim($offerSlug);
     $licenseKey = trim($licenseKey);
@@ -71,6 +73,8 @@ function birkly_marketplace_remember_hub_license(
         'license_key' => $licenseKey,
         'license_ref' => birkly_marketplace_license_ref($licenseKey),
         'entitlement_token' => $entitlementToken,
+        'entitlement_token_v2' => $entitlementTokenV2,
+        'entitlement_kid' => $entitlementKid,
         'entitlement' => $entitlement,
         'title' => $title !== '' ? $title : $offerSlug,
         'version' => $version,
