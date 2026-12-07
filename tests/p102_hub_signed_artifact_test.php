@@ -68,13 +68,14 @@ try {
         $errors
     );
 
+    $GLOBALS['__birkly_installation_id'] = 'inst_' . str_repeat('a', 32);
     $seen = [];
     $GLOBALS['__birkly_hub_licenses'] = [
         'birkly-automation' => ['license_key' => 'BIRKLY-STORED-KEY'],
     ];
     $GLOBALS['birkly_marketplace_mock_handler'] = static function (string $method, string $path, ?array $body = null, array $query = []) use (&$seen): array {
-        $seen[] = ['path' => $path, 'query' => $query];
-        if (str_contains($path, '/signed-url')) {
+        $seen[] = ['method' => $method, 'path' => $path, 'body' => $body, 'query' => $query];
+        if ($method === 'POST' && str_contains($path, '/signed-url')) {
             return [
                 'ok' => true,
                 'status' => 200,
@@ -99,7 +100,9 @@ try {
     );
     $sentLicense = false;
     foreach ($seen as $call) {
-        if (str_contains((string) $call['path'], '/signed-url') && ($call['query']['license_key'] ?? '') === 'BIRKLY-STORED-KEY') {
+        if (($call['method'] ?? '') === 'POST'
+            && str_contains((string) $call['path'], '/signed-url')
+            && ($call['body']['license_key'] ?? '') === 'BIRKLY-STORED-KEY') {
             $sentLicense = true;
         }
     }
@@ -109,7 +112,9 @@ try {
     $explicit = birkly_marketplace_release_download('birkly-automation', $releaseVersion, 'BIRKLY-EXPLICIT');
     $sentExplicit = false;
     foreach ($seen as $call) {
-        if (str_contains((string) $call['path'], '/signed-url') && ($call['query']['license_key'] ?? '') === 'BIRKLY-EXPLICIT') {
+        if (($call['method'] ?? '') === 'POST'
+            && str_contains((string) $call['path'], '/signed-url')
+            && ($call['body']['license_key'] ?? '') === 'BIRKLY-EXPLICIT') {
             $sentExplicit = true;
         }
     }
