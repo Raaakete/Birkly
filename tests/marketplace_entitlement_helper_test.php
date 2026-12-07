@@ -82,6 +82,15 @@ $wrongOffer = birkly_entitlement_evaluate([
 ], ['offer_slug' => 'paid-plugin', 'now' => $now]);
 test_assert(empty($wrongOffer['ok']) && ($wrongOffer['code'] ?? '') === 'wrong_offer', 'wrong offer is blocked clearly');
 
+$agedToken = birkly_entitlement_evaluate([
+    'offer_slug' => 'paid-plugin',
+    'status' => 'active',
+    'pricing_model' => 'one_time',
+    'issued_at' => $now - (60 * 86400),
+    'refresh_by' => $now - (30 * 86400),
+], ['offer_slug' => 'paid-plugin', 'now' => $now]);
+test_assert(!empty($agedToken['ok']), 'legacy token past refresh_by still evaluates as active');
+
 putenv('BIRKLY_MARKETPLACE_ENTITLEMENT_SECRET');
 
 if ($errors !== []) {

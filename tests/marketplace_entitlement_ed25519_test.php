@@ -176,6 +176,11 @@ putenv('BIRKLY_MARKETPLACE_ENTITLEMENT_SECRET=');
 unset($GLOBALS['birkly_entitlement_sodium_missing_notice']);
 $v2WithoutSodium = birkly_entitlement_token_payload($token, $verifyOpts);
 ent_ed25519_assert(is_array($v2WithoutSodium) && !empty($v2WithoutSodium['_token_trusted']), 'sodium-missing falls back for v2 issuance');
+$v2StoredSodiumMissing = birkly_entitlement_token_payload($token, array_merge($verifyOpts, ['require_v2' => true]));
+ent_ed25519_assert(
+    is_array($v2StoredSodiumMissing) && !empty($v2StoredSodiumMissing['_token_trusted']),
+    'sodium missing with v2 stored accepts legacy path and does not lock updates'
+);
 ent_ed25519_assert(birkly_entitlement_admin_notices() !== [], 'sodium-missing registers admin notice');
 $sodiumMissing = birkly_entitlement_token_payload($legacyToken, [
     'offer_slug' => $offerSlug,
