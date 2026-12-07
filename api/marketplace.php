@@ -216,7 +216,9 @@ if ($action === 'activate_license') {
             $offerSlug,
             $licenseKey,
             (string) ($activation['entitlement_token'] ?? ''),
-            is_array($activation['entitlement'] ?? null) ? $activation['entitlement'] : []
+            is_array($activation['entitlement'] ?? null) ? $activation['entitlement'] : [],
+            (string) ($activation['entitlement_token_v2'] ?? ''),
+            (string) ($activation['entitlement_kid'] ?? '')
         );
     }
 
@@ -246,7 +248,9 @@ if ($action === 'activate_license') {
             is_array($activation['entitlement'] ?? null) ? $activation['entitlement'] : [],
             $offerTitle,
             $offerVersion,
-            $attachedPluginId
+            $attachedPluginId,
+            (string) ($activation['entitlement_token_v2'] ?? ''),
+            (string) ($activation['entitlement_kid'] ?? '')
         );
         birkly_marketplace_license_status_on_activation($offerSlug, $licenseKey);
     }
@@ -517,6 +521,8 @@ if ($action === 'install') {
 
     $freeInstall = false;
     $entitlementToken = '';
+    $entitlementTokenV2 = '';
+    $entitlementKid = '';
     $entitlement = [];
     if ($licenseKey === '') {
         $freeClaim = birkly_marketplace_claim_free_license($slug);
@@ -552,6 +558,8 @@ if ($action === 'install') {
             exit;
         }
         $entitlementToken = (string) ($activation['entitlement_token'] ?? '');
+        $entitlementTokenV2 = (string) ($activation['entitlement_token_v2'] ?? '');
+        $entitlementKid = (string) ($activation['entitlement_kid'] ?? '');
         $entitlement = is_array($activation['entitlement'] ?? null) ? $activation['entitlement'] : [];
         birkly_marketplace_license_status_on_activation($slug, $licenseKey);
     }
@@ -612,6 +620,8 @@ if ($action === 'install') {
 
     $packOptions = $offerType === 'template_pack' ? birkly_marketplace_api_pack_options($input) : [];
     $packOptions['entitlement_token'] = $entitlementToken;
+    $packOptions['entitlement_token_v2'] = $entitlementTokenV2;
+    $packOptions['entitlement_kid'] = $entitlementKid;
     $packOptions['entitlement'] = $entitlement;
     $install = birkly_marketplace_install_offer(
         $slug,

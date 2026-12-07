@@ -174,6 +174,12 @@ function save_plugin_states() {
         if (!empty($plugin['entitlement_token'])) {
             $state['entitlement_token'] = $plugin['entitlement_token'];
         }
+        if (!empty($plugin['entitlement_token_v2'])) {
+            $state['entitlement_token_v2'] = $plugin['entitlement_token_v2'];
+        }
+        if (!empty($plugin['entitlement_kid'])) {
+            $state['entitlement_kid'] = $plugin['entitlement_kid'];
+        }
         if (!empty($plugin['entitlement']) && is_array($plugin['entitlement'])) {
             $state['entitlement'] = $plugin['entitlement'];
         }
@@ -189,7 +195,7 @@ function save_plugin_states() {
         if (!is_array($prev) || isset($states[$id])) {
             continue;
         }
-        if (!empty($prev['license_ref']) || !empty($prev['entitlement_token']) || !empty($prev['entitlement'])) {
+        if (!empty($prev['license_ref']) || !empty($prev['entitlement_token']) || !empty($prev['entitlement_token_v2']) || !empty($prev['entitlement'])) {
             $states[$id] = $prev;
         }
     }
@@ -221,6 +227,12 @@ function load_plugin_states() {
             }
             if (!empty($state['entitlement_token'])) {
                 $birkly_plugins[$id]['entitlement_token'] = $state['entitlement_token'];
+            }
+            if (!empty($state['entitlement_token_v2'])) {
+                $birkly_plugins[$id]['entitlement_token_v2'] = $state['entitlement_token_v2'];
+            }
+            if (!empty($state['entitlement_kid'])) {
+                $birkly_plugins[$id]['entitlement_kid'] = $state['entitlement_kid'];
             }
             if (!empty($state['entitlement']) && is_array($state['entitlement'])) {
                 $birkly_plugins[$id]['entitlement'] = $state['entitlement'];
