@@ -25,6 +25,9 @@ if (birkly_scheduled_publish_is_http_request() && !birkly_scheduled_publish_http
 
 $result = birkly_process_scheduled_entries(__DIR__ . '/../content/collections');
 
+require_once __DIR__ . '/../core/marketplace.php';
+birkly_marketplace_license_status_run_all(false);
+
 if (($result['status'] ?? '') === 'error') {
     echo json_encode(['status' => 'error', 'message' => $result['message'] ?? 'Collections directory not found']);
     exit;

@@ -442,6 +442,7 @@ $__birklyOnboardingNonceAttr = birkly_csp_nonce_attr();
         <main class="main-content">
             <?php include __DIR__ . '/partials/admin-topbar.php'; ?>
             <?php include __DIR__ . '/partials/2fa-grace-banner.php'; ?>
+            <?php include __DIR__ . '/partials/hub-license-status-banner.php'; ?>
             <?php
             $renderAdminError = static function (string $title, string $message, ?Throwable $e = null, array $context = []): void {
                 echo '<div class="page-body u-stack-6"><div class="callout callout-danger callout--block">';

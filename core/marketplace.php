@@ -524,7 +524,8 @@ function birkly_marketplace_request(
     string $path,
     ?array $body = null,
     array $query = [],
-    bool $forceLive = false
+    bool $forceLive = false,
+    int $timeoutSeconds = 20
 ): array {
     if (isset($GLOBALS['birkly_marketplace_mock_handler']) && is_callable($GLOBALS['birkly_marketplace_mock_handler'])) {
         return ($GLOBALS['birkly_marketplace_mock_handler'])($method, $path, $body, $query);
@@ -546,7 +547,7 @@ function birkly_marketplace_request(
         $headers[] = 'Content-Type: application/json';
     }
 
-    $fetch = birkly_marketplace_http_fetch($url, $method, $headers, $payload, 20);
+    $fetch = birkly_marketplace_http_fetch($url, $method, $headers, $payload, $timeoutSeconds);
     $status = (int) ($fetch['status'] ?? 0);
     if (!$fetch['ok']) {
         return [
@@ -1936,10 +1937,12 @@ function birkly_marketplace_check_plugin_update(string $slug, string $currentVer
 
     $licenseRef = trim((string) ($licenseRef ?? ''));
     if ($licenseRef !== '') {
-        $licenseStatus = birkly_marketplace_verify_license_status($slug, $licenseRef);
-        if (!$licenseStatus['active']) {
+        require_once __DIR__ . '/marketplace/license_status_monitor.php';
+        $licenseGate = birkly_marketplace_license_updates_allowed_for($slug, $licenseRef);
+        if (empty($licenseGate['allowed'])) {
             $result['license_lapsed'] = true;
-            $result['license_warning'] = $licenseStatus['error'] ?? 'Marketplace license is inactive. Renew your subscription to receive updates.';
+            $result['license_warning'] = $licenseGate['message']
+                ?? 'Marketplace license is inactive. Renew your subscription to receive updates.';
             $result['update_available'] = false;
         }
     }
@@ -2111,3 +2114,4 @@ require_once __DIR__ . '/marketplace/template_pack.php';
 require_once __DIR__ . '/marketplace/consent.php';
 require_once __DIR__ . '/marketplace/pre_release.php';
 require_once __DIR__ . '/marketplace/hub_licenses.php';
+require_once __DIR__ . '/marketplace/license_status_monitor.php';

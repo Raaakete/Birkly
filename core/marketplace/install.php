@@ -590,6 +590,32 @@ function birkly_marketplace_install_plugin(
     array $entitlement = []
 ): array {
     birkly_marketplace_ensure_plugins_core();
+
+    $licenseRef = $licenseKey !== '' ? birkly_marketplace_license_ref($licenseKey) : '';
+    if ($licenseRef === '' && $upgrade) {
+        foreach (get_all_plugins() as $id => $plugin) {
+            if (!is_array($plugin)) {
+                continue;
+            }
+            if (birkly_marketplace_plugin_offer_slug((string) $id, $plugin) !== $slug) {
+                continue;
+            }
+            $licenseRef = strtoupper(trim((string) ($plugin['license_ref'] ?? '')));
+            break;
+        }
+    }
+    if ($licenseRef !== '') {
+        require_once __DIR__ . '/license_status_monitor.php';
+        $licenseGate = birkly_marketplace_license_updates_allowed_for($slug, $licenseRef);
+        if (empty($licenseGate['allowed'])) {
+            return [
+                'ok' => false,
+                'errors' => [$licenseGate['message'] ?? 'License updates are paused for this plugin'],
+                'code' => $licenseGate['code'] ?? 'license_updates_paused',
+            ];
+        }
+    }
+
     $consentCheck = birkly_marketplace_require_install_consent($slug, $version, $consentAccepted);
     if (!$consentCheck['ok']) {
         return [

@@ -156,6 +156,10 @@
             installFromFile();
         } else if (action === 'activate-license') {
             activateHubLicense();
+        } else if (action === 'check-hub-license') {
+            var checkPluginId = el.getAttribute('data-plugin-id');
+            var checkPlugin = installedPlugins.find(function (p) { return p.id === checkPluginId; });
+            checkHubLicenseStatus(checkPlugin).catch(function (err) { showMessage(err.message, 'error'); });
         } else if (action === 'revoke-hub-license') {
             revokeHubLicense(el.getAttribute('data-plugin-id'), el.getAttribute('data-license-ref'));
         } else if (action === 'hub-install-pending-license') {
@@ -232,6 +236,7 @@
                     action === 'open-install-modal' ||
                     action === 'install-from-file' ||
                     action === 'activate-license' ||
+                    action === 'check-hub-license' ||
                     action === 'revoke-hub-license' ||
                     action === 'hub-install-pending-license' ||
                     action === 'replace-all-pack' ||
@@ -2567,6 +2572,41 @@
         );
     }
 
+    var hubLicenseStatusNotices = [];
+
+    function renderHubLicenseStatusNotices() {
+        if (!hubLicenseStatusNotices.length) {
+            return '';
+        }
+        return hubLicenseStatusNotices.map(function (notice) {
+            var level = notice.level || 'warning';
+            var klass = level === 'error' ? 'callout callout-danger callout--block' : 'callout callout-warning callout--block';
+            if (level === 'urgent') {
+                klass = 'callout callout-warning callout--block bk-hub-notice';
+            }
+            return '<div class="' + klass + '" role="status"><div class="callout-body"><p class="u-m-0">' +
+                escapeHtml(notice.message || '') + '</p></div></div>';
+        }).join('');
+    }
+
+    async function checkHubLicenseStatus(plugin) {
+        if (!plugin) return;
+        var offerSlug = resolvePluginOfferSlug(plugin);
+        var result = await marketplaceApi('check_license_status', {
+            plugin_id: plugin.id,
+            offer_slug: offerSlug,
+            license_ref: plugin.license_ref || '',
+        });
+        hubLicenseStatusNotices = (result.data && result.data.notices) || [];
+        var evalRow = (result.data && result.data.result) || {};
+        if (evalRow.updates_allowed) {
+            showMessage(t('hub_license_check_ok', 'License confirmed with Birkly Ops. Updates are available.'), 'success');
+        } else {
+            showMessage(t('hub_license_check_paused', 'Updates for this plugin are paused until the license is valid again.'), 'warning');
+        }
+        renderLicensesPanel();
+    }
+
     function renderLicensesPanel() {
         var grid = document.getElementById('hub-licenses-grid');
         if (!grid) return;
@@ -2576,6 +2616,7 @@
         });
         var pendingRow = renderPendingHubLicenseInstallRow();
         syncLicensesActivateButtonTier();
+        var noticesHtml = renderHubLicenseStatusNotices();
 
         if (!licensed.length && !pendingRow) {
             grid.innerHTML =
@@ -2593,6 +2634,7 @@
 
         grid.innerHTML =
             '<div class="u-stack-3">' +
+            noticesHtml +
             revokeHint +
             '<div class="card card--flush"><div class="data-list">' +
             pendingRow +
@@ -2613,6 +2655,9 @@
                     '</div>' +
                     '<div class="data-list-actions">' +
                     renderLicenseEntitlementMeta(plugin) +
+                    '<button type="button" class="button is-small" data-plugin-action="check-hub-license" data-plugin-id="' +
+                    escapeHtml(plugin.id) + '">' +
+                    escapeHtml(t('hub_license_check_now', 'Check now')) + '</button>' +
                     '<button type="button" class="button is-small" data-plugin-action="revoke-hub-license" data-plugin-id="' +
                     escapeHtml(plugin.id) + '" data-license-ref="' + escapeHtml(plugin.license_ref) + '">' +
                     escapeHtml(t('hub_revoke_license', 'Revoke on this site')) + '</button>' +
@@ -2684,6 +2729,7 @@
     async function restorePendingHubLicensesFromServer() {
         try {
             var result = await marketplaceApiGet('list_hub_licenses');
+            hubLicenseStatusNotices = (result.data && result.data.notices) || [];
             var pending = (result.data && result.data.pending) || [];
             if (!pending.length) {
                 if (pendingHubLicenseInstall && pendingHubLicenseInstall.offer_slug

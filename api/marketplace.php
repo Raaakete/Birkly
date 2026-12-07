@@ -248,6 +248,7 @@ if ($action === 'activate_license') {
             $offerVersion,
             $attachedPluginId
         );
+        birkly_marketplace_license_status_on_activation($offerSlug, $licenseKey);
     }
 
     echo json_encode([
@@ -373,6 +374,53 @@ if ($action === 'list_hub_licenses') {
         'data' => [
             'pending' => birkly_marketplace_pending_hub_licenses(),
             'installation_id' => birkly_installation_id(),
+            'notices' => birkly_marketplace_license_status_admin_notices(),
+        ],
+    ]);
+    exit;
+}
+
+if ($action === 'check_license_status') {
+    $csrf = $input['_csrf'] ?? '';
+    if (!validate_plugin_csrf($csrf)) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
+        exit;
+    }
+
+    $licenseRef = strtoupper(trim((string) ($input['license_ref'] ?? '')));
+    $offerSlug = trim((string) ($input['offer_slug'] ?? $input['slug'] ?? ''));
+    $pluginId = trim((string) ($input['plugin_id'] ?? ''));
+
+    if ($offerSlug === '' && $pluginId !== '') {
+        $plugins = get_all_plugins();
+        $plugin = $plugins[$pluginId] ?? null;
+        if (is_array($plugin)) {
+            $offerSlug = birkly_marketplace_plugin_offer_slug($pluginId, $plugin);
+            if ($licenseRef === '') {
+                $licenseRef = strtoupper(trim((string) ($plugin['license_ref'] ?? '')));
+            }
+        }
+    }
+
+    if ($licenseRef === '' || $offerSlug === '') {
+        echo json_encode(['status' => 'error', 'message' => 'License ref and offer slug required']);
+        exit;
+    }
+
+  $check = birkly_marketplace_license_status_check_now($licenseRef, $offerSlug);
+    if (empty($check['ok'])) {
+        echo json_encode([
+            'status' => 'error',
+            'message' => $check['error'] ?? 'License status check failed',
+        ]);
+        exit;
+    }
+
+    echo json_encode([
+        'status' => 'ok',
+        'data' => [
+            'result' => $check['result'] ?? [],
+            'notices' => birkly_marketplace_license_status_admin_notices(),
         ],
     ]);
     exit;
@@ -505,6 +553,7 @@ if ($action === 'install') {
         }
         $entitlementToken = (string) ($activation['entitlement_token'] ?? '');
         $entitlement = is_array($activation['entitlement'] ?? null) ? $activation['entitlement'] : [];
+        birkly_marketplace_license_status_on_activation($slug, $licenseKey);
     }
 
     if ($version === '') {
