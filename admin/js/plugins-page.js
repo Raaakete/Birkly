@@ -168,6 +168,12 @@
                 el.getAttribute('data-offer-title'),
                 el.getAttribute('data-offer-version')
             );
+        } else if (action === 'install-paid-with-hub') {
+            installPaidOfferWithHubLicense(
+                el.getAttribute('data-offer-slug'),
+                el.getAttribute('data-offer-title'),
+                el.getAttribute('data-offer-version')
+            );
         } else if (action === 'replace-all-pack') {
             replaceAllPackFromUi(el.getAttribute('data-pack-slug'));
         } else if (action === 'close-offer-embed') {
@@ -845,10 +851,25 @@
         if (!offer || !offer.pricing) {
             return false;
         }
-        if (offer.pricing.model === 'free') {
+        var model = offer.pricing.model || 'one_time';
+        if (model === 'free' || model === 'freemium') {
             return true;
         }
-        return (offer.pricing.amount_cents || 0) === 0;
+        if (model === 'subscription') {
+            return false;
+        }
+        return (offer.pricing.amount_cents || 0) <= 0;
+    }
+
+    function offerRequiresLicense(offer) {
+        if (offer && typeof offer.requires_license === 'boolean') {
+            return offer.requires_license;
+        }
+        return !isFreeOffer(offer);
+    }
+
+    function offerHasStoredHubLicense(offer) {
+        return !!(offer && offer.has_stored_license);
     }
 
     function offerTypeCssClass(offerType) {
@@ -1969,15 +1990,23 @@
             !isOfferComingSoon(resolvedOffer) &&
             !getOfferInstallState(resolvedOffer).installed
         ) {
-            html +=
-                '<button type="button" class="button is-small is-main" data-plugin-action="checkout-offer" data-offer-slug="' +
-                escapeHtml(slug) + '">' +
-                escapeHtml(t('checkout', 'Checkout')) + '</button>' +
-                '<button type="button" class="button is-small" data-plugin-action="open-install" data-offer-slug="' +
-                escapeHtml(slug) + '" data-offer-title="' + escapeHtml(resolvedOffer.title || slug) +
-                '" data-offer-version="' + escapeHtml(resolvedOffer.latest_version || '') +
-                '" data-offer-free="false">' +
-                escapeHtml(t('activate_license_key', 'Activate key')) + '</button>';
+            if (offerHasStoredHubLicense(resolvedOffer)) {
+                html +=
+                    '<button type="button" class="button is-small is-main" data-plugin-action="install-paid-with-hub" data-offer-slug="' +
+                    escapeHtml(slug) + '" data-offer-title="' + escapeHtml(resolvedOffer.title || slug) +
+                    '" data-offer-version="' + escapeHtml(resolvedOffer.latest_version || '') + '">' +
+                    escapeHtml(t('install', 'Install')) + '</button>';
+            } else {
+                html +=
+                    '<button type="button" class="button is-small is-main" data-plugin-action="checkout-offer" data-offer-slug="' +
+                    escapeHtml(slug) + '">' +
+                    escapeHtml(t('marketplace_buy', 'Buy')) + '</button>' +
+                    '<button type="button" class="button is-small" data-plugin-action="open-install" data-offer-slug="' +
+                    escapeHtml(slug) + '" data-offer-title="' + escapeHtml(resolvedOffer.title || slug) +
+                    '" data-offer-version="' + escapeHtml(resolvedOffer.latest_version || '') +
+                    '" data-offer-free="false">' +
+                    escapeHtml(t('enter_license_key', 'Enter license key')) + '</button>';
+            }
         }
         return html;
     }
@@ -2227,14 +2256,23 @@
             );
         }
 
+        if (offerHasStoredHubLicense(offer)) {
+            return (
+                '<button type="button" class="button is-small is-main" data-plugin-action="install-paid-with-hub" data-offer-slug="' +
+                escapeHtml(slug) + '" data-offer-title="' + escapeHtml(title) + '" data-offer-version="' +
+                escapeHtml(version) + '">' +
+                escapeHtml(t('install', 'Install')) + '</button>'
+            );
+        }
+
         return (
             '<button type="button" class="button is-small is-main" data-plugin-action="checkout-offer" data-offer-slug="' +
             escapeHtml(slug) + '">' +
-            escapeHtml(t('checkout', 'Checkout')) + '</button>' +
+            escapeHtml(t('marketplace_buy', 'Buy')) + '</button>' +
             '<button type="button" class="button is-small" data-plugin-action="open-install" data-offer-slug="' +
             escapeHtml(slug) + '" data-offer-title="' + escapeHtml(title) + '" data-offer-version="' +
             escapeHtml(version) + '" data-offer-free="false">' +
-            escapeHtml(t('activate_license_key', 'Activate key')) + '</button>'
+            escapeHtml(t('enter_license_key', 'Enter license key')) + '</button>'
         );
     }
 
@@ -2874,6 +2912,28 @@
         }
     }
 
+    async function installPaidOfferWithHubLicense(slug, title, version) {
+        if (!slug) {
+            return;
+        }
+        try {
+            var result = await marketplaceApiGet('list_hub_licenses');
+            var licenses = (result.data && result.data.licenses) || [];
+            var match = licenses.find(function (row) {
+                return row && row.offer_slug === slug && row.license_key;
+            });
+            if (!match || !match.license_key) {
+                showMessage(t('enter_license_key', 'Enter your license key'), 'error');
+                openMarketplaceInstall(slug, title || slug, version || '', false, '');
+                return;
+            }
+            rememberHubLicenseKey(match.license_key, match.license_ref || licenseKeySuffix(match.license_key));
+            await runMarketplaceInstall(slug, version || '', match.license_key);
+        } catch (err) {
+            showMessage(marketplaceErrorMessage(err), 'error');
+        }
+    }
+
     async function startHubLicenseInstall(slug, title, version) {
         var pending = pendingHubLicenseInstall;
         if (!slug && pending) {
@@ -2910,6 +2970,15 @@
         }
         if (code === 'inactive' || code === 'license_inactive' || code === 'entitlement_inactive') {
             return t('entitlement_inactive', 'This entitlement is inactive. Activate a valid license or complete checkout.');
+        }
+        if (code === 'license_required' || code === 'checkout_required') {
+            if (err && err.message) {
+                return err.message;
+            }
+            return t(
+                'marketplace_license_required',
+                'This plugin needs a license. Buy it on https://birkly.io or enter your license key under Hub → Licenses.'
+            );
         }
         return (err && err.message) || t('marketplace_request_failed', 'Hub request failed.');
     }
