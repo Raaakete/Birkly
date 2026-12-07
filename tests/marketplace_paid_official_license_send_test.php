@@ -89,12 +89,42 @@ $check('stored license is sent for paid official offers', $sent);
 
 $calls = [];
 $GLOBALS['__birkly_hub_licenses'] = [];
+$GLOBALS['birkly_marketplace_mock_handler'] = static function (string $method, string $path, ?array $body, array $query) use (&$calls): array {
+    $calls[] = ['method' => $method, 'path' => $path, 'body' => $body, 'query' => $query];
+    if ($method === 'POST' && str_contains($path, '/signed-url')) {
+        return [
+            'ok' => true,
+            'status' => 200,
+            'data' => [
+                'download_url' => 'https://marketplace.test/download?sig=anonymous',
+                'expires_at' => gmdate('c'),
+            ],
+        ];
+    }
+
+    return [
+        'ok' => true,
+        'status' => 200,
+        'data' => [
+            'download_url' => 'https://marketplace.test/download?sig=anonymous',
+            'expires_at' => gmdate('c'),
+        ],
+    ];
+};
 $noLicense = birkly_marketplace_prefer_signed_artifact_url($resolved, 'birkly-commerce', '1.0.0');
-$check('paid official without stored license fails closed', ($noLicense['code'] ?? '') === 'license_required');
+$check('paid official without stored license still asks ops', !empty($noLicense['ok']));
 $check(
-    'license_required message links to birkly.io',
-    str_contains((string) ($noLicense['error'] ?? ''), 'https://birkly.io')
+    'no local license_required when ops allows anonymous signed URL',
+    ($noLicense['code'] ?? '') !== 'license_required'
 );
+$anonymousCall = false;
+foreach ($calls as $call) {
+    $key = (string) (($call['body']['license_key'] ?? '') ?: ($call['query']['license_key'] ?? ''));
+    if ($key === '') {
+        $anonymousCall = true;
+    }
+}
+$check('anonymous signed-url request is sent when no license is stored', $anonymousCall);
 
 $calls = [];
 $GLOBALS['birkly_marketplace_mock_handler'] = static function (): array {

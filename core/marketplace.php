@@ -1978,17 +1978,8 @@ function birkly_marketplace_prefer_signed_artifact_url(array $resolved, string $
     }
 
     $offer = birkly_marketplace_resolve_install_offer($slug) ?? [];
-    $requiresLicense = birkly_marketplace_offer_requires_license($offer);
-    $licenseKey = birkly_marketplace_release_license_key($slug, $licenseKey);
     $label = birkly_marketplace_offer_display_label($offer, $slug);
-
-    if ($requiresLicense && $licenseKey === '') {
-        return [
-            'ok' => false,
-            'code' => 'license_required',
-            'error' => birkly_marketplace_license_required_user_message($label),
-        ];
-    }
+    $licenseKey = birkly_marketplace_release_license_key($slug, $licenseKey);
 
     $signed = birkly_marketplace_request_signed_artifact_url($slug, $version, $licenseKey);
     if (!empty($signed['ok']) && trim((string) ($signed['download_url'] ?? '')) !== '') {
@@ -1998,20 +1989,12 @@ function birkly_marketplace_prefer_signed_artifact_url(array $resolved, string $
         return $resolved;
     }
 
-    if ($requiresLicense) {
-        $code = (string) ($signed['code'] ?? $signed['error'] ?? 'license_required');
-        if ($code === 'license_required' || $code === 'entitlement_required') {
-            return [
-                'ok' => false,
-                'code' => 'license_required',
-                'error' => birkly_marketplace_license_required_user_message($label),
-            ];
-        }
-
+    $code = (string) ($signed['code'] ?? $signed['error'] ?? '');
+    if ($code === 'license_required' || $code === 'entitlement_required') {
         return [
             'ok' => false,
-            'code' => $code,
-            'error' => (string) ($signed['error'] ?? birkly_marketplace_error_message($code)),
+            'code' => 'license_required',
+            'error' => birkly_marketplace_license_required_user_message($label),
         ];
     }
 
