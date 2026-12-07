@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 const BIRKLY_LICENSE_STATUS_GRACE_SECONDS = 14 * 86400;
+const BIRKLY_ENTITLEMENT_TOKEN_REFRESH_MIN_INTERVAL = 7 * 86400;
 const BIRKLY_LICENSE_STATUS_CHECK_INTERVAL = 86400;
 const BIRKLY_LICENSE_STATUS_NOTICE_SOFT_DAYS = 7;
 const BIRKLY_LICENSE_STATUS_NOTICE_URGENT_DAYS = 13;
@@ -317,7 +318,7 @@ function birkly_marketplace_license_status_run_all(bool $force = false): array
     foreach ($targets as $target) {
         $ops = birkly_marketplace_license_status_query_ops($target['offer_slug'], $target['license_ref']);
         $stored = birkly_marketplace_license_status_apply_check($target, $ops);
-        birkly_marketplace_refresh_entitlement_tokens_for_target($target);
+        birkly_marketplace_refresh_entitlement_tokens_for_target($target, $ops);
         $eval = birkly_marketplace_license_status_evaluate($stored);
         $results[] = array_merge($eval, [
             'license_ref' => $target['license_ref'],
@@ -534,12 +535,69 @@ function birkly_marketplace_license_status_clear_for_ref(string $licenseRef): vo
 }
 
 /**
+ * @param array{outcome?: string, usable?: bool, code?: string} $ops
+ */
+function birkly_marketplace_ops_allows_entitlement_token_refresh(array $ops): bool
+{
+    if (($ops['outcome'] ?? '') !== 'definitive_usable') {
+        return false;
+    }
+
+    return ($ops['usable'] ?? false) === true;
+}
+
+/**
+ * Read issued_at from a stored entitlement_token payload (unsigned decode).
+ */
+function birkly_marketplace_entitlement_token_issued_at(string $entitlementToken): ?int
+{
+    $entitlementToken = trim($entitlementToken);
+    if ($entitlementToken === '' || !str_contains($entitlementToken, '.')) {
+        return null;
+    }
+    [$payloadPart] = explode('.', $entitlementToken, 2);
+    if (!function_exists('birkly_entitlement_base64url_decode')) {
+        require_once dirname(__DIR__) . '/entitlement_helper.php';
+    }
+    $json = birkly_entitlement_base64url_decode($payloadPart);
+    if ($json === false || $json === '') {
+        return null;
+    }
+    $payload = json_decode($json, true);
+    if (!is_array($payload)) {
+        return null;
+    }
+    $issued = (int) ($payload['issued_at'] ?? 0);
+
+    return $issued > 0 ? $issued : null;
+}
+
+function birkly_marketplace_hub_license_v2_fresh_enough(array $hubRow, ?int $now = null): bool
+{
+    if (trim((string) ($hubRow['entitlement_token_v2'] ?? '')) === '') {
+        return false;
+    }
+    $issuedAt = birkly_marketplace_entitlement_token_issued_at((string) ($hubRow['entitlement_token'] ?? ''));
+    if ($issuedAt === null) {
+        return false;
+    }
+    $now = $now ?? birkly_license_status_now();
+
+    return ($now - $issuedAt) < BIRKLY_ENTITLEMENT_TOKEN_REFRESH_MIN_INTERVAL;
+}
+
+/**
  * Re-issue entitlement_token(+v2) via licenses/activate (already_activated uses no extra seat).
  *
  * @param array{license_ref: string, offer_slug: string, plugin_id?: string, plugin_name?: string} $target
+ * @param array{outcome?: string, usable?: bool, code?: string} $ops
  */
-function birkly_marketplace_refresh_entitlement_tokens_for_target(array $target): void
+function birkly_marketplace_refresh_entitlement_tokens_for_target(array $target, array $ops): void
 {
+    if (!birkly_marketplace_ops_allows_entitlement_token_refresh($ops)) {
+        return;
+    }
+
     $offerSlug = trim((string) ($target['offer_slug'] ?? ''));
     if ($offerSlug === '') {
         return;
@@ -549,6 +607,10 @@ function birkly_marketplace_refresh_entitlement_tokens_for_target(array $target)
     $licenses = birkly_marketplace_load_hub_licenses();
     $row = $licenses[$offerSlug] ?? null;
     if (!is_array($row)) {
+        return;
+    }
+
+    if (birkly_marketplace_hub_license_v2_fresh_enough($row)) {
         return;
     }
 

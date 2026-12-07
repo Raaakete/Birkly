@@ -241,6 +241,107 @@ $last = $seen[count($seen) - 1] ?? [];
 $assert('installation_id sent', ($last['installation_id'] ?? '') === 'inst_test_license_status');
 $assert('no site_url', !array_key_exists('site_url', $last));
 
+require_once $root . '/core/entitlement_helper.php';
+
+$activateCalls = 0;
+$refreshTarget = [
+    'license_ref' => 'ABCD',
+    'offer_slug' => 'birkly-commerce',
+    'plugin_id' => 'birkly-commerce',
+    'plugin_name' => 'Birkly Commerce',
+];
+$issuedFresh = $baseNow - (2 * 86400);
+$issuedStale = $baseNow - (10 * 86400);
+$tokenBody = static function (int $issuedAt): string {
+    $part = birkly_entitlement_base64url_encode((string) json_encode([
+        'offer_slug' => 'birkly-commerce',
+        'installation_id' => 'inst_test_license_status',
+        'status' => 'active',
+        'pricing_model' => 'one_time',
+        'issued_at' => $issuedAt,
+    ], JSON_THROW_ON_ERROR));
+
+    return $part . '.' . str_repeat('b', 64);
+};
+
+birkly_marketplace_hub_licenses_reset();
+birkly_marketplace_remember_hub_license(
+    'birkly-commerce',
+    'BIRKLY-AAAA-BBBB-CCCC-ABCD',
+    $tokenBody($issuedStale),
+    ['status' => 'active'],
+    'Birkly Commerce',
+    '1.0.0',
+    'birkly-commerce',
+    'old_v2_sig',
+    'old_kid'
+);
+
+$GLOBALS['birkly_marketplace_mock_handler'] = static function (string $method, string $path, ?array $body, array $query) use (&$activateCalls, &$statusResponses, $tokenBody, $baseNow): array {
+    if ($method === 'POST' && $path === '/api/v1/licenses/activate') {
+        $activateCalls++;
+        return lic_mock_response([
+            'ok' => true,
+            'code' => 'already_activated',
+            'offer_slug' => 'birkly-commerce',
+            'entitlement_token' => $tokenBody($baseNow),
+            'entitlement_token_v2' => 'refreshed_v2_sig',
+            'entitlement_kid' => 'refreshed_kid',
+        ]);
+    }
+    if ($method === 'GET' && $path === '/api/v1/licenses/status') {
+        $ref = strtoupper((string) ($query['license_ref'] ?? ''));
+        if (isset($statusResponses[$ref])) {
+            return $statusResponses[$ref];
+        }
+        return lic_mock_response(null, 0, false);
+    }
+
+    return lic_mock_response(['ok' => true]);
+};
+
+$activateCalls = 0;
+$opsNotActivated = [
+    'outcome' => 'unreachable',
+    'definitive' => false,
+    'code' => 'not_activated',
+];
+birkly_marketplace_refresh_entitlement_tokens_for_target($refreshTarget, $opsNotActivated);
+$assert('deactivated / not_activated skips licenses/activate', $activateCalls === 0);
+
+$activateCalls = 0;
+$opsUsable = [
+    'outcome' => 'definitive_usable',
+    'definitive' => true,
+    'usable' => true,
+    'status' => 'active',
+];
+birkly_marketplace_refresh_entitlement_tokens_for_target($refreshTarget, $opsUsable);
+$assert('usable status refresh calls activate', $activateCalls === 1);
+$row = birkly_marketplace_load_hub_licenses()['birkly-commerce'] ?? [];
+$assert('usable refresh stores new v2', ($row['entitlement_token_v2'] ?? '') === 'refreshed_v2_sig');
+
+$GLOBALS['birkly_license_status_now'] = $baseNow;
+birkly_marketplace_remember_hub_license(
+    'birkly-commerce',
+    'BIRKLY-AAAA-BBBB-CCCC-ABCD',
+    $tokenBody($issuedFresh),
+    ['status' => 'active'],
+    'Birkly Commerce',
+    '1.0.0',
+    'birkly-commerce',
+    'fresh_v2_sig',
+    'fresh_kid'
+);
+$rowFresh = birkly_marketplace_load_hub_licenses()['birkly-commerce'] ?? [];
+$assert(
+    'fresh v2 hub row is young enough',
+    birkly_marketplace_hub_license_v2_fresh_enough($rowFresh)
+);
+$activateCalls = 0;
+birkly_marketplace_refresh_entitlement_tokens_for_target($refreshTarget, $opsUsable);
+$assert('fresh v2 younger than 7 days skips activate', $activateCalls === 0);
+
 unset(
     $GLOBALS['birkly_marketplace_mock_handler'],
     $GLOBALS['__birkly_marketplace_settings_dir'],

@@ -136,10 +136,11 @@ function birkly_entitlement_token_payload(string $token, array $options = []): ?
     $tokenKid = trim((string) ($options['entitlement_kid'] ?? ''));
     $v2FieldsPresent = $tokenV2 !== '' || $tokenKid !== '';
     $requireV2 = !empty($options['require_v2']);
+    $sodiumAvailable = birkly_entitlement_sodium_verify_available();
     $verified = false;
 
     if ($tokenV2 !== '' && $tokenKid !== '') {
-        if (birkly_entitlement_sodium_verify_available()) {
+        if ($sodiumAvailable) {
             $publicKey = birkly_marketplace_entitlement_public_key_for_kid($tokenKid);
             if ($publicKey === null) {
                 return null;
@@ -150,6 +151,7 @@ function birkly_entitlement_token_payload(string $token, array $options = []): ?
             $verified = true;
         } else {
             birkly_entitlement_register_sodium_missing_notice();
+            $requireV2 = false;
         }
     } elseif ($v2FieldsPresent) {
         return null;
@@ -165,7 +167,7 @@ function birkly_entitlement_token_payload(string $token, array $options = []): ?
                 return null;
             }
             $verified = true;
-        } elseif ($requireV2 && birkly_entitlement_sodium_verify_available()) {
+        } elseif ($requireV2 && $sodiumAvailable) {
             return null;
         }
     }
@@ -292,17 +294,6 @@ function birkly_entitlement_evaluate(array $entitlement, array $options = []): a
     $model = birkly_entitlement_pricing_model($entitlement);
     if ($model === '' && $status === 'trialing') {
         $model = 'trial';
-    }
-
-    $refreshBy = (int) ($entitlement['refresh_by'] ?? 0);
-    if ($refreshBy > 0 && $now > $refreshBy && in_array($status, ['active', 'trialing', 'grace'], true)) {
-        return [
-            'ok' => false,
-            'active' => false,
-            'status' => 'expired',
-            'code' => 'entitlement_expired',
-            'message' => birkly_entitlement_status_label('entitlement_expired'),
-        ];
     }
 
     if (in_array($status, ['held', 'revoked', 'inactive', 'expired'], true)) {
