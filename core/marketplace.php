@@ -814,12 +814,15 @@ function birkly_marketplace_offer_type_label(string $offerType): string
 function birkly_marketplace_offer_is_free(array $offer): bool
 {
     $pricing = is_array($offer['pricing'] ?? null) ? $offer['pricing'] : [];
-    $model = (string) ($pricing['model'] ?? '');
-    if ($model === 'free') {
+    $model = (string) ($pricing['model'] ?? 'one_time');
+    if ($model === 'free' || $model === 'freemium') {
         return true;
     }
+    if ($model === 'subscription') {
+        return false;
+    }
 
-    return (int) ($pricing['amount_cents'] ?? -1) === 0;
+    return (int) ($pricing['amount_cents'] ?? 0) <= 0;
 }
 
 function birkly_marketplace_offer_requires_license(array $offer): bool
@@ -830,6 +833,29 @@ function birkly_marketplace_offer_requires_license(array $offer): bool
 function birkly_marketplace_purchase_url(string $slug): string
 {
     return birkly_marketplace_url() . '/buy/' . rawurlencode($slug);
+}
+
+function birkly_marketplace_offer_display_label(array $offer, string $slug = ''): string
+{
+    $title = trim((string) ($offer['title'] ?? ''));
+    if ($title !== '') {
+        return $title;
+    }
+
+    $slug = trim($slug !== '' ? $slug : (string) ($offer['slug'] ?? ''));
+
+    return $slug !== '' ? $slug : 'This plugin';
+}
+
+function birkly_marketplace_license_required_user_message(string $pluginLabel = 'This plugin'): string
+{
+    $pluginLabel = trim($pluginLabel) !== '' ? trim($pluginLabel) : 'This plugin';
+    $hubUrl = rtrim(birkly_marketplace_site_url(), '/') . '/admin/index.php?page=plugins&tab=licenses';
+
+    return $pluginLabel
+        . ' needs a license. Buy it on https://birkly.io or enter your license key under Hub → Licenses ('
+        . $hubUrl
+        . ').';
 }
 
 function birkly_marketplace_site_url(): string
@@ -918,7 +944,7 @@ function birkly_marketplace_error_message(string $code, string $fallback = ''): 
         'revoked', 'entitlement_revoked' => 'This entitlement was revoked and cannot be used on this installation.',
         'seat_limit', 'seat_limit_reached', 'activation_limit_reached' => 'This license has reached its activation or seat limit. Deactivate another installation or buy more seats.',
         'wrong_offer', 'offer_mismatch', 'license_offer_mismatch' => 'This license belongs to a different Hub offer.',
-        'license_required', 'checkout_required' => 'This paid offer needs checkout or a valid license key before install.',
+        'license_required', 'checkout_required' => birkly_marketplace_license_required_user_message(),
         'rate_limited' => 'The marketplace is temporarily limiting requests. Try again in a few minutes.',
         default => $fallback !== '' ? $fallback : 'Marketplace entitlement check failed.',
     };
@@ -1236,6 +1262,12 @@ function birkly_marketplace_enrich_offer_install_state(array $offer): array
         (string) ($offer['latest_version'] ?? '')
     );
     $offer['installable'] = birkly_marketplace_offer_is_installable($offer);
+    $offer['requires_license'] = birkly_marketplace_offer_requires_license($offer);
+    if (!function_exists('birkly_marketplace_hub_license_for_offer')) {
+        require_once __DIR__ . '/marketplace/hub_licenses.php';
+    }
+    $hubRow = $slug !== '' ? birkly_marketplace_hub_license_for_offer($slug) : null;
+    $offer['has_stored_license'] = is_array($hubRow) && trim((string) ($hubRow['license_key'] ?? '')) !== '';
 
     return $offer;
 }
@@ -1877,8 +1909,15 @@ function birkly_marketplace_request_signed_artifact_url(string $slug, string $ve
             return birkly_marketplace_normalize_signed_artifact_response($post['data']);
         }
         if ($postStatus !== 404 && $postStatus !== 405) {
-            $code = (string) ($post['data']['error'] ?? $post['error'] ?? 'signed_url_unavailable');
-            return ['ok' => false, 'error' => $code];
+            $data = is_array($post['data'] ?? null) ? $post['data'] : [];
+            $code = (string) ($data['error'] ?? $post['error'] ?? 'signed_url_unavailable');
+            $message = (string) ($data['message'] ?? '');
+
+            return [
+                'ok' => false,
+                'code' => $code,
+                'error' => $message !== '' ? $message : birkly_marketplace_error_message($code, $code),
+            ];
         }
     }
 
@@ -1896,7 +1935,15 @@ function birkly_marketplace_request_signed_artifact_url(string $slug, string $ve
         ];
     }
     if (!$response['ok'] || !is_array($response['data'])) {
-        return ['ok' => false, 'error' => $response['error'] ?? 'signed_url_unavailable'];
+        $data = is_array($response['data'] ?? null) ? $response['data'] : [];
+        $code = (string) ($data['error'] ?? $response['error'] ?? 'signed_url_unavailable');
+        $message = (string) ($data['message'] ?? '');
+
+        return [
+            'ok' => false,
+            'code' => $code,
+            'error' => $message !== '' ? $message : birkly_marketplace_error_message($code, $code),
+        ];
     }
 
     return birkly_marketplace_normalize_signed_artifact_response($response['data']);
@@ -1930,10 +1977,42 @@ function birkly_marketplace_prefer_signed_artifact_url(array $resolved, string $
         return $resolved;
     }
 
+    $offer = birkly_marketplace_resolve_install_offer($slug) ?? [];
+    $requiresLicense = birkly_marketplace_offer_requires_license($offer);
+    $licenseKey = birkly_marketplace_release_license_key($slug, $licenseKey);
+    $label = birkly_marketplace_offer_display_label($offer, $slug);
+
+    if ($requiresLicense && $licenseKey === '') {
+        return [
+            'ok' => false,
+            'code' => 'license_required',
+            'error' => birkly_marketplace_license_required_user_message($label),
+        ];
+    }
+
     $signed = birkly_marketplace_request_signed_artifact_url($slug, $version, $licenseKey);
     if (!empty($signed['ok']) && trim((string) ($signed['download_url'] ?? '')) !== '') {
         $resolved['download_url'] = (string) $signed['download_url'];
         $resolved['signed_url'] = true;
+
+        return $resolved;
+    }
+
+    if ($requiresLicense) {
+        $code = (string) ($signed['code'] ?? $signed['error'] ?? 'license_required');
+        if ($code === 'license_required' || $code === 'entitlement_required') {
+            return [
+                'ok' => false,
+                'code' => 'license_required',
+                'error' => birkly_marketplace_license_required_user_message($label),
+            ];
+        }
+
+        return [
+            'ok' => false,
+            'code' => $code,
+            'error' => (string) ($signed['error'] ?? birkly_marketplace_error_message($code)),
+        ];
     }
 
     return $resolved;
