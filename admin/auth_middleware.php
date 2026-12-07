@@ -47,6 +47,11 @@ function requireAdminAuth() {
     // Update last activity
     $_SESSION['last_activity'] = $now;
 
+    if (is_file(__DIR__ . '/../core/marketplace.php')) {
+        require_once __DIR__ . '/../core/marketplace.php';
+        birkly_marketplace_license_status_maybe_run_scheduled();
+    }
+
     require_once __DIR__ . '/../core/security_policy.php';
     birkly_enforce_2fa_policy_for_admin_page();
     

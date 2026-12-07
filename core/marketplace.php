@@ -1936,10 +1936,12 @@ function birkly_marketplace_check_plugin_update(string $slug, string $currentVer
 
     $licenseRef = trim((string) ($licenseRef ?? ''));
     if ($licenseRef !== '') {
-        $licenseStatus = birkly_marketplace_verify_license_status($slug, $licenseRef);
-        if (!$licenseStatus['active']) {
+        require_once __DIR__ . '/marketplace/license_status_monitor.php';
+        $licenseGate = birkly_marketplace_license_updates_allowed_for($slug, $licenseRef);
+        if (empty($licenseGate['allowed'])) {
             $result['license_lapsed'] = true;
-            $result['license_warning'] = $licenseStatus['error'] ?? 'Marketplace license is inactive. Renew your subscription to receive updates.';
+            $result['license_warning'] = $licenseGate['message']
+                ?? 'Marketplace license is inactive. Renew your subscription to receive updates.';
             $result['update_available'] = false;
         }
     }
@@ -2111,3 +2113,4 @@ require_once __DIR__ . '/marketplace/template_pack.php';
 require_once __DIR__ . '/marketplace/consent.php';
 require_once __DIR__ . '/marketplace/pre_release.php';
 require_once __DIR__ . '/marketplace/hub_licenses.php';
+require_once __DIR__ . '/marketplace/license_status_monitor.php';
