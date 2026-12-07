@@ -3783,6 +3783,7 @@ function getPluginsData() {
             'hub_license_status_unreachable' => __('admin.hub_license_status_unreachable'),
             'hub_license_status_invalid' => __('admin.hub_license_status_invalid'),
             'hub_license_status_unrecognized' => __('admin.hub_license_status_unrecognized'),
+            'hub_license_status_unrecognized_no_date' => __('admin.hub_license_status_unrecognized_no_date'),
             'hub_checkout_return_ready' => __('admin.hub_checkout_return_ready'),
             'hub_checkout_return_manual_key' => __('admin.hub_checkout_return_manual_key'),
             'entitlement_status_active' => __('admin.entitlement_status_active'),

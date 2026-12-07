@@ -393,7 +393,7 @@ function birkly_marketplace_license_status_evaluate(array $stored): array
         $params['date'] = date('M j, Y', strtotime($graceEndsAt) ?: $now);
     }
 
-    if (($stored['last_check_outcome'] ?? '') === 'definitive_not_usable') {
+    if (array_key_exists('last_ops_usable', $stored) && $stored['last_ops_usable'] === false) {
         return [
             'updates_allowed' => false,
             'notice_level' => 'error',
@@ -420,11 +420,14 @@ function birkly_marketplace_license_status_evaluate(array $stored): array
     if ($lastSuccess === 0) {
         $recognition = (string) ($stored['last_unreachable_code'] ?? '');
         if (in_array($recognition, BIRKLY_LICENSE_STATUS_RECOGNITION_ERRORS, true)) {
+            $noticeKey = 'hub_license_status_unrecognized_no_date';
+            $noticeParams = ['plugin' => $pluginLabel];
+
             return [
                 'updates_allowed' => true,
                 'notice_level' => 'warning',
-                'notice_key' => 'hub_license_status_unrecognized',
-                'notice_params' => $params,
+                'notice_key' => $noticeKey,
+                'notice_params' => $noticeParams,
                 'grace_ends_at' => null,
                 'perpetual' => false,
                 'ops_inactive' => false,
@@ -457,11 +460,18 @@ function birkly_marketplace_license_status_evaluate(array $stored): array
 
     $recognition = (string) ($stored['last_unreachable_code'] ?? '');
     if (in_array($recognition, BIRKLY_LICENSE_STATUS_RECOGNITION_ERRORS, true)) {
+        $noticeKey = $graceEndsAt === null
+            ? 'hub_license_status_unrecognized_no_date'
+            : 'hub_license_status_unrecognized';
+        $noticeParams = $noticeKey === 'hub_license_status_unrecognized_no_date'
+            ? ['plugin' => $pluginLabel]
+            : $params;
+
         return [
             'updates_allowed' => true,
             'notice_level' => $elapsed >= (BIRKLY_LICENSE_STATUS_NOTICE_URGENT_DAYS * 86400) ? 'urgent' : 'warning',
-            'notice_key' => 'hub_license_status_unrecognized',
-            'notice_params' => $params,
+            'notice_key' => $noticeKey,
+            'notice_params' => $noticeParams,
             'grace_ends_at' => $graceEndsAt,
             'perpetual' => false,
             'ops_inactive' => false,
@@ -592,6 +602,7 @@ function birkly_marketplace_license_status_admin_notices(): array
         $message = match ($key) {
             'hub_license_status_unreachable' => __('admin.hub_license_status_unreachable', $params),
             'hub_license_status_unrecognized' => __('admin.hub_license_status_unrecognized', $params),
+            'hub_license_status_unrecognized_no_date' => __('admin.hub_license_status_unrecognized_no_date', $params),
             default => __('admin.hub_license_status_invalid', $params),
         };
         $notices[] = [

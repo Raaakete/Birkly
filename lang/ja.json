@@ -1890,6 +1890,7 @@
         "hub_license_status_unreachable": "{plugin} のライセンスを最近確認できませんでした。{date} まではアップデートをご利用いただけます。",
         "hub_license_status_invalid": "{plugin} の有効なライセンスがありません。プラグインは動作し続けますが、アップデートは一時停止されています。Hub → ライセンスでご確認ください。",
         "hub_license_status_unrecognized": "{plugin} のライセンスはこのサイトでは認識されていません。{date} まではアップデートをご利用いただけます。Hub → ライセンスでご確認ください。",
+        "hub_license_status_unrecognized_no_date": "{plugin} のライセンスはこのサイトでは認識されていません。現時点ではアップデートをご利用いただけます。Hub → ライセンスでご確認ください。",
         "hub_licenses_none": "このインストールにバインドされたライセンスはまだありません。",
         "hub_licenses_none_hint": "上記のライセンスキーを有効にするか、Discoverから有料オファーをインストールしてください。",
         "hub_no_plugin_settings": "利用可能な設定はありません。",

@@ -140,6 +140,20 @@ $notAct = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce')
 $assert('not_activated stays allowed in grace', !empty($notAct['result']['updates_allowed']));
 $assert('not_activated shows unrecognized notice', ($notAct['result']['notice_key'] ?? '') === 'hub_license_status_unrecognized');
 
+lic_monitor_seed('NODATE', [
+    'license_ref' => 'NODATE',
+    'offer_slug' => 'birkly-commerce',
+    'plugin_name' => 'Birkly Commerce',
+    'last_unreachable_code' => 'license_not_found',
+]);
+$noDateEval = birkly_marketplace_license_status_evaluate(birkly_marketplace_license_status_row_for('NODATE', 'birkly-commerce'));
+$assert('unrecognized without grace uses no_date key', ($noDateEval['notice_key'] ?? '') === 'hub_license_status_unrecognized_no_date');
+if (!function_exists('__')) {
+    require_once dirname(__DIR__) . '/core/i18n.php';
+}
+$noDateMsg = __('admin.hub_license_status_unrecognized_no_date', ['plugin' => 'Birkly Commerce']);
+$assert('unrecognized without grace has no date placeholder', strpos($noDateMsg, '{date}') === false);
+
 // Grace days 6/7/13/15
 lic_monitor_seed('ABCD', [
     'license_ref' => 'ABCD',
@@ -170,6 +184,14 @@ $statusResponses['ABCD'] = lic_mock_response(['ok' => true, 'status' => 'revoked
 $revoked = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
 $assert('revoked definitive pauses', empty($revoked['result']['updates_allowed']));
 $assert('plugin still active', !empty($birkly_plugins['birkly-commerce']['active']));
+
+$statusResponses['ABCD'] = lic_mock_response(null, 0, false);
+$opsDown = birkly_marketplace_license_status_check_now('ABCD', 'birkly-commerce');
+$assert('revoked then unreachable stays paused', empty($opsDown['result']['updates_allowed']));
+$assert('revoked then unreachable keeps invalid notice', ($opsDown['result']['notice_key'] ?? '') === 'hub_license_status_invalid');
+$pausedRow = birkly_marketplace_license_status_row_for('ABCD', 'birkly-commerce');
+$assert('revoked then unreachable keeps last_ops_usable false', ($pausedRow['last_ops_usable'] ?? null) === false);
+$assert('revoked then unreachable records unreachable outcome', ($pausedRow['last_check_outcome'] ?? '') === 'unreachable');
 
 // Recovery after reactivation clear + check
 birkly_marketplace_license_status_on_activation('birkly-commerce', 'BIRKLY-AAAA-BBBB-CCCC-ABCD');

@@ -1921,6 +1921,7 @@
         "hub_license_status_unreachable": "Wir konnten Ihre Lizenz für {plugin} kürzlich nicht bestätigen. Updates bleiben verfügbar bis {date}.",
         "hub_license_status_invalid": "Keine gültige Lizenz für {plugin}. Das Plugin läuft weiter, aber Updates sind pausiert. Prüfen Sie Ihre Lizenz unter Hub → Lizenzen.",
         "hub_license_status_unrecognized": "Ihre Lizenz für {plugin} ist für diese Website nicht anerkannt. Updates bleiben verfügbar bis {date}. Prüfen Sie sie unter Hub → Lizenzen.",
+        "hub_license_status_unrecognized_no_date": "Ihre Lizenz für {plugin} ist für diese Website nicht anerkannt. Updates sind vorerst weiter verfügbar. Prüfen Sie sie unter Hub → Lizenzen.",
         "hub_licenses_none": "Noch keine Lizenzen an diese Installation gebunden.",
         "hub_licenses_none_hint": "Aktivieren Sie oben einen Lizenzschlüssel oder installieren Sie ein kostenpflichtiges Angebot unter Entdecken.",
         "hub_no_plugin_settings": "Keine Einstellungen verfügbar.",
