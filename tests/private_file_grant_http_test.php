@@ -5,7 +5,10 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
-$pluginUser = dirname($root) . '/Birkly-Plugin-User';
+$pluginUser = getenv('BIRKLY_PLUGIN_USER_ROOT');
+if (!is_string($pluginUser) || $pluginUser === '') {
+    $pluginUser = dirname(__DIR__, 2) . '/Birkly-Plugin-User';
+}
 $errors = [];
 
 function pfgh_fail(string $msg): void
@@ -82,10 +85,10 @@ function pfgh_recursive_remove(string $path): void
     @rmdir($path);
 }
 
-if (!is_dir($pluginUser)) {
-    pfgh_fail('Birkly-Plugin-User not found at ' . $pluginUser);
-    fwrite(STDERR, implode("\n", $errors) . "\n");
-    exit(1);
+if (!is_dir($pluginUser) || !is_file($pluginUser . '/plugin.php')) {
+    echo 'SKIP private_file_grant_http_test: Birkly-Plugin-User not alongside core ('
+        . $pluginUser . "). Set BIRKLY_PLUGIN_USER_ROOT or clone the repo for the HTTP grant test.\n";
+    exit(0);
 }
 
 $collectionDir = $root . '/content/collections/member-assets';
