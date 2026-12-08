@@ -7,7 +7,11 @@ ini_set('error_log', __DIR__ . '/../logs/php_errors.log');
 
 require_once 'auth.php';
 
-function log_security_event($event, $details = [], $user = null) {
+/**
+ * @param array<string, mixed> $details
+ * @param array{omit_ip?:bool} $options
+ */
+function log_security_event($event, $details = [], $user = null, array $options = []) {
     $logDir = dirname(__DIR__) . '/logs';
     if (!file_exists($logDir)) {
         mkdir($logDir, 0700, true);
@@ -21,9 +25,11 @@ function log_security_event($event, $details = [], $user = null) {
         'timestamp' => date('c'),
         'user' => $actor,
         'event' => $event,
-        'ip' => $_SERVER['REMOTE_ADDR'] ?? 'unknown',
         'details' => $details
     ];
+    if (empty($options['omit_ip'])) {
+        $entry['ip'] = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    }
     file_put_contents($logFile, json_encode($entry) . "\n", FILE_APPEND | LOCK_EX);
 }
 

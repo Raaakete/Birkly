@@ -32,6 +32,7 @@ function birkly_http_route_map(): array
         '/oauth/token' => '/api/oauth_token.php',
         '/oauth/register' => '/api/oauth_register.php',
         '/mcp' => '/api/mcp.php',
+        '/download/file' => '/api/private_file_download.php',
     ];
 }
 

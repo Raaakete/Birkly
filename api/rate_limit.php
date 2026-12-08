@@ -25,21 +25,57 @@ class RateLimiter {
         return $this->storageDir . '/' . $this->key . '.json';
     }
 
-    public function check() {
+    /**
+     * @return array{count:int,start:int}
+     */
+    private function loadWindowData(): array
+    {
         $file = $this->getFilePath();
         $now = time();
-        $data = [ 'count' => 0, 'start' => $now ];
+        $data = ['count' => 0, 'start' => $now];
         if (file_exists($file)) {
-            $data = json_decode(file_get_contents($file), true) ?: $data;
-            if ($now - $data['start'] > $this->window) {
-                $data = [ 'count' => 0, 'start' => $now ];
+            $data = json_decode((string) file_get_contents($file), true) ?: $data;
+            if ($now - (int) ($data['start'] ?? $now) > $this->window) {
+                $data = ['count' => 0, 'start' => $now];
             }
         }
-        if ($data['count'] >= $this->limit) {
+
+        return $data;
+    }
+
+    /**
+     * @param array{count:int,start:int} $data
+     */
+    private function saveWindowData(array $data): void
+    {
+        file_put_contents($this->getFilePath(), json_encode($data));
+    }
+
+    public function isAllowed(): bool
+    {
+        $data = $this->loadWindowData();
+
+        return (int) ($data['count'] ?? 0) < $this->limit;
+    }
+
+    /** Record one failed attempt (does not run on successful operations). */
+    public function recordFailure(): void
+    {
+        $data = $this->loadWindowData();
+        if ((int) ($data['count'] ?? 0) >= $this->limit) {
+            return;
+        }
+        $data['count'] = (int) ($data['count'] ?? 0) + 1;
+        $this->saveWindowData($data);
+    }
+
+    public function check() {
+        if (!$this->isAllowed()) {
             return false;
         }
-        $data['count']++;
-        file_put_contents($file, json_encode($data));
+        $data = $this->loadWindowData();
+        $data['count'] = (int) ($data['count'] ?? 0) + 1;
+        $this->saveWindowData($data);
         return true;
     }
 

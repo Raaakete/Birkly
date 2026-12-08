@@ -64,7 +64,7 @@ function getSettingsUsers() {
 }
 
 // Role management functions - MUST be defined first, before any IIFE
-let availableResources = ['collections', 'media', 'users', 'settings'];
+let availableResources = ['collections', 'media', 'private_files', 'users', 'settings'];
 let availableActions = ['view', 'edit', 'create', 'delete'];
 
 function createPermissionsGrid(containerId, permissions = {}) {

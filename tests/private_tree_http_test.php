@@ -22,6 +22,7 @@ $denied = [
     '/Settings/hosting.json',
     '/users/abc.json',
     '/content/collections/blog/collection.json',
+    '/private-files/files/deadbeef',
     '/data/plugins/commerce/encryption_key.txt',
     '/core/secret_box.php',
     '/cache/ssr/page.html',
@@ -64,7 +65,7 @@ if (birkly_is_cli_sapi('fpm-fcgi') || birkly_is_cli_sapi('apache2handler')) {
 $htaccess = (string) file_get_contents($root . '/.htaccess');
 $nginxExample = (string) file_get_contents($root . '/nginx.conf.example');
 $nginxDocker = (string) file_get_contents($root . '/docker/nginx-site.conf');
-foreach (['core', 'settings', 'users', 'content', 'data', 'scripts', 'tests'] as $name) {
+foreach (['core', 'settings', 'users', 'content', 'data', 'private-files', 'scripts', 'tests'] as $name) {
     if (!str_contains($htaccess, $name) || !str_contains($nginxExample, $name) || !str_contains($nginxDocker, $name)) {
         private_tree_fail('every server config must name ' . $name, $errors);
     }
@@ -165,6 +166,10 @@ if (!is_resource($server)) {
         [, $cronBody] = private_tree_http('http://127.0.0.1:' . $port . '/scripts/commerce-import-sync.php');
         if ($cronBody === "Forbidden\n") {
             private_tree_fail('the import cron URL must still reach its script', $errors);
+        }
+        [$downloadStatus] = private_tree_http('http://127.0.0.1:' . $port . '/download/file');
+        if ($downloadStatus !== 404) {
+            private_tree_fail('download route must reach handler (missing token 404): ' . $downloadStatus, $errors);
         }
     }
     proc_terminate($server);

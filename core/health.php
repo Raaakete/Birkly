@@ -219,8 +219,24 @@ function birkly_health_report(): array
         }
     }
 
-    $status = $criticalFail ? 'error' : ($degraded ? 'degraded' : 'ok');
     $checks = birkly_health_checks_catalog($writable, $disk, $marketplace, $studio);
+
+    require_once __DIR__ . '/private_file_health.php';
+    $privateFilesHttp = birkly_private_files_http_exposure_load();
+    $pfStatus = (string) ($privateFilesHttp['status'] ?? 'unknown');
+    $checks['private_files_http'] = [
+        'status' => match ($pfStatus) {
+            'ok' => 'ok',
+            'exposed' => 'error',
+            'degraded' => 'degraded',
+            default => 'unknown',
+        },
+    ];
+    if ($pfStatus === 'exposed') {
+        $degraded = true;
+    }
+
+    $status = $criticalFail ? 'error' : ($degraded ? 'degraded' : 'ok');
 
     return [
         'status' => $status,
