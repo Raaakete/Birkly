@@ -1,12 +1,19 @@
 <?php
 /**
  * Admin health: verify private-files/ is not reachable over HTTP.
+ * Live probes run only from admin; public /health reads cached results.
  */
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/private_file_storage.php';
 require_once __DIR__ . '/hosting_urls.php';
+require_once __DIR__ . '/birkly_paths.php';
+
+function birkly_private_files_http_probe_cache_path(): string
+{
+    return birkly_project_root() . '/cache/private_files_http_probe.json';
+}
 
 /**
  * Classify an HTTP probe of a private-files canary.
@@ -29,16 +36,78 @@ function birkly_private_files_http_probe_classify(int $httpStatus, string $body,
 }
 
 /**
- * @return array{status:string,detail:string,canary?:string}
+ * Last admin probe result for public health (no network, no canary writes).
+ *
+ * @return array{status:string,detail:string,checked_at?:string}
+ */
+function birkly_private_files_http_exposure_load(): array
+{
+    $path = birkly_private_files_http_probe_cache_path();
+    if (!is_file($path)) {
+        return [
+            'status' => 'unknown',
+            'detail' => 'Private files HTTP exposure has not been checked from admin yet.',
+        ];
+    }
+    $data = json_decode((string) file_get_contents($path), true);
+    if (!is_array($data)) {
+        return [
+            'status' => 'unknown',
+            'detail' => 'Private files HTTP exposure check cache is invalid.',
+        ];
+    }
+    $status = (string) ($data['status'] ?? 'unknown');
+    if (!in_array($status, ['ok', 'exposed', 'unknown', 'degraded'], true)) {
+        $status = 'unknown';
+    }
+
+    return [
+        'status' => $status,
+        'detail' => (string) ($data['detail'] ?? ''),
+        'checked_at' => isset($data['checked_at']) ? (string) $data['checked_at'] : null,
+    ];
+}
+
+/**
+ * @param array{status:string,detail:string,canary?:string,checked_at?:string} $result
+ */
+function birkly_private_files_http_exposure_save(array $result): void
+{
+    $dir = birkly_project_root() . '/cache';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    $payload = [
+        'status' => (string) ($result['status'] ?? 'unknown'),
+        'detail' => (string) ($result['detail'] ?? ''),
+        'checked_at' => (string) ($result['checked_at'] ?? gmdate('c')),
+    ];
+    if (!empty($result['canary'])) {
+        $payload['canary'] = (string) $result['canary'];
+    }
+    $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    if ($json !== false) {
+        file_put_contents(birkly_private_files_http_probe_cache_path(), $json, LOCK_EX);
+    }
+}
+
+/**
+ * Run live HTTP probe (admin only) and persist the result.
+ *
+ * @return array{status:string,detail:string,canary?:string,checked_at?:string}
  */
 function birkly_private_files_http_exposure_check(): array
 {
     $ensure = birkly_private_files_ensure_storage();
     if (!$ensure['ok']) {
-        return [
+        $result = [
             'status' => 'degraded',
             'detail' => 'Private files storage is not writable.',
+            'checked_at' => gmdate('c'),
         ];
+        birkly_private_files_http_exposure_save($result);
+
+        return $result;
     }
 
     $canaryName = birkly_private_file_generate_id();
@@ -48,10 +117,14 @@ function birkly_private_files_http_exposure_check(): array
         @mkdir(dirname($canaryPath), 0750, true);
     }
     if (file_put_contents($canaryPath, $probeMarker, LOCK_EX) === false) {
-        return [
+        $result = [
             'status' => 'degraded',
             'detail' => 'Could not write private files probe.',
+            'checked_at' => gmdate('c'),
         ];
+        birkly_private_files_http_exposure_save($result);
+
+        return $result;
     }
 
     $url = birkly_hosting_absolute_app_url('/private-files/files/' . rawurlencode($canaryName));
@@ -92,23 +165,36 @@ function birkly_private_files_http_exposure_check(): array
     @unlink($canaryPath);
 
     $state = birkly_private_files_http_probe_classify($httpStatus, $body, $probeMarker);
+    $checkedAt = gmdate('c');
 
     if ($state === 'exposed') {
-        return [
+        $result = [
             'status' => 'exposed',
             'detail' => 'Private files folder is reachable over HTTP. Update your web server configuration.',
             'canary' => $canaryName,
+            'checked_at' => $checkedAt,
         ];
+        birkly_private_files_http_exposure_save($result);
+
+        return $result;
     }
     if ($state === 'unknown') {
-        return [
+        $result = [
             'status' => 'unknown',
             'detail' => "Couldn't verify that private files are protected. Check your web server configuration.",
+            'checked_at' => $checkedAt,
         ];
+        birkly_private_files_http_exposure_save($result);
+
+        return $result;
     }
 
-    return [
+    $result = [
         'status' => 'ok',
         'detail' => 'Private files folder is not served over HTTP.',
+        'checked_at' => $checkedAt,
     ];
+    birkly_private_files_http_exposure_save($result);
+
+    return $result;
 }
