@@ -129,6 +129,41 @@ function birkly_private_file_public_entry_has_grant(array $entry): bool
     return false;
 }
 
+/**
+ * Walk a public API or page_bundle payload for hydrated private-file grants.
+ */
+function birkly_private_file_public_payload_has_grant(mixed $payload): bool
+{
+    if (!is_array($payload)) {
+        return false;
+    }
+    if (birkly_private_file_public_entry_has_grant($payload)) {
+        return true;
+    }
+    foreach ($payload as $value) {
+        if (!is_array($value)) {
+            continue;
+        }
+        if (birkly_private_file_public_entry_has_grant($value)) {
+            return true;
+        }
+        if (birkly_private_file_public_payload_has_grant($value)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function birkly_private_file_public_apply_grant_cache_headers(mixed $payload): void
+{
+    if (!birkly_private_file_public_payload_has_grant($payload)) {
+        return;
+    }
+    header('Cache-Control: private, no-store');
+    header('Vary: Cookie');
+}
+
 function birkly_private_file_public_resolve_read_language(): ?string
 {
     if (isset($_REQUEST['language']) && is_string($_REQUEST['language'])) {

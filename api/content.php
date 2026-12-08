@@ -793,11 +793,10 @@ if ($action === 'update_entry') {
     if (isset($data['meta'])) {
         $cleanData['meta'] = $data['meta'];
     }
-    $toWrite = array_merge($existing, $cleanData);
     require_once __DIR__ . '/../core/private_file_entry_guard.php';
-    birkly_private_file_entry_enforce_write_guard($dir, $id, $toWrite);
-    $result = $storage->write("collections/$dir/entries/$id.json", $toWrite);
-    if ($result) do_action('after_content_save', $dir, $toWrite);
+    birkly_private_file_entry_enforce_write_guard($dir, $id, $cleanData);
+    $result = $storage->write("collections/$dir/entries/$id.json", $cleanData);
+    if ($result) do_action('after_content_save', $dir, $cleanData);
     log_security_event('update_entry', ['collection' => $dir, 'id' => $id]);
     echo json_encode([
         'status' => $result ? 'ok' : 'error',

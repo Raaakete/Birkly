@@ -43,6 +43,9 @@ function pfgh_normalize_local_url(string $url, string $base): string
 
 function pfgh_http(string $url, array $extraHeaders = []): array
 {
+    if ($url === '') {
+        return [0, ''];
+    }
     $headers = implode("\r\n", array_merge(['Accept: */*'], $extraHeaders));
     $context = stream_context_create([
         'http' => [
@@ -123,6 +126,24 @@ if (!$hadPluginDir) {
 file_put_contents($settingsFile, json_encode([
     'user_management' => ['active' => true, 'settings' => []],
 ], JSON_THROW_ON_ERROR));
+
+$userDir = $root . '/data/plugins/user_management/users';
+@mkdir($userDir, 0775, true);
+foreach ([$ownerUserId => 'Owner', $otherUserId => 'Other'] as $siteUserId => $name) {
+    file_put_contents($userDir . '/' . $siteUserId . '.json', json_encode([
+        'id' => $siteUserId,
+        'email' => $siteUserId . '@pf-http.test',
+        'name' => $name,
+        'status' => 'active',
+        'deleted' => false,
+        'role' => 'member',
+        'tier' => 'all',
+        'verified' => true,
+        'approved' => true,
+        'created_at' => gmdate('c'),
+        'updated_at' => gmdate('c'),
+    ], JSON_THROW_ON_ERROR));
+}
 
 file_put_contents(birkly_private_file_blob_path($publicFileId), '%PDF-public');
 file_put_contents(birkly_private_file_blob_path($ownerFileId), '%PDF-owner');
@@ -273,6 +294,9 @@ try {
         proc_close($server);
     }
     pfgh_recursive_remove($collectionDir);
+    foreach ([$ownerUserId, $otherUserId] as $siteUserId) {
+        @unlink($root . '/data/plugins/user_management/users/' . $siteUserId . '.json');
+    }
     if (is_file(birkly_private_file_blob_path($publicFileId))) {
         @unlink(birkly_private_file_blob_path($publicFileId));
     }

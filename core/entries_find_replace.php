@@ -302,6 +302,12 @@ function birkly_entries_find_replace_collection(
             $next['status'] = $statusBefore;
         }
 
+        require_once __DIR__ . '/private_file_entry_guard.php';
+        birkly_private_file_entry_enforce_write_guard($collectionSlug, $entryId, $next);
+        if ($next == $entry) {
+            continue;
+        }
+
         if (birkly_entry_write_record($collectionSlug, $entryId, $next)) {
             $updated++;
             if (function_exists('do_action')) {

@@ -117,11 +117,16 @@ try {
         exit;
     }
 
+    require_once __DIR__ . '/session.php';
+    birkly_site_session_start();
+
     $result = birkly_run_page_bundle_requests($storage, $requests, $language, [
         'lean' => $lean,
         'revision' => $revision,
     ]);
     $result['revision'] = $revision;
+    require_once __DIR__ . '/../core/private_file_public.php';
+    birkly_private_file_public_apply_grant_cache_headers($result['data'] ?? null);
     $httpCode = (($result['status'] ?? '') === 'error') ? 400 : 200;
     page_bundle_respond($result, $httpCode, $revision);
 } catch (Throwable $e) {

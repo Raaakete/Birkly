@@ -93,10 +93,15 @@ if ($action === 'list_entries') {
     }
 
     $language = $input['language'] ?? $_GET['language'] ?? 'en';
+    require_once __DIR__ . '/session.php';
+    birkly_site_session_start();
+
     $result = birkly_public_list_entries($storage, $collection, $language);
     if (($result['status'] ?? '') !== 'ok') {
         respond(['status' => 'error', 'message' => $result['message'] ?? 'Collection not found'], 404);
     }
+    require_once __DIR__ . '/../core/private_file_public.php';
+    birkly_private_file_public_apply_grant_cache_headers($result['data'] ?? null);
     respond($result);
 }
 
@@ -146,11 +151,16 @@ if ($action === 'get_entry') {
         }
     }
 
+    require_once __DIR__ . '/session.php';
+    birkly_site_session_start();
+
     $language = $input['language'] ?? $_GET['language'] ?? 'en';
     $result = birkly_public_get_entry($storage, $collection, $slug, $entryId, $language);
     if (($result['status'] ?? '') !== 'ok') {
         respond(['status' => 'error', 'message' => $result['message'] ?? 'Entry not found or not published'], 404);
     }
+    require_once __DIR__ . '/../core/private_file_public.php';
+    birkly_private_file_public_apply_grant_cache_headers($result['data'] ?? null);
     respond($result);
 }
 
