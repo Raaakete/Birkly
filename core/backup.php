@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/storage/safe_path.php';
+require_once __DIR__ . '/private_file_grant_secret.php';
 
 /**
  * @return list<string>
@@ -133,6 +134,10 @@ function birkly_backup_create_zip(string $cmsRoot, string $zipPath): array
                 }
                 $relative = str_replace('\\', '/', substr($filePath, strlen($rootReal) + 1));
                 $localPath = $tree . '/' . $relative;
+                if (function_exists('birkly_backup_excludes_relative_path')
+                    && birkly_backup_excludes_relative_path($localPath)) {
+                    continue;
+                }
                 if ($file->isDir()) {
                     $zip->addEmptyDir($localPath);
                 } else {

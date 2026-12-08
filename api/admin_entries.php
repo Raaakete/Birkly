@@ -721,6 +721,16 @@ function saveEntry() {
                 }
                 continue;
             }
+
+            if ($fieldType === 'privatefile') {
+                $canPrivateFiles = isset($_SESSION['user']) && checkPermission($_SESSION['user'], 'manage_private_files');
+                if (!$canPrivateFiles) {
+                    if (isset($entry[$fieldName])) {
+                        $entryOutput[$fieldName] = $entry[$fieldName];
+                    }
+                    continue;
+                }
+            }
             
             $value = $rawValue;
         
@@ -1791,9 +1801,16 @@ function bulkFieldEdit(): array {
             continue;
         }
 
-        saveVersionHistory($collectionSlug, $entryId, $entryData);
+        $beforeEdit = $entryData;
         $entryData[$fieldName] = $processedValue;
-        $entryData['version'] = intval($entryData['version'] ?? 1) + 1;
+        require_once __DIR__ . '/../core/private_file_entry_guard.php';
+        birkly_private_file_entry_enforce_write_guard($collectionSlug, $entryId, $entryData);
+        if ($entryData == $beforeEdit) {
+            continue;
+        }
+
+        saveVersionHistory($collectionSlug, $entryId, $beforeEdit);
+        $entryData['version'] = intval($beforeEdit['version'] ?? 1) + 1;
         $entryData['updated_at'] = date('Y-m-d H:i:s');
         if ($currentUserId !== '') {
             $entryData['updated_by'] = $currentUserId;

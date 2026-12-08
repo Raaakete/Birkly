@@ -2852,6 +2852,8 @@
         "private_files_share_note": "Note (facultatif)",
         "private_files_share_url": "URL de partage (copier maintenant)",
         "private_files_create_share": "Créer un lien",
+        "private_file_public_warning": "Cette entrée est publique : toute personne pouvant l'ouvrir peut télécharger ce fichier.",
+        "private_file_fieldtype_label": "Fichier privé",
         "private_files_empty": "Aucun fichier privé pour l'instant.",
         "private_files_name": "Nom",
         "private_files_size": "Taille",

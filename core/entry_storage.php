@@ -114,6 +114,12 @@ function birkly_entry_resolve_record_id(string $collectionSlug, string $idOrSlug
 function birkly_entry_write_record(string $collectionSlug, string $entryId, array $entryData): bool
 {
     $entryData['id'] = $entryId;
+    require_once __DIR__ . '/private_file_entry_guard.php';
+    if (birkly_entry_record_exists($collectionSlug, $entryId)) {
+        birkly_private_file_entry_enforce_write_guard($collectionSlug, $entryId, $entryData);
+    } else {
+        birkly_private_file_entry_enforce_create_guard($collectionSlug, $entryData);
+    }
     $traceId = substr($collectionSlug, 0, 24) . '/' . substr($entryId, 0, 16);
     $started = microtime(true);
 

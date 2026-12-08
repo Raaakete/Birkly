@@ -78,7 +78,8 @@ function birkly_public_rate_limit($bucket, $limit = 120, $window = 60) {
 // M2-T4: Rate-limit all public API traffic
 birkly_public_rate_limit('api', 120, 60);
 
-$storage = get_storage(__DIR__ . '/../content');
+require_once __DIR__ . '/../core/birkly_paths.php';
+$storage = get_storage(birkly_project_root() . '/content');
 $input = array_merge($_GET, $_POST);
 $action = $input['action'] ?? '';
 
@@ -324,7 +325,16 @@ if ($action === 'list_entries') {
     if (($result['status'] ?? '') !== 'ok') {
         respond(['status'=>'error','message'=>'Invalid request']);
     }
-    respond(['status'=>'ok','data'=>['entries'=>$result['data']['entries'] ?? []]]);
+    $entries = $result['data']['entries'] ?? [];
+    require_once __DIR__ . '/../core/private_file_public.php';
+    foreach ($entries as $row) {
+        if (is_array($row) && birkly_private_file_public_entry_has_grant($row)) {
+            header('Cache-Control: private, no-store');
+            header('Vary: Cookie');
+            break;
+        }
+    }
+    respond(['status'=>'ok','data'=>['entries'=>$entries]]);
 }
 
 if ($action === 'get_entry') {
@@ -373,7 +383,15 @@ if ($action === 'get_entry') {
     if (($result['status'] ?? '') !== 'ok') {
         respond(['status'=>'error','message'=>'Entry not found or not published']);
     }
-    respond(['status'=>'ok','data'=>['entry'=>$result['data']['entry'] ?? null]]);
+    $entry = $result['data']['entry'] ?? null;
+    if (is_array($entry)) {
+        require_once __DIR__ . '/../core/private_file_public.php';
+        if (birkly_private_file_public_entry_has_grant($entry)) {
+            header('Cache-Control: private, no-store');
+            header('Vary: Cookie');
+        }
+    }
+    respond(['status'=>'ok','data'=>['entry'=>$entry]]);
 }
 
 if ($action === 'get_site_settings') {

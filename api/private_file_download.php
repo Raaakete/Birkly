@@ -1,6 +1,6 @@
 <?php
 /**
- * Single download endpoint for private files (share links and admin mode).
+ * Single download endpoint for private files (share links, entry grants, admin mode).
  */
 declare(strict_types=1);
 
@@ -9,7 +9,10 @@ ini_set('display_errors', '0');
 
 require_once __DIR__ . '/../core/private_file_shares.php';
 require_once __DIR__ . '/../core/private_file_serve.php';
+require_once __DIR__ . '/../core/private_file_grant.php';
+require_once __DIR__ . '/../core/private_file_access.php';
 require_once __DIR__ . '/../core/request_client.php';
+require_once __DIR__ . '/../core/public_current_user.php';
 require_once __DIR__ . '/rate_limit.php';
 require_once __DIR__ . '/log.php';
 require_once __DIR__ . '/auth.php';
@@ -32,6 +35,68 @@ if ($mode === 'admin') {
         exit;
     }
     birkly_private_file_stream_response($resolved['path'], $resolved['mime'], $resolved['filename']);
+    exit;
+}
+
+$grant = (string) ($_GET['g'] ?? '');
+if ($grant !== '') {
+    $bucket = birkly_request_client_rate_bucket('pf_share_fail_');
+    $limiter = new RateLimiter($bucket, 30, 900);
+    if (!$limiter->isAllowed()) {
+        http_response_code(429);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        echo 'Too many requests';
+        exit;
+    }
+
+    $decoded = birkly_private_file_grant_decode($grant);
+    if ($decoded === null) {
+        $limiter->recordFailure();
+        log_security_event('private_file_grant_denied', ['reason' => 'bad_grant'], null, $logOptions);
+        birkly_private_file_send_not_found();
+        exit;
+    }
+
+    birkly_site_session_start();
+    $siteUser = birkly_public_current_user();
+    $boundUser = (string) ($decoded['site_user_id'] ?? '');
+    $currentUserId = is_array($siteUser) ? (string) ($siteUser['id'] ?? '') : '';
+    if ($boundUser !== $currentUserId) {
+        $limiter->recordFailure();
+        log_security_event('private_file_grant_denied', ['reason' => 'user_mismatch'], null, $logOptions);
+        birkly_private_file_send_not_found();
+        exit;
+    }
+
+    $lang = (string) ($decoded['language'] ?? '');
+    if (!birkly_private_file_core_access_allowed(
+        (string) $decoded['file_id'],
+        (string) $decoded['collection'],
+        (string) $decoded['entry_id'],
+        (string) $decoded['field'],
+        $lang !== '' ? $lang : null,
+        $siteUser
+    )) {
+        $limiter->recordFailure();
+        log_security_event('private_file_grant_denied', ['reason' => 'access_denied'], null, $logOptions);
+        birkly_private_file_send_not_found();
+        exit;
+    }
+
+    $blob = birkly_private_file_resolve_blob((string) $decoded['file_id']);
+    if ($blob === null) {
+        log_security_event('private_file_grant_denied', ['reason' => 'missing_file'], null, $logOptions);
+        birkly_private_file_send_not_found();
+        exit;
+    }
+
+    log_security_event('private_file_grant_served', [
+        'collection' => (string) $decoded['collection'],
+        'entry_id' => (string) $decoded['entry_id'],
+        'field' => (string) $decoded['field'],
+    ], null, $logOptions);
+    birkly_private_file_stream_response($blob['path'], $blob['mime'], $blob['filename']);
     exit;
 }
 

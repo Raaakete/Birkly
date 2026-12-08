@@ -2852,6 +2852,8 @@
         "private_files_share_note": "メモ（任意）",
         "private_files_share_url": "共有URL（今すぐコピー）",
         "private_files_create_share": "リンクを作成",
+        "private_file_public_warning": "このエントリは公開されているため、閲覧できる人は誰でもこのファイルをダウンロードできます。",
+        "private_file_fieldtype_label": "プライベートファイル",
         "private_files_empty": "プライベートファイルはまだありません。",
         "private_files_name": "名前",
         "private_files_size": "サイズ",
