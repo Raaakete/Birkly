@@ -6,7 +6,7 @@ RewriteEngine On
 # scripts/commerce-import-sync.php stays reachable and checks its own cron token.
 RewriteRule ^scripts/(?!commerce-import-sync\.php$) - [F,L,NC]
 RewriteRule ^scripts/?$ - [F,L,NC]
-RewriteRule ^(?:core|settings|users|content|data|cache|logs|tests)(?:/|$) - [F,L,NC]
+RewriteRule ^(?:core|settings|users|content|data|private-files|cache|logs|tests)(?:/|$) - [F,L,NC]
 RewriteRule (?:^|/)\.git(?:/|$) - [F,L,NC]
 
 # MCP OAuth (P4.1-M3) — well-known + token endpoints

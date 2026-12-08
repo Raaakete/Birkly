@@ -816,7 +816,7 @@ function birkly_is_git_metadata_path(string $uri): bool
  */
 function birkly_private_tree_names(): array
 {
-    return ['core', 'settings', 'users', 'content', 'data', 'cache', 'logs', 'scripts', 'tests'];
+    return ['core', 'settings', 'users', 'content', 'data', 'private-files', 'cache', 'logs', 'scripts', 'tests'];
 }
 
 function birkly_normalize_request_path(string $uri): string

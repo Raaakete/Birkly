@@ -7,6 +7,12 @@
     <div class="page-header-actions"></div>
 </div>
 
+<div class="page-bar media-library-tabs" id="media-library-tabs" role="tablist">
+  <button type="button" class="tab is-active" role="tab" aria-selected="true" data-media-library-tab="public">{translate 'admin.media_tab_public'}</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" data-media-library-tab="private" id="media-tab-private" hidden>{translate 'admin.media_tab_private_files'}</button>
+</div>
+
+<div id="media-public-library">
 <div class="page-bar" id="media-page-bar">
   <button type="button" class="button is-main" data-media-action="upload"><?= birkly_icon('upload') ?>{translate 'admin.upload_media'}</button>
   <button type="button" class="button" data-media-action="create-folder"><?= birkly_icon('plus') ?>{translate 'admin.new_folder'}</button>
@@ -142,4 +148,66 @@
     </div>
   </div>
 </div>
+
+</div>
+
+<div id="private-files-library" class="private-files-page" hidden data-birch>
+  <div class="page-bar" id="private-files-bar">
+    <button type="button" class="button is-main" id="private-files-upload-btn"><?= birkly_icon('upload') ?>{translate 'admin.private_files_upload'}</button>
+    <button type="button" class="button" id="private-files-health-btn"><?= birkly_icon('shield') ?>{translate 'admin.private_files_check_access'}</button>
+    <div class="page-bar-tools">
+      <label class="search-field media-search">
+        <?= birkly_icon('search') ?>
+        <input type="search" id="private-files-search" placeholder="{translate 'admin.private_files_search'}" class="input" aria-label="{translate 'admin.private_files_search'}">
+      </label>
+    </div>
+  </div>
+  <div id="private-files-health" class="help is-warning" hidden role="status"></div>
+  <main class="private-files-main" id="private-files-list" aria-live="polite"></main>
+</div>
+
+<div id="private-files-share-modal" class="modal">
+  <div class="modal-content modal--md">
+    <div class="modal-header">
+      <h3 class="modal-title">{translate 'admin.private_files_share_link'}</h3>
+      <button type="button" class="modal-close" data-private-action="close-share" aria-label="{translate 'admin.close'}"><?= birkly_icon('x') ?></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="private-share-file-id">
+      <div class="form-group">
+        <label for="private-share-expiry">{translate 'admin.private_files_expiry'}</label>
+        <select id="private-share-expiry" class="input">
+          <option value="1">{translate 'admin.private_files_expiry_1d'}</option>
+          <option value="7" selected>{translate 'admin.private_files_expiry_7d'}</option>
+          <option value="30">{translate 'admin.private_files_expiry_30d'}</option>
+          <option value="custom">{translate 'admin.private_files_expiry_custom'}</option>
+          <option value="never">{translate 'admin.private_files_expiry_never'}</option>
+        </select>
+      </div>
+      <div class="form-group" id="private-share-custom-date-wrap" hidden>
+        <label for="private-share-custom-date">{translate 'admin.private_files_expiry_date'}</label>
+        <input type="date" id="private-share-custom-date" class="input">
+      </div>
+      <div class="form-group">
+        <label for="private-share-limit">{translate 'admin.private_files_download_limit'}</label>
+        <input type="number" id="private-share-limit" class="input" min="0" step="1" placeholder="{translate 'admin.private_files_download_limit_open'}">
+      </div>
+      <div class="form-group">
+        <label for="private-share-note">{translate 'admin.private_files_share_note'}</label>
+        <input type="text" id="private-share-note" class="input">
+      </div>
+      <div id="private-share-created" class="form-group" hidden>
+        <label>{translate 'admin.private_files_share_url'}</label>
+        <input type="text" id="private-share-url" class="input" readonly>
+      </div>
+      <section id="private-share-existing" class="u-stack-3"></section>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="button" data-private-action="close-share">{translate 'admin.cancel'}</button>
+      <button type="button" class="button is-main" id="private-share-create-btn">{translate 'admin.private_files_create_share'}</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="private-files-file-input" hidden>
 </div>

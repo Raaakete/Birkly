@@ -1,7 +1,7 @@
 <?php
 /**
  * Backup zip create and restore.
- * Restore writes only under content, users, media, and settings.
+ * Restore writes only under content, users, media, private-files, and settings.
  */
 
 declare(strict_types=1);
@@ -13,7 +13,7 @@ require_once __DIR__ . '/storage/safe_path.php';
  */
 function birkly_backup_trees(): array
 {
-    return ['content', 'users', 'media', 'settings'];
+    return ['content', 'users', 'media', 'private-files', 'settings'];
 }
 
 /**

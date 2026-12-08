@@ -42,18 +42,18 @@ link_persistent_dir() {
 
 legacy_layout() {
   echo "[entrypoint] Using legacy in-container data dirs (check volume mount at /app/data)"
-  DIRS="/app/content /app/media /app/settings /app/users /app/data /app/cache /app/logs /app/temp /app/plugins /app/themes /app/data/plugin-data"
+  DIRS="/app/content /app/media /app/private-files /app/settings /app/users /app/data /app/cache /app/logs /app/temp /app/plugins /app/themes /app/data/plugin-data"
   for dir in $DIRS; do
     mkdir -p "$dir" 2>/dev/null || true
   done
-  chmod_dirs="/app/content /app/media /app/settings /app/users /app/data /app/cache /app/logs /app/temp /app/plugins /app/themes /app/data/plugin-data"
+  chmod_dirs="/app/content /app/media /app/private-files /app/settings /app/users /app/data /app/cache /app/logs /app/temp /app/plugins /app/themes /app/data/plugin-data"
 }
 
 if [ -n "$DATA_ROOT" ]; then
   echo "[entrypoint] Unified data root: $DATA_ROOT (single volume mount)"
   if mkdir -p "$DATA_ROOT" 2>/dev/null; then
   USE_DATA_ROOT=1
-  for name in content settings users media cache logs temp plugins themes; do
+  for name in content settings users media private-files cache logs temp plugins themes; do
     if ! link_persistent_dir "$name"; then
       echo "[entrypoint] WARN: data symlink failed for $name — falling back to legacy layout"
       USE_DATA_ROOT=0
@@ -78,7 +78,7 @@ if [ "$USE_DATA_ROOT" -eq 1 ]; then
   ln -sfn /app/core "$DATA_ROOT/core" 2>/dev/null || true
   ln -sfn /app/fieldtypes "$DATA_ROOT/fieldtypes" 2>/dev/null || true
   ln -sfn /app/api "$DATA_ROOT/api" 2>/dev/null || true
-  chmod_dirs="$DATA_ROOT/content $DATA_ROOT/media $DATA_ROOT/settings $DATA_ROOT/users $DATA_ROOT/cache $DATA_ROOT/logs $DATA_ROOT/temp $DATA_ROOT/plugins $DATA_ROOT/themes $DATA_ROOT/ai_conversations $DATA_ROOT/ai_approvals $DATA_ROOT/webhooks $DATA_ROOT/invitations $DATA_ROOT/analytics $DATA_ROOT/mcp_audit $DATA_ROOT/mcp_rate $DATA_ROOT/feedback $DATA_ROOT/activity $DATA_ROOT/plugin-data"
+  chmod_dirs="$DATA_ROOT/content $DATA_ROOT/media $DATA_ROOT/private-files $DATA_ROOT/settings $DATA_ROOT/users $DATA_ROOT/cache $DATA_ROOT/logs $DATA_ROOT/temp $DATA_ROOT/plugins $DATA_ROOT/themes $DATA_ROOT/ai_conversations $DATA_ROOT/ai_approvals $DATA_ROOT/webhooks $DATA_ROOT/invitations $DATA_ROOT/analytics $DATA_ROOT/mcp_audit $DATA_ROOT/mcp_rate $DATA_ROOT/feedback $DATA_ROOT/activity $DATA_ROOT/plugin-data"
 else
   legacy_layout
 fi

@@ -1,0 +1,6 @@
+# Runtime blobs and share records (never commit site data)
+.metadata.json
+/files/*
+!/files/.gitkeep
+/shares/*
+!/shares/.gitkeep

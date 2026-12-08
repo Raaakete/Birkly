@@ -57,6 +57,7 @@ $__birklyCanManageSettings = isset($_SESSION['user']) && function_exists('checkP
     }
     ?>
     <?php if (isset($page) && $page === 'media'): ?><script src="<?= htmlspecialchars(birkly_url('/admin/js/media-page.js')) ?>?v=<?= $__birklyAssetVersion ?>"<?= $__birklyScriptNonceAttr ?>></script><?php endif; ?>
+    <?php if (isset($page) && $page === 'media'): ?><script src="<?= htmlspecialchars(birkly_url('/admin/js/private-files-page.js')) ?>?v=<?= $__birklyAssetVersion ?>"<?= $__birklyScriptNonceAttr ?>></script><?php endif; ?>
     <?php if (isset($page) && $page === 'discovery'): ?>
     <?php
     require_once __DIR__ . '/../../core/discovery_admin_assets.php';
