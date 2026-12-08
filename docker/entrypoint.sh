@@ -120,7 +120,24 @@ if [ -L /app/content/collections ] && [ ! -d /app/content/collections ]; then
   rm -f /app/content/collections 2>/dev/null || true
   mkdir -p /app/content/collections 2>/dev/null || true
 fi
-chmod 777 /app/content/collections 2>/dev/null || true
+secure_data_tree() {
+  tree="$1"
+  if [ -z "$tree" ] || [ ! -e "$tree" ]; then
+    return 0
+  fi
+  chown -R www-data:www-data "$tree" 2>/dev/null || true
+  find "$tree" -type d -exec chmod 2770 {} \; 2>/dev/null || true
+  find "$tree" -type f -exec chmod 660 {} \; 2>/dev/null || true
+  if ! su -s /bin/sh www-data -c "touch \"$tree/.birkly-write-test\"" 2>/dev/null; then
+    echo "[entrypoint] WARN: $tree not writable by www-data — applying group-writable mode"
+    find "$tree" -type d -exec chmod 2770 {} \; 2>/dev/null || true
+    find "$tree" -type f -exec chmod 660 {} \; 2>/dev/null || true
+    chmod -R g+rwX "$tree" 2>/dev/null || true
+  fi
+  rm -f "$tree/.birkly-write-test" 2>/dev/null || true
+}
+
+secure_data_tree /app/content/collections
 
 if [ -L /app/project ]; then
   :
@@ -134,7 +151,9 @@ else
   ln -sfn /app/content/project /app/project 2>/dev/null || true
 fi
 
-chmod -R 777 $chmod_dirs 2>/dev/null || true
+for tree in $chmod_dirs; do
+  secure_data_tree "$tree"
+done
 
 # Git sync runs as www-data; project/ must be owned by the web user (not root from image build).
 project_git_dir() {

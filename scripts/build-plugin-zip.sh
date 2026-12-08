@@ -102,13 +102,17 @@ $versionArg = getenv("VERSION_ARG");
 $manifestPath = getenv("MANIFEST");
 $pluginJsonPath = getenv("PLUGIN_JSON");
 
-$manifest = json_decode((string) file_get_contents($manifestPath), true);
+$root = dirname($manifestPath);
+$slugsPath = $root . "/core/official_marketplace_slugs.json";
 $pluginJson = json_decode((string) file_get_contents($pluginJsonPath), true);
 $slug = trim((string) ($pluginJson["marketplace_slug"] ?? ""));
 if ($slug === "") {
-    $slugs = is_array($manifest["official_marketplace_slugs"] ?? null)
-        ? $manifest["official_marketplace_slugs"]
+    $slugs = is_file($slugsPath)
+        ? json_decode((string) file_get_contents($slugsPath), true)
         : [];
+    if (!is_array($slugs)) {
+        $slugs = [];
+    }
     $slug = $slugs[$pluginId] ?? null;
 }
 if (!is_string($slug) || $slug === "") {

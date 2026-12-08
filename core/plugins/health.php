@@ -48,6 +48,14 @@ function birkly_plugin_health_check(string $pluginId): array
         $errors = array_merge($errors, $depErrors);
     }
 
+    $depWarnings = check_plugin_dependency_warnings($pluginId);
+    if ($depWarnings !== []) {
+        if ($status === 'healthy') {
+            $status = 'warning';
+        }
+        $warnings = array_merge($warnings, $depWarnings);
+    }
+
     $declared = get_plugin_declared_capabilities($pluginId);
     $granted = get_plugin_granted_capabilities($pluginId);
     $undeclared = [];

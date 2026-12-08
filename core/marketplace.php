@@ -1071,25 +1071,9 @@ function birkly_marketplace_verify_license_status(string $slug, string $licenseR
  */
 function birkly_official_marketplace_slugs(): array
 {
-    static $map = null;
-    if (is_array($map)) {
-        return $map;
-    }
+    require_once __DIR__ . '/cms_release_manifest.php';
 
-    $map = [];
-    $path = __DIR__ . '/../scripts/cms-release-manifest.json';
-    if (is_file($path)) {
-        $decoded = json_decode((string) file_get_contents($path), true);
-        if (is_array($decoded['official_marketplace_slugs'] ?? null)) {
-            foreach ($decoded['official_marketplace_slugs'] as $pluginId => $slug) {
-                if (is_string($pluginId) && is_string($slug) && $slug !== '') {
-                    $map[$pluginId] = $slug;
-                }
-            }
-        }
-    }
-
-    return $map;
+    return birkly_official_marketplace_slugs_data();
 }
 
 /**
