@@ -54,6 +54,15 @@ jobs:
       - name: Template engine CI check
         run: ./scripts/ci-check.sh
 
+  apache-htaccess:
+    name: apache-htaccess-smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Apache .htaccess smoke (php:8.3-apache)
+        run: chmod +x scripts/apache_htaccess_smoke.sh && ./scripts/apache_htaccess_smoke.sh
+
   birkly-launch:
     name: birkly-launch-go
     runs-on: ubuntu-latest
