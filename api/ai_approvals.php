@@ -860,12 +860,7 @@ function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null)
     $oldEntry = $entry;
 
     require_once __DIR__ . '/../core/entries_find_replace.php';
-    require_once __DIR__ . '/../core/content_resolve.php';
-    $collectionSlug = trim((string) ($actionData['collection'] ?? ''));
-    if ($collectionSlug === '') {
-        $collectionSlug = $collection;
-    }
-  birkly_entries_write_version_before_save($collectionSlug, $entryId, $entry, (string) ($aiUser['id'] ?? $updatedBy));
+    birkly_entries_write_version_before_save($collection, $entryId, $entry, (string) ($aiUser['id'] ?? $updatedBy));
 
     require_once __DIR__ . '/ai_helpers.php';
     try {
@@ -885,9 +880,9 @@ function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null)
     require_once __DIR__ . '/../core/private_file_entry_guard.php';
     require_once __DIR__ . '/../core/entry_storage.php';
     $guardActor = is_array($aiUser) ? $aiUser : null;
-    birkly_private_file_entry_enforce_write_guard($collectionSlug, $entryId, $entry, $guardActor);
-    error_log("executeUpdateEntry: Updating entry via write_record: " . $collectionSlug . '/' . $entryId);
-    $result = birkly_entry_write_record($collectionSlug, $entryId, $entry);
+    birkly_private_file_entry_enforce_write_guard($collection, $entryId, $entry, $guardActor);
+    error_log("executeUpdateEntry: Updating entry via write_record: " . $collection . '/' . $entryId);
+    $result = birkly_entry_write_record($collection, $entryId, $entry);
     
     if ($result) {
         error_log("executeUpdateEntry: Successfully updated entry");
