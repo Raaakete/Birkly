@@ -74,6 +74,7 @@ function permissionGranted(array $permissions, string $permission): bool
     // Higher privileges imply lower-level read permissions.
     $impliedBy = [
         'read_media' => ['manage_media'],
+        'read_private_files' => ['manage_private_files'],
         'read_settings' => ['manage_settings'],
         'list_users' => ['manage_users'],
     ];

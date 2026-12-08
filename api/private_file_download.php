@@ -24,7 +24,10 @@ $mode = (string) ($_GET['mode'] ?? 'share');
 
 if ($mode === 'admin') {
     haru_secure_session_start();
-    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_private_files')) {
+    $adminUser = $_SESSION['user'] ?? null;
+    $canAdminDownload = is_array($adminUser)
+        && (checkPermission($adminUser, 'read_private_files') || checkPermission($adminUser, 'manage_private_files'));
+    if (!$canAdminDownload) {
         birkly_private_file_send_not_found();
         exit;
     }
@@ -122,6 +125,51 @@ if (!$limiter->isAllowed()) {
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: private, no-store');
     echo 'Too many requests';
+    exit;
+}
+
+$method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+$confirmDownload = (string) ($_GET['download'] ?? '') === '1';
+
+$resolvedPreview = birkly_private_file_share_resolve_token($token);
+if (empty($resolvedPreview['ok'])) {
+    $limiter->recordFailure();
+    log_security_event('private_file_share_denied', [
+        'reason' => (string) ($resolvedPreview['reason'] ?? 'bad_token'),
+        'share_id' => (string) ($resolvedPreview['share_id'] ?? ''),
+        'file_id' => (string) ($resolvedPreview['file_id'] ?? ''),
+    ], null, $logOptions);
+    birkly_private_file_send_not_found();
+    exit;
+}
+
+$previewFileId = (string) $resolvedPreview['file_id'];
+$previewBlob = birkly_private_file_resolve_blob($previewFileId);
+if ($previewBlob === null) {
+    log_security_event('private_file_share_denied', [
+        'reason' => 'missing_file',
+        'share_id' => (string) ($resolvedPreview['share_id'] ?? ''),
+        'file_id' => $previewFileId,
+    ], null, $logOptions);
+    birkly_private_file_send_not_found();
+    exit;
+}
+
+if ($method === 'HEAD') {
+    birkly_private_file_send_download_headers(
+        $previewBlob['path'],
+        $previewBlob['mime'],
+        $previewBlob['filename']
+    );
+    exit;
+}
+
+if (!$confirmDownload) {
+    if ($method !== 'GET') {
+        birkly_private_file_send_not_found();
+        exit;
+    }
+    birkly_private_file_share_send_landing($previewBlob['filename'], $token);
     exit;
 }
 

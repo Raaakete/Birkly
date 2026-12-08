@@ -40,26 +40,53 @@ link_persistent_dir() {
   return 0
 }
 
+# Private files live on the data volume only — never symlinked into the web root.
+migrate_private_files_off_web_root() {
+  local target="$1"
+  if ! mkdir -p "$target" 2>/dev/null; then
+    echo "[entrypoint] WARN: cannot create private files dir $target"
+    return 1
+  fi
+  if [ -e /app/private-files ]; then
+    if [ -L /app/private-files ]; then
+      src="$(readlink -f /app/private-files 2>/dev/null || readlink /app/private-files)"
+      if [ -n "$src" ] && [ -d "$src" ] && [ "$src" != "$target" ]; then
+        echo "[entrypoint] Migrating legacy /app/private-files symlink → $target"
+        cp -a "$src/." "$target/" 2>/dev/null || true
+      fi
+    elif [ -d /app/private-files ]; then
+      echo "[entrypoint] Migrating legacy /app/private-files directory → $target"
+      cp -a /app/private-files/. "$target/" 2>/dev/null || true
+    fi
+    rm -rf /app/private-files 2>/dev/null || true
+  fi
+  return 0
+}
+
 legacy_layout() {
   echo "[entrypoint] Using legacy in-container data dirs (check volume mount at /app/data)"
-  DIRS="/app/content /app/media /app/private-files /app/settings /app/users /app/data /app/cache /app/logs /app/temp /app/plugins /app/themes /app/data/plugin-data"
+  DIRS="/app/content /app/media /app/settings /app/users /app/data /app/cache /app/logs /app/temp /app/plugins /app/themes /app/data/plugin-data"
   for dir in $DIRS; do
     mkdir -p "$dir" 2>/dev/null || true
   done
-  chmod_dirs="/app/content /app/media /app/private-files /app/settings /app/users /app/data /app/cache /app/logs /app/temp /app/plugins /app/themes /app/data/plugin-data"
+  migrate_private_files_off_web_root "/app/data/private-files"
+  chmod_dirs="/app/content /app/media /app/settings /app/users /app/data /app/cache /app/logs /app/temp /app/plugins /app/themes /app/data/plugin-data"
 }
 
 if [ -n "$DATA_ROOT" ]; then
   echo "[entrypoint] Unified data root: $DATA_ROOT (single volume mount)"
   if mkdir -p "$DATA_ROOT" 2>/dev/null; then
   USE_DATA_ROOT=1
-  for name in content settings users media private-files cache logs temp plugins themes; do
+  for name in content settings users media cache logs temp plugins themes; do
     if ! link_persistent_dir "$name"; then
       echo "[entrypoint] WARN: data symlink failed for $name — falling back to legacy layout"
       USE_DATA_ROOT=0
       break
     fi
   done
+  if [ "$USE_DATA_ROOT" -eq 1 ]; then
+    migrate_private_files_off_web_root "$DATA_ROOT/private-files"
+  fi
   else
     echo "[entrypoint] WARN: cannot write $DATA_ROOT — falling back to legacy layout"
     USE_DATA_ROOT=0

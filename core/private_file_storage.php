@@ -11,7 +11,73 @@ require_once __DIR__ . '/media_storage.php';
 
 function birkly_private_files_dir(): string
 {
-    return birkly_project_root() . '/private-files';
+    require_once __DIR__ . '/birkly_data_paths.php';
+    $dataRoot = birkly_data_root();
+    if ($dataRoot !== null) {
+        return rtrim($dataRoot, '/\\') . '/private-files';
+    }
+
+    return birkly_project_root() . '/data/private-files';
+}
+
+/**
+ * Zip prefix for backup/restore (matches on-disk location under the CMS root).
+ */
+function birkly_private_files_backup_zip_prefix(): string
+{
+    $dir = birkly_private_files_dir();
+    $root = rtrim(birkly_project_root(), '/\\');
+    if (str_starts_with($dir, $root)) {
+        return ltrim(str_replace('\\', '/', substr($dir, strlen($root))), '/');
+    }
+
+    return 'private-files';
+}
+
+/**
+ * Web path prefix used for HTTP exposure probes (must stay non-servable).
+ */
+function birkly_private_files_http_path_prefix(): string
+{
+    return '/' . trim(birkly_private_files_backup_zip_prefix(), '/') . '/';
+}
+
+/**
+ * Zip/backup path prefixes that may appear in older backups.
+ *
+ * @return list<string>
+ */
+function birkly_private_files_backup_zip_prefixes(): array
+{
+    $current = trim(birkly_private_files_backup_zip_prefix(), '/');
+    $prefixes = [$current, 'private-files', 'data/private-files'];
+
+    return array_values(array_unique($prefixes));
+}
+
+/**
+ * Path inside the private-files storage root from a zip entry, or null.
+ */
+function birkly_private_files_inner_path_from_zip(string $zipRelative): ?string
+{
+    $zipRelative = str_replace('\\', '/', ltrim($zipRelative, '/'));
+    foreach (birkly_private_files_backup_zip_prefixes() as $prefix) {
+        if ($zipRelative === $prefix) {
+            return '';
+        }
+        $lead = $prefix . '/';
+        if (str_starts_with($zipRelative, $lead)) {
+            $inner = substr($zipRelative, strlen($lead));
+            $sanitized = birkly_path_sanitize_relative($inner);
+            if ($sanitized === null) {
+                return null;
+            }
+
+            return $sanitized;
+        }
+    }
+
+    return null;
 }
 
 function birkly_private_files_metadata_path(): string
@@ -55,14 +121,60 @@ function birkly_private_files_ensure_storage(): array
 }
 
 /**
+ * @return resource|false
+ */
+function birkly_private_file_metadata_lock()
+{
+    $ensure = birkly_private_files_ensure_storage();
+    if (!$ensure['ok']) {
+        return false;
+    }
+    $lockPath = birkly_private_files_dir() . '/.metadata.lock';
+    $fp = fopen($lockPath, 'c+');
+    if ($fp === false) {
+        return false;
+    }
+    if (!flock($fp, LOCK_EX)) {
+        fclose($fp);
+
+        return false;
+    }
+
+    return $fp;
+}
+
+/**
+ * @param resource $lock
+ */
+function birkly_private_file_metadata_unlock($lock): void
+{
+    if (!is_resource($lock)) {
+        return;
+    }
+    flock($lock, LOCK_UN);
+    fclose($lock);
+}
+
+/**
  * @return array<string, array<string, mixed>>
  */
 function birkly_private_file_load_metadata(): array
 {
-    $ensure = birkly_private_files_ensure_storage();
-    if (!$ensure['ok']) {
+    $lock = birkly_private_file_metadata_lock();
+    if ($lock === false) {
         return [];
     }
+    $metadata = birkly_private_file_load_metadata_unlocked();
+    birkly_private_file_metadata_unlock($lock);
+
+    return $metadata;
+}
+
+/**
+ * @return array<string, array<string, mixed>>
+ */
+function birkly_private_file_load_metadata_unlocked(): array
+{
     $path = birkly_private_files_metadata_path();
     if (!is_file($path)) {
         return [];
@@ -75,12 +187,8 @@ function birkly_private_file_load_metadata(): array
 /**
  * @param array<string, array<string, mixed>> $metadata
  */
-function birkly_private_file_save_metadata(array $metadata): bool
+function birkly_private_file_save_metadata_unlocked(array $metadata): bool
 {
-    $ensure = birkly_private_files_ensure_storage();
-    if (!$ensure['ok']) {
-        return false;
-    }
     $path = birkly_private_files_metadata_path();
     $json = json_encode($metadata, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     if ($json === false) {
@@ -100,6 +208,48 @@ function birkly_private_file_save_metadata(array $metadata): bool
     }
 
     return true;
+}
+
+/**
+ * @param array<string, array<string, mixed>> $metadata
+ */
+function birkly_private_file_save_metadata(array $metadata): bool
+{
+    $ensure = birkly_private_files_ensure_storage();
+    if (!$ensure['ok']) {
+        return false;
+    }
+    $lock = birkly_private_file_metadata_lock();
+    if ($lock === false) {
+        return false;
+    }
+    $ok = birkly_private_file_save_metadata_unlocked($metadata);
+    birkly_private_file_metadata_unlock($lock);
+
+    return $ok;
+}
+
+/**
+ * @param callable(array<string, array<string, mixed>>):bool $writer
+ */
+function birkly_private_file_with_metadata_lock(callable $writer): bool
+{
+    $ensure = birkly_private_files_ensure_storage();
+    if (!$ensure['ok']) {
+        return false;
+    }
+    $lock = birkly_private_file_metadata_lock();
+    if ($lock === false) {
+        return false;
+    }
+    $metadata = birkly_private_file_load_metadata_unlocked();
+    $ok = (bool) $writer($metadata);
+    if ($ok) {
+        $ok = birkly_private_file_save_metadata_unlocked($metadata);
+    }
+    birkly_private_file_metadata_unlock($lock);
+
+    return $ok;
 }
 
 function birkly_private_file_generate_id(): string
@@ -171,23 +321,23 @@ function birkly_private_file_delete(string $fileId): bool
     require_once __DIR__ . '/private_file_shares.php';
     birkly_private_file_revoke_shares_for_file($fileId);
 
-    $metadata = birkly_private_file_load_metadata();
-    if (!isset($metadata[$fileId])) {
-        return false;
-    }
-
     $blob = birkly_private_file_blob_path($fileId);
-    $filesRoot = realpath(birkly_private_files_dir() . '/files');
-    if ($filesRoot !== false) {
-        $real = realpath($blob);
-        if ($real !== false && str_starts_with($real, $filesRoot) && is_file($real)) {
-            @unlink($real);
+
+    return birkly_private_file_with_metadata_lock(static function (array &$metadata) use ($fileId, $blob): bool {
+        if (!isset($metadata[$fileId])) {
+            return false;
         }
-    }
+        $filesRoot = realpath(birkly_private_files_dir() . '/files');
+        if ($filesRoot !== false) {
+            $real = realpath($blob);
+            if ($real !== false && str_starts_with($real, $filesRoot) && is_file($real)) {
+                @unlink($real);
+            }
+        }
+        unset($metadata[$fileId]);
 
-    unset($metadata[$fileId]);
-
-    return birkly_private_file_save_metadata($metadata);
+        return true;
+    });
 }
 
 /**

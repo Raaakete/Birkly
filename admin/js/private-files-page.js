@@ -20,6 +20,11 @@
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
   }
 
+  function canReadPrivate() {
+    const perms = (window.Birkly && Birkly.currentUser && Birkly.currentUser.permissions) || [];
+    return perms.includes('*') || perms.includes('read_private_files') || perms.includes('manage_private_files');
+  }
+
   function canManagePrivate() {
     const perms = (window.Birkly && Birkly.currentUser && Birkly.currentUser.permissions) || [];
     return perms.includes('*') || perms.includes('manage_private_files');
@@ -38,7 +43,30 @@
     return (n / (1024 * 1024)).toFixed(1) + ' MB';
   }
 
-  const state = { files: [], shareFileId: null };
+  const state = { files: [], shareFileId: null, httpExposure: null };
+
+  function applyExposureUi() {
+    const note = document.getElementById('private-files-health');
+    if (!note) return;
+    const exposure = state.httpExposure;
+    if (!exposure || !exposure.detail) {
+      note.hidden = true;
+      return;
+    }
+    note.textContent = exposure.detail;
+    note.hidden = false;
+    const st = exposure.status || '';
+    note.classList.toggle('is-warning', st !== 'ok');
+    note.classList.toggle('is-danger', st === 'exposed');
+    const uploadBtn = document.getElementById('private-files-upload-btn');
+    if (uploadBtn) {
+      uploadBtn.disabled = st === 'exposed' || !canManagePrivate();
+    }
+  }
+
+  function operationsBlocked() {
+    return state.httpExposure && state.httpExposure.status === 'exposed';
+  }
 
   function setTab(tab) {
     const isPrivate = tab === 'private';
@@ -59,12 +87,17 @@
     const res = await fetch(apiUrl('list', { search: q }), { credentials: 'same-origin' });
     const data = await res.json();
     state.files = (data.data && data.data.files) || [];
+    if (data.data && data.data.http_exposure) {
+      state.httpExposure = data.data.http_exposure;
+      applyExposureUi();
+    }
     renderList();
   }
 
   function renderList() {
     const el = document.getElementById('private-files-list');
     if (!el) return;
+    const manage = canManagePrivate();
     if (!state.files.length) {
       el.innerHTML = '<p class="empty-state-text">' + escapeHtml(t('private_files_empty', 'No private files yet.')) + '</p>';
       return;
@@ -72,18 +105,24 @@
     el.innerHTML = '<table class="table"><thead><tr><th>' + escapeHtml(t('private_files_name', 'Name')) +
       '</th><th>' + escapeHtml(t('private_files_size', 'Size')) + '</th><th></th></tr></thead><tbody>' +
       state.files.map(function (file) {
+        let actions = '<button type="button" class="button is-small" data-private-action="download" data-id="' + escapeHtml(file.id) + '">' +
+          escapeHtml(t('private_files_download', 'Download')) + '</button>';
+        if (manage) {
+          actions += ' <button type="button" class="button is-small" data-private-action="share" data-id="' + escapeHtml(file.id) + '">' +
+            escapeHtml(t('private_files_share', 'Share')) + '</button> ' +
+            '<button type="button" class="button is-small is-danger" data-private-action="delete" data-id="' + escapeHtml(file.id) + '">' +
+            escapeHtml(t('delete', 'Delete')) + '</button>';
+        }
         return '<tr><td>' + escapeHtml(file.original_name) + '</td><td>' + escapeHtml(formatSize(file.size)) +
-          '</td><td class="table-actions">' +
-          '<button type="button" class="button is-small" data-private-action="share" data-id="' + escapeHtml(file.id) + '">' +
-          escapeHtml(t('private_files_share', 'Share')) + '</button> ' +
-          '<button type="button" class="button is-small" data-private-action="download" data-id="' + escapeHtml(file.id) + '">' +
-          escapeHtml(t('private_files_download', 'Download')) + '</button> ' +
-          '<button type="button" class="button is-small is-danger" data-private-action="delete" data-id="' + escapeHtml(file.id) + '">' +
-          escapeHtml(t('delete', 'Delete')) + '</button></td></tr>';
+          '</td><td class="table-actions">' + actions + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
 
   async function uploadFile(file) {
+    if (operationsBlocked()) {
+      window.alert(state.httpExposure.detail || t('private_files_http_exposed', 'Private files are exposed over HTTP.'));
+      return;
+    }
     const fd = new FormData();
     fd.append('file', file);
     fd.append('_csrf', csrf());
@@ -115,6 +154,10 @@
   }
 
   function openShareModal(fileId) {
+    if (operationsBlocked()) {
+      window.alert(state.httpExposure.detail || t('private_files_http_exposed', 'Private files are exposed over HTTP.'));
+      return;
+    }
     state.shareFileId = fileId;
     document.getElementById('private-share-file-id').value = fileId;
     document.getElementById('private-share-created').hidden = true;
@@ -144,6 +187,10 @@
   }
 
   async function createShare() {
+    if (operationsBlocked()) {
+      window.alert(state.httpExposure.detail || t('private_files_http_exposed', 'Private files are exposed over HTTP.'));
+      return;
+    }
     const fileId = state.shareFileId;
     const fd = new FormData();
     fd.append('file_id', fileId);
@@ -177,23 +224,23 @@
   async function runHealthCheck() {
     const res = await fetch(apiUrl('http_exposure_check'), { credentials: 'same-origin' });
     const data = await res.json();
-    const note = document.getElementById('private-files-health');
-    if (!note) return;
-    const detail = (data.data && data.data.detail) || '';
-    note.textContent = detail;
-    note.hidden = !detail;
-    const st = (data.data && data.data.status) || '';
-    note.classList.toggle('is-warning', st !== 'ok');
-    note.classList.toggle('is-danger', st === 'exposed');
+    if (data.data) {
+      state.httpExposure = data.data;
+      applyExposureUi();
+    }
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    if (!canManagePrivate()) {
+    if (!canReadPrivate()) {
       return;
     }
     const privateTab = document.getElementById('media-tab-private');
     if (privateTab) {
       privateTab.hidden = false;
+    }
+    const uploadBtn = document.getElementById('private-files-upload-btn');
+    if (uploadBtn) {
+      uploadBtn.hidden = !canManagePrivate();
     }
 
     document.querySelectorAll('[data-media-library-tab]').forEach(function (btn) {

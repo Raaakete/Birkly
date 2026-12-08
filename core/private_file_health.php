@@ -71,6 +71,59 @@ function birkly_private_files_http_exposure_load(): array
 /**
  * @param array{status:string,detail:string,canary?:string,checked_at?:string} $result
  */
+function birkly_private_files_http_operations_blocked(): ?string
+{
+    $state = birkly_private_files_http_exposure_load();
+    if (($state['status'] ?? '') === 'exposed') {
+        return (string) ($state['detail'] !== ''
+            ? $state['detail']
+            : 'Private files are reachable over HTTP. Update your web server configuration.');
+    }
+
+    return null;
+}
+
+/**
+ * @return array{status:int,body:string}
+ */
+function birkly_private_files_http_fetch(string $url): array
+{
+    $httpStatus = 0;
+    $body = '';
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        if ($ch !== false) {
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_TIMEOUT => 5,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            ]);
+            $body = (string) curl_exec($ch);
+            $httpStatus = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+        }
+    } else {
+        $parts = parse_url($url);
+        $host = (string) ($parts['host'] ?? '127.0.0.1');
+        $port = (int) ($parts['port'] ?? 80);
+        $path = (string) ($parts['path'] ?? '/');
+        $fp = @fsockopen($host, $port, $errno, $errstr, 2);
+        if ($fp) {
+            fwrite($fp, "GET {$path} HTTP/1.0\r\nHost: {$host}\r\nConnection: close\r\n\r\n");
+            $raw = stream_get_contents($fp);
+            fclose($fp);
+            if (preg_match('/^HTTP\/\d\.\d\s+(\d+)/', is_string($raw) ? $raw : '', $m)) {
+                $httpStatus = (int) $m[1];
+            }
+            $body = is_string($raw) ? $raw : '';
+        }
+    }
+
+    return ['status' => $httpStatus, 'body' => $body];
+}
+
 function birkly_private_files_http_exposure_save(array $result): void
 {
     $dir = birkly_project_root() . '/cache';
@@ -127,58 +180,44 @@ function birkly_private_files_http_exposure_check(): array
         return $result;
     }
 
-    $url = birkly_hosting_absolute_app_url('/private-files/files/' . rawurlencode($canaryName));
-    $httpStatus = 0;
-    $body = '';
-
-    if (function_exists('curl_init')) {
-        $ch = curl_init($url);
-        if ($ch !== false) {
-            curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_TIMEOUT => 5,
-                CURLOPT_CONNECTTIMEOUT => 3,
-                CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            ]);
-            $body = (string) curl_exec($ch);
-            $httpStatus = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
+    $probePaths = [
+        birkly_private_files_http_path_prefix() . 'files/' . rawurlencode($canaryName),
+        birkly_private_files_http_path_prefix() . '.metadata.json',
+        '/private-files/files/' . rawurlencode($canaryName),
+        '/private-files/.metadata.json',
+    ];
+    $probePaths = array_values(array_unique($probePaths));
+    $checkedAt = gmdate('c');
+    $anyUnknown = false;
+    foreach ($probePaths as $webPath) {
+        $fetch = birkly_private_files_http_fetch(birkly_hosting_absolute_app_url($webPath));
+        $httpStatus = (int) $fetch['status'];
+        $body = $fetch['body'];
+        if (str_contains($webPath, '.metadata')) {
+            $state = ($httpStatus === 200) ? 'exposed' : birkly_private_files_http_probe_classify($httpStatus, $body, $probeMarker);
+        } else {
+            $state = birkly_private_files_http_probe_classify($httpStatus, $body, $probeMarker);
         }
-    } else {
-        $parts = parse_url($url);
-        $host = (string) ($parts['host'] ?? '127.0.0.1');
-        $port = (int) ($parts['port'] ?? 80);
-        $path = (string) ($parts['path'] ?? '/');
-        $fp = @fsockopen($host, $port, $errno, $errstr, 2);
-        if ($fp) {
-            fwrite($fp, "GET {$path} HTTP/1.0\r\nHost: {$host}\r\nConnection: close\r\n\r\n");
-            $raw = stream_get_contents($fp);
-            fclose($fp);
-            if (preg_match('/^HTTP\/\d\.\d\s+(\d+)/', $raw, $m)) {
-                $httpStatus = (int) $m[1];
-            }
-            $body = $raw;
+        if ($state === 'exposed') {
+            @unlink($canaryPath);
+            $result = [
+                'status' => 'exposed',
+                'detail' => 'Private files are reachable over HTTP at ' . $webPath . '. Update your web server configuration.',
+                'canary' => $canaryName,
+                'checked_at' => $checkedAt,
+            ];
+            birkly_private_files_http_exposure_save($result);
+
+            return $result;
+        }
+        if ($state === 'unknown') {
+            $anyUnknown = true;
         }
     }
 
     @unlink($canaryPath);
 
-    $state = birkly_private_files_http_probe_classify($httpStatus, $body, $probeMarker);
-    $checkedAt = gmdate('c');
-
-    if ($state === 'exposed') {
-        $result = [
-            'status' => 'exposed',
-            'detail' => 'Private files folder is reachable over HTTP. Update your web server configuration.',
-            'canary' => $canaryName,
-            'checked_at' => $checkedAt,
-        ];
-        birkly_private_files_http_exposure_save($result);
-
-        return $result;
-    }
-    if ($state === 'unknown') {
+    if ($anyUnknown) {
         $result = [
             'status' => 'unknown',
             'detail' => "Couldn't verify that private files are protected. Check your web server configuration.",

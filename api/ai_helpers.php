@@ -2446,8 +2446,16 @@ function convertRolePermissionsToFlatList($rolePermissions) {
         }
         // Media  → media permissions
         elseif ($resource === 'private_files') {
-            if (array_intersect($actions, ['view', 'read', 'create', 'update', 'write', 'edit', 'delete'])) {
+            if (in_array('view', $actions, true) || in_array('read', $actions, true)) {
+                $flatPermissions[] = 'read_private_files';
+            }
+            if (array_intersect($actions, ['create', 'upload'])) {
                 $flatPermissions[] = 'manage_private_files';
+                $flatPermissions[] = 'read_private_files';
+            }
+            if (array_intersect($actions, ['update', 'write', 'edit', 'delete'])) {
+                $flatPermissions[] = 'manage_private_files';
+                $flatPermissions[] = 'read_private_files';
             }
         }
         elseif ($resource === 'media') {

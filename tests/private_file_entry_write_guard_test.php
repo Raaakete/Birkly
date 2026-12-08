@@ -22,15 +22,18 @@ function pfw_assert(bool $ok, string $msg): void
 
 $sandbox = sys_get_temp_dir() . '/birkly-pf-guard-' . getmypid();
 @mkdir($sandbox . '/content/collections/demo/entries', 0775, true);
-@mkdir($sandbox . '/private-files/files', 0750, true);
 @mkdir($sandbox . '/settings', 0775, true);
 file_put_contents($sandbox . '/settings/plugins.json', '{}');
 
 $GLOBALS['__birkly_project_root'] = $sandbox;
+$GLOBALS['__birkly_data_root'] = null;
+putenv('BIRKLY_DATA');
 
 require_once $root . '/core/private_file_storage.php';
 require_once $root . '/core/entry_storage.php';
 require_once $root . '/core/private_file_entry_guard.php';
+
+birkly_private_files_ensure_storage();
 
 $publicFile = birkly_private_file_generate_id();
 $secretFile = birkly_private_file_generate_id();
