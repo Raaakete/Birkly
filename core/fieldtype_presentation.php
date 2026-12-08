@@ -322,15 +322,27 @@ function birkly_fieldtype_presentation_register_filters(): void
     }
     $registered = true;
 
-    add_filter('birkly_ai_read_entry', static function (array $entry, string $collection) {
+    add_filter('birkly_ai_read_entry', static function ($entry, string $collection) {
+        if (!is_array($entry)) {
+            return $entry;
+        }
+
         return birkly_entry_mask_sensitive_for_collection($entry, $collection);
     }, 10);
 
-    add_filter('birkly_public_entry_filter', static function (array $entry, string $collection) {
+    add_filter('birkly_public_entry_filter', static function ($entry, string $collection) {
+        if (!is_array($entry)) {
+            return $entry;
+        }
+
         return birkly_entry_mask_sensitive_for_collection($entry, $collection, null, true);
     }, 10);
 
-    add_filter('birkly_ai_read_entry', static function (array $entry, string $collection) {
+    add_filter('birkly_ai_read_entry', static function ($entry, string $collection) {
+        if (!is_array($entry)) {
+            return $entry;
+        }
+
         return birkly_entry_attach_mcp_read_hints($entry, $collection);
     }, 15);
 }
