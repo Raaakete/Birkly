@@ -31,9 +31,7 @@ require_once $root . '/core/private_file_health.php';
 require_once $root . '/api/auth.php';
 require_once $root . '/api/rate_limit.php';
 
-$testDir = sys_get_temp_dir() . '/birkly-pf-' . bin2hex(random_bytes(4));
-@mkdir($testDir . '/private-files/files', 0750, true);
-@mkdir($testDir . '/private-files/shares', 0750, true);
+birkly_private_files_ensure_storage();
 
 $origRoot = $root;
 // Use isolated tree under project root for backup test subdir only.
@@ -120,7 +118,9 @@ birkly_private_file_delete($fileId);
 $missing = birkly_private_file_share_resolve_token($tok4);
 pf_assert(($missing['ok'] ?? false) === false, 'file deleted while link exists');
 
-pf_assert(birkly_is_private_tree_uri('/private-files/files/x'), 'private tree denies path');
+pf_assert(birkly_is_private_tree_uri('/private-files/files/x'), 'legacy private-files path denied');
+$pfPrefix = trim(birkly_private_files_http_path_prefix(), '/');
+pf_assert(birkly_is_private_tree_uri('/' . $pfPrefix . '/files/x'), 'storage path denied over HTTP router');
 
 $editorPerms = getPermissionsForRole('editor');
 pf_assert(!in_array('manage_private_files', $editorPerms, true), 'editor lacks manage_private_files by default');
@@ -149,10 +149,11 @@ $created = birkly_backup_create_zip($cmsRoot, $zipPath);
 pf_assert(($created['ok'] ?? false) === true, 'backup includes private-files');
 
 $restoreRoot = sys_get_temp_dir() . '/birkly-pf-restore-' . bin2hex(random_bytes(3));
-@mkdir($restoreRoot . '/private-files/files', 0750, true);
+@mkdir($restoreRoot, 0755, true);
 $restore = birkly_backup_restore_zip($zipPath, $restoreRoot);
 pf_assert(($restore['ok'] ?? false) === true, 'restore zip ok');
-$restoredBlob = $restoreRoot . '/private-files/files/' . $fileId2;
+$zipPrefix = birkly_private_files_backup_zip_prefix();
+$restoredBlob = $restoreRoot . '/' . $zipPrefix . '/files/' . $fileId2;
 pf_assert(is_file($restoredBlob), 'restored private file blob');
 
 $mime = birkly_private_file_normalize_download_mime('text/html');

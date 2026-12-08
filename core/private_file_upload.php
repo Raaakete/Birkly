@@ -93,7 +93,6 @@ function birkly_private_file_store_upload(array $file, string $uploadedBy, strin
         return ['ok' => false, 'message' => 'Could not save file.'];
     }
 
-    $metadata = birkly_private_file_load_metadata();
     $record = [
         'id' => $fileId,
         'original_name' => (string) $check['original_name'],
@@ -104,8 +103,12 @@ function birkly_private_file_store_upload(array $file, string $uploadedBy, strin
         'uploaded_by' => $uploadedBy,
         'note' => $note,
     ];
-    $metadata[$fileId] = $record;
-    if (!birkly_private_file_save_metadata($metadata)) {
+    $saved = birkly_private_file_with_metadata_lock(static function (array &$metadata) use ($fileId, $record): bool {
+        $metadata[$fileId] = $record;
+
+        return true;
+    });
+    if (!$saved) {
         @unlink($dest);
 
         return ['ok' => false, 'message' => 'Could not save metadata.'];

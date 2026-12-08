@@ -26,8 +26,29 @@ haru_secure_session_start();
 
 $action = (string) ($_GET['action'] ?? $_POST['action'] ?? 'list');
 
-if ($action === 'download') {
+function birkly_admin_private_files_require_read(): void
+{
+    global $_SESSION;
+    if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
+        http_response_code(401);
+        echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+        exit;
+    }
+    $user = $_SESSION['user'];
+    if (!checkPermission($user, 'read_private_files') && !checkPermission($user, 'manage_private_files')) {
+        http_response_code(403);
+        echo json_encode(['status' => 'error', 'message' => 'Forbidden']);
+        exit;
+    }
+}
+
+function birkly_admin_private_files_require_manage(): void
+{
     requireAuth('manage_private_files');
+}
+
+if ($action === 'download') {
+    birkly_admin_private_files_require_read();
     $fileId = (string) ($_GET['id'] ?? '');
     $resolved = birkly_private_file_resolve_blob($fileId);
     if ($resolved === null) {
@@ -41,27 +62,37 @@ if ($action === 'download') {
 header('Content-Type: application/json');
 
 if ($action === 'http_exposure_check') {
-    requireAuth('manage_private_files');
+    birkly_admin_private_files_require_read();
     echo json_encode(['status' => 'ok', 'data' => birkly_private_files_http_exposure_check()]);
     exit;
 }
 
 $writeActions = ['upload', 'delete', 'create_share', 'revoke_share'];
 if (in_array($action, $writeActions, true)) {
-    requireAuth('manage_private_files');
+    birkly_admin_private_files_require_manage();
+    $blocked = birkly_private_files_http_operations_blocked();
+    if ($blocked !== null && in_array($action, ['upload', 'create_share'], true)) {
+        http_response_code(503);
+        echo json_encode(['status' => 'error', 'message' => $blocked]);
+        exit;
+    }
     if (!validate_csrf_token((string) ($_POST['_csrf'] ?? ''))) {
         http_response_code(403);
         echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
         exit;
     }
 } else {
-    requireAuth('manage_private_files');
+    birkly_admin_private_files_require_read();
 }
 
 $userLabel = (string) ($_SESSION['user']['email'] ?? $_SESSION['user']['name'] ?? $_SESSION['user']['id'] ?? 'Admin');
 
 switch ($action) {
     case 'list':
+        $exposure = birkly_private_files_http_exposure_load();
+        if (($exposure['status'] ?? '') === 'unknown' && empty($_GET['skip_exposure_probe'])) {
+            $exposure = birkly_private_files_http_exposure_check();
+        }
         $search = strtolower(trim((string) ($_GET['search'] ?? '')));
         $metadata = birkly_private_file_load_metadata();
         $items = [];
@@ -82,7 +113,13 @@ switch ($action) {
             $items[] = birkly_private_file_admin_list_item($record);
         }
         usort($items, static fn ($a, $b) => strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? '')));
-        echo json_encode(['status' => 'ok', 'data' => ['files' => $items]]);
+        echo json_encode([
+            'status' => 'ok',
+            'data' => [
+                'files' => $items,
+                'http_exposure' => $exposure,
+            ],
+        ]);
         break;
 
     case 'upload':

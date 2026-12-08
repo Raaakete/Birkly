@@ -9,6 +9,7 @@ $root = dirname(__DIR__);
 $errors = [];
 
 require_once $root . '/core/project_site.php';
+require_once $root . '/core/private_file_storage.php';
 require_once $root . '/core/cli_only.php';
 require_once $root . '/core/initial_admin.php';
 
@@ -23,6 +24,8 @@ $denied = [
     '/users/abc.json',
     '/content/collections/blog/collection.json',
     '/private-files/files/deadbeef',
+    birkly_private_files_http_path_prefix() . 'files/deadbeef',
+    birkly_private_files_http_path_prefix() . '.metadata.json',
     '/data/plugins/commerce/encryption_key.txt',
     '/core/secret_box.php',
     '/cache/ssr/page.html',
@@ -171,6 +174,24 @@ if (!is_resource($server)) {
         if ($downloadStatus !== 404) {
             private_tree_fail('download route must reach handler (missing token 404): ' . $downloadStatus, $errors);
         }
+        birkly_private_files_ensure_storage();
+        $probeName = birkly_private_file_generate_id();
+        $probePath = birkly_private_file_blob_path($probeName);
+        file_put_contents($probePath, 'probe-secret');
+        $metaPath = birkly_private_files_metadata_path();
+        if (is_file($metaPath)) {
+            $metaProbe = 'http://127.0.0.1:' . $port . birkly_private_files_http_path_prefix() . '.metadata.json';
+            [$metaStatus, $metaBody] = private_tree_http($metaProbe);
+            if ($metaStatus !== 403 || $metaBody !== "Forbidden\n") {
+                private_tree_fail('private files metadata must be forbidden: ' . $metaStatus, $errors);
+            }
+        }
+        $blobProbe = 'http://127.0.0.1:' . $port . birkly_private_files_http_path_prefix() . 'files/' . rawurlencode($probeName);
+        [$blobStatus, $blobBody] = private_tree_http($blobProbe);
+        if ($blobStatus !== 403 || $blobBody !== "Forbidden\n") {
+            private_tree_fail('private file blobs must be forbidden: ' . $blobStatus, $errors);
+        }
+        @unlink($probePath);
     }
     proc_terminate($server);
     fclose($pipes[1]);

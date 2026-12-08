@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/storage/safe_path.php';
 require_once __DIR__ . '/private_file_grant_secret.php';
+require_once __DIR__ . '/private_file_storage.php';
 
 /**
  * @return list<string>
@@ -42,11 +43,54 @@ function birkly_backup_entry_relative(string $name): ?string
     }
 
     $parts = explode('/', $sanitized);
+    if (($parts[0] ?? '') === 'data' && ($parts[1] ?? '') === 'private-files') {
+        return $sanitized;
+    }
     if (!in_array($parts[0] ?? '', birkly_backup_trees(), true)) {
         return null;
     }
 
     return $sanitized;
+}
+
+/**
+ * Add private-files tree files when stored outside the top-level private-files/ folder.
+ */
+function birkly_backup_add_private_files_entries(ZipArchive $zip, string $cmsRoot, int &$fileCount): void
+{
+    $prefix = birkly_private_files_backup_zip_prefix();
+    if ($prefix === 'private-files') {
+        return;
+    }
+    $dir = birkly_private_files_dir();
+    if (!is_dir($dir)) {
+        return;
+    }
+    $rootReal = realpath($dir);
+    if ($rootReal === false) {
+        return;
+    }
+    $files = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($rootReal, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::SELF_FIRST
+    );
+    foreach ($files as $file) {
+        if (!$file instanceof SplFileInfo || $file->isLink()) {
+            continue;
+        }
+        $filePath = $file->getRealPath();
+        if ($filePath === false || !str_starts_with($filePath, $rootReal . DIRECTORY_SEPARATOR)) {
+            continue;
+        }
+        $relative = str_replace('\\', '/', substr($filePath, strlen($rootReal) + 1));
+        $localPath = $prefix . '/' . $relative;
+        if ($file->isDir()) {
+            $zip->addEmptyDir($localPath);
+        } else {
+            $zip->addFile($filePath, $localPath);
+            $fileCount++;
+        }
+    }
 }
 
 function birkly_backup_zip_entry_is_link(ZipArchive $zip, int $index): bool
@@ -146,6 +190,7 @@ function birkly_backup_create_zip(string $cmsRoot, string $zipPath): array
                 }
             }
         }
+        birkly_backup_add_private_files_entries($zip, $cmsRoot, $fileCount);
     } catch (UnexpectedValueException $e) {
         $zip->close();
         @unlink($zipPath);
