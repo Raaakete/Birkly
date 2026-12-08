@@ -117,8 +117,11 @@ try {
         exit;
     }
 
-    require_once __DIR__ . '/session.php';
-    birkly_site_session_start();
+    require_once __DIR__ . '/../core/site_session_request.php';
+    if (birkly_site_session_request_indicated()) {
+        require_once __DIR__ . '/session.php';
+        birkly_site_session_start();
+    }
 
     $result = birkly_run_page_bundle_requests($storage, $requests, $language, [
         'lean' => $lean,

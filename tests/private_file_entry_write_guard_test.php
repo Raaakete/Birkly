@@ -95,6 +95,40 @@ birkly_entry_write_record('demo', $entryId, $viaRecord);
 $reloaded = birkly_entry_read_record('demo', $entryId);
 pfw_assert(($reloaded['attachment'] ?? '') === $publicFile, 'write_record enforces guard for editor session');
 
+// find_replace: guard revert must not bump version or count as updated.
+require_once $root . '/core/entries_find_replace.php';
+$_SESSION['user'] = $editor;
+$versionBefore = (int) ($baseEntry['version'] ?? 1);
+file_put_contents(
+    $sandbox . '/content/collections/demo/entries/' . $entryId . '.json',
+    json_encode(array_merge($baseEntry, ['version' => $versionBefore]))
+);
+$fr = birkly_entries_find_replace_collection('demo', $publicFile, $secretFile, false, [$entryId], [
+    'updated_by' => 'editor@test',
+]);
+$reloadedFr = json_decode(
+    (string) file_get_contents($sandbox . '/content/collections/demo/entries/' . $entryId . '.json'),
+    true
+);
+pfw_assert(($fr['updated'] ?? -1) === 0, 'find_replace updated count zero when guard reverts');
+pfw_assert((int) ($reloadedFr['version'] ?? 0) === $versionBefore, 'find_replace skips version bump when guard reverts');
+pfw_assert(($reloadedFr['attachment'] ?? '') === $publicFile, 'find_replace keeps attachment when guard reverts');
+
+// bulk_field_edit path: same guard-before-bookkeeping behaviour.
+$_SESSION['user'] = $editor;
+$beforeBulk = birkly_entry_read_record('demo', $entryId);
+$bulkRow = $beforeBulk;
+$bulkRow['attachment'] = $secretFile;
+birkly_private_file_entry_enforce_write_guard('demo', $entryId, $bulkRow, $editor);
+$bulkSkipped = $bulkRow == $beforeBulk;
+pfw_assert($bulkSkipped, 'bulk_field_edit would skip when guard reverts');
+if (!$bulkSkipped) {
+    birkly_entry_write_record('demo', $entryId, $bulkRow);
+}
+$afterBulk = birkly_entry_read_record('demo', $entryId);
+pfw_assert(($afterBulk['attachment'] ?? '') === $publicFile, 'bulk edit does not change attachment for editor');
+pfw_assert((int) ($afterBulk['version'] ?? 0) === $versionBefore, 'bulk edit does not bump version when guard reverts');
+
 unset($GLOBALS['__birkly_project_root'], $_SESSION['user']);
 
 echo count($errors) === 0 ? "private_file_entry_write_guard_test: PASS\n" : "private_file_entry_write_guard_test: FAIL\n";

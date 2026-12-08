@@ -93,8 +93,11 @@ if ($action === 'list_entries') {
     }
 
     $language = $input['language'] ?? $_GET['language'] ?? 'en';
-    require_once __DIR__ . '/session.php';
-    birkly_site_session_start();
+    require_once __DIR__ . '/../core/site_session_request.php';
+    if (birkly_site_session_request_indicated()) {
+        require_once __DIR__ . '/session.php';
+        birkly_site_session_start();
+    }
 
     $result = birkly_public_list_entries($storage, $collection, $language);
     if (($result['status'] ?? '') !== 'ok') {
@@ -151,8 +154,11 @@ if ($action === 'get_entry') {
         }
     }
 
-    require_once __DIR__ . '/session.php';
-    birkly_site_session_start();
+    require_once __DIR__ . '/../core/site_session_request.php';
+    if (birkly_site_session_request_indicated()) {
+        require_once __DIR__ . '/session.php';
+        birkly_site_session_start();
+    }
 
     $language = $input['language'] ?? $_GET['language'] ?? 'en';
     $result = birkly_public_get_entry($storage, $collection, $slug, $entryId, $language);

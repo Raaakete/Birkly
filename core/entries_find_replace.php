@@ -292,6 +292,12 @@ function birkly_entries_find_replace_collection(
         $next = $result['entry'];
         $statusBefore = (string) ($entry['status'] ?? '');
 
+        require_once __DIR__ . '/private_file_entry_guard.php';
+        birkly_private_file_entry_enforce_write_guard($collectionSlug, $entryId, $next);
+        if ($next == $entry) {
+            continue;
+        }
+
         birkly_entries_write_version_before_save($collectionSlug, $entryId, $entry, $versionAuthor !== '' ? $versionAuthor : null);
         $next['version'] = (int) ($next['version'] ?? 1) + 1;
         $next['updated_at'] = date('Y-m-d H:i:s');
@@ -300,12 +306,6 @@ function birkly_entries_find_replace_collection(
         }
         if ((string) ($next['status'] ?? '') !== $statusBefore) {
             $next['status'] = $statusBefore;
-        }
-
-        require_once __DIR__ . '/private_file_entry_guard.php';
-        birkly_private_file_entry_enforce_write_guard($collectionSlug, $entryId, $next);
-        if ($next == $entry) {
-            continue;
         }
 
         if (birkly_entry_write_record($collectionSlug, $entryId, $next)) {
