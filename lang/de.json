@@ -2944,6 +2944,8 @@
         "private_files_share_note": "Notiz (optional)",
         "private_files_share_url": "Freigabe-URL (jetzt kopieren)",
         "private_files_create_share": "Link erstellen",
+        "private_file_public_warning": "Dieser Eintrag ist öffentlich — jeder, der ihn öffnen kann, kann diese Datei herunterladen.",
+        "private_file_fieldtype_label": "Private Datei",
         "private_files_empty": "Noch keine privaten Dateien.",
         "private_files_name": "Name",
         "private_files_size": "Größe",

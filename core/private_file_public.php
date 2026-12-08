@@ -1,0 +1,151 @@
+<?php
+/**
+ * Public API and SSR shaping for PrivateFile fields.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/private_file_grant.php';
+require_once __DIR__ . '/private_file_access.php';
+require_once __DIR__ . '/public_current_user.php';
+
+/**
+ * Replace top-level PrivateFile values for public API (grants or null).
+ *
+ * @param array<string, mixed> $entry
+ * @return array<string, mixed>
+ */
+function birkly_private_file_public_hydrate_entry(
+    array $entry,
+    string $collectionSlug,
+    ?string $language,
+    $storage = null
+): array {
+    if (!empty($GLOBALS['birkly_project_ssr_active'])) {
+        return birkly_private_file_public_empty_entry_fields($entry, $collectionSlug, $storage);
+    }
+
+    if ($storage === null) {
+        require_once __DIR__ . '/storage/StorageFactory.php';
+        $storage = get_storage();
+    }
+
+    $siteUser = birkly_public_current_user();
+    $entryId = (string) ($entry['id'] ?? '');
+    if ($entryId === '') {
+        return $entry;
+    }
+
+    foreach (birkly_private_file_schema_fields($storage, $collectionSlug) as $field) {
+        $name = (string) ($field['name'] ?? '');
+        if ($name === '') {
+            continue;
+        }
+        $fileId = birkly_private_file_entry_field_value($entry, $name, $language);
+        if ($fileId === '') {
+            $entry[$name] = null;
+            continue;
+        }
+
+        $lang = $language ?? '';
+        if (!birkly_private_file_core_access_allowed(
+            $fileId,
+            $collectionSlug,
+            $entryId,
+            $name,
+            $lang !== '' ? $lang : null,
+            $siteUser,
+            $storage
+        )) {
+            $entry[$name] = null;
+            continue;
+        }
+
+        $grant = birkly_private_file_grant_issue(
+            $fileId,
+            $collectionSlug,
+            $entryId,
+            $name,
+            $lang,
+            $siteUser,
+            $storage
+        );
+        if ($grant === null) {
+            $entry[$name] = null;
+            continue;
+        }
+
+        $blob = birkly_private_file_resolve_blob($fileId);
+        $meta = birkly_private_file_load_metadata();
+        $row = $meta[$fileId] ?? [];
+        $entry[$name] = [
+            'url' => birkly_private_file_grant_download_url($grant),
+            'name' => (string) ($row['original_name'] ?? 'download'),
+            'size' => (int) ($row['size'] ?? 0),
+            'expires_at' => gmdate('c', time() + BIRKLY_PRIVATE_FILE_GRANT_TTL),
+        ];
+    }
+
+    return $entry;
+}
+
+/**
+ * @param array<string, mixed> $entry
+ * @return array<string, mixed>
+ */
+function birkly_private_file_public_empty_entry_fields(
+    array $entry,
+    string $collectionSlug,
+    $storage = null
+): array {
+    if ($storage === null) {
+        require_once __DIR__ . '/storage/StorageFactory.php';
+        $storage = get_storage();
+    }
+    foreach (birkly_private_file_schema_fields($storage, $collectionSlug) as $field) {
+        $name = (string) ($field['name'] ?? '');
+        if ($name !== '' && array_key_exists($name, $entry)) {
+            $entry[$name] = '';
+        }
+    }
+
+    return $entry;
+}
+
+/**
+ * @param array<string, mixed> $entry
+ */
+function birkly_private_file_public_entry_has_grant(array $entry): bool
+{
+    foreach ($entry as $value) {
+        if (!is_array($value)) {
+            continue;
+        }
+        if (isset($value['url']) && is_string($value['url']) && str_contains($value['url'], '/download/file?g=')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function birkly_private_file_public_register_filters(): void
+{
+    if (!function_exists('add_filter')) {
+        require_once __DIR__ . '/plugins.php';
+    }
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+
+    add_filter('birkly_public_entry_filter', static function (array $entry, string $collection, string $context) {
+        $language = null;
+        if (isset($_REQUEST['language']) && is_string($_REQUEST['language'])) {
+            $language = $_REQUEST['language'];
+        }
+
+        return birkly_private_file_public_hydrate_entry($entry, $collection, $language);
+    }, 20);
+}

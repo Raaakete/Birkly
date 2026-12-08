@@ -2342,6 +2342,36 @@
         return fetch(url, opts);
     }
 
+    async function hydratePrivateFileLinks() {
+        const nodes = document.querySelectorAll('a.birkly-private-file[data-collection][data-field]');
+        if (!nodes.length) return;
+        const lang = typeof Birkly.currentLanguage === 'function' ? Birkly.currentLanguage() : 'en';
+        for (const el of nodes) {
+            const collection = el.getAttribute('data-collection') || '';
+            const slug = el.getAttribute('data-slug') || '';
+            const field = el.getAttribute('data-field') || '';
+            if (!collection || !field) continue;
+            const qs = new URLSearchParams({
+                action: 'get_entry',
+                collection: collection,
+                slug: slug,
+                language: lang
+            });
+            try {
+                const res = await birklyCredentialedFetch(Birkly.apiEndpoint + '?' + qs.toString());
+                const json = await res.json();
+                const val = json && json.data && json.data.entry ? json.data.entry[field] : null;
+                if (val && typeof val === 'object' && val.url) {
+                    el.href = val.url;
+                    el.textContent = val.name || 'Download';
+                    el.removeAttribute('hidden');
+                }
+            } catch (_) {
+                /* no access — stay hidden */
+            }
+        }
+    }
+
     const STOREFRONT_SCRIPT_LOAD_TIMEOUT_MS = 15000;
 
     /**
@@ -5649,8 +5679,10 @@
             await processTemplates();
             console.log('[Birkly] init: templates processed');
             Birkly.log('Birkly: Templates processed');
+            await hydratePrivateFileLinks();
         } else {
             emitTemplatesProcessedSkipped();
+            await hydratePrivateFileLinks();
         }
         try {
             document.dispatchEvent(new CustomEvent('birkly:client-ready', { bubbles: true }));

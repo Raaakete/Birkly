@@ -559,6 +559,7 @@ function birkly_project_ssr_site_elements_map($list): array
  */
 function birkly_project_ssr_build_data(string $html, array $query = [], string $language = 'en', $storage = null, ?array $requests = null): array
 {
+    $GLOBALS['birkly_project_ssr_active'] = true;
     require_once __DIR__ . '/page_bundle_runner.php';
     require_once __DIR__ . '/storage/StorageFactory.php';
 
@@ -708,6 +709,8 @@ function birkly_project_ssr_build_data(string $html, array $query = [], string $
             }
         }
     }
+
+    unset($GLOBALS['birkly_project_ssr_active']);
 
     return $data;
 }

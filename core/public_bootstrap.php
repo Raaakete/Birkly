@@ -158,3 +158,6 @@ if (!function_exists('birkly_public_register_fieldtype_presentation')) {
 }
 birkly_public_register_fieldtype_presentation();
 
+require_once __DIR__ . '/private_file_public.php';
+birkly_private_file_public_register_filters();
+

@@ -721,6 +721,16 @@ function saveEntry() {
                 }
                 continue;
             }
+
+            if ($fieldType === 'privatefile') {
+                $canPrivateFiles = isset($_SESSION['user']) && checkPermission($_SESSION['user'], 'manage_private_files');
+                if (!$canPrivateFiles) {
+                    if (isset($entry[$fieldName])) {
+                        $entryOutput[$fieldName] = $entry[$fieldName];
+                    }
+                    continue;
+                }
+            }
             
             $value = $rawValue;
         

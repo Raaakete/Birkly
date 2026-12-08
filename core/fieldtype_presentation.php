@@ -264,6 +264,9 @@ function birkly_entry_mask_sensitive_fields(array $entry, array $fields): array
             continue;
         }
         $type = strtolower(trim((string) ($field['type'] ?? '')));
+        if ($type === 'privatefile') {
+            continue;
+        }
         if ($type === 'password' && ($entry[$name] ?? '') !== '' && $entry[$name] !== '[redacted]') {
             $entry[$name] = '[redacted]';
             continue;

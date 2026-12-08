@@ -2850,6 +2850,8 @@
         "private_files_share_note": "Nota (opcional)",
         "private_files_share_url": "URL para compartir (copiar ahora)",
         "private_files_create_share": "Crear enlace",
+        "private_file_public_warning": "Esta entrada es pública: cualquiera que pueda abrirla puede descargar este archivo.",
+        "private_file_fieldtype_label": "Archivo privado",
         "private_files_empty": "Aún no hay archivos privados.",
         "private_files_name": "Nombre",
         "private_files_size": "Tamaño",
