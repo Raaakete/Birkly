@@ -47,24 +47,25 @@ if (empty($apiKey)) {
     respond(['status' => 'error', 'message' => 'API key required'], 401);
 }
 
-// Load collection configuration
-// SECURITY FIX: Sanitize collection slug to prevent path traversal
-require_once __DIR__ . '/validate.php';
+// Load collection configuration (resolve on-disk folder by slug/id, not only path name).
 $collectionSlug = sanitize_identifier($collectionSlug);
 if ($collectionSlug === false) {
     respond(['status' => 'error', 'message' => 'Invalid collection identifier'], 400);
 }
 
-$baseDir = __DIR__ . '/../../content/collections';
-$collectionFile = sanitize_path($collectionSlug . '/collection.json', $baseDir);
-if ($collectionFile === false || !file_exists($collectionFile)) {
+require_once __DIR__ . '/../../core/storage/StorageFactory.php';
+require_once __DIR__ . '/../../core/content_resolve.php';
+$storage = get_storage();
+$collectionDir = birkly_content_resolve_collection_dir_name($storage, $collectionSlug);
+if ($collectionDir === null) {
     respond(['status' => 'error', 'message' => 'Collection not found'], 404);
 }
 
-$collectionData = json_decode(file_get_contents($collectionFile), true);
-if (!$collectionData) {
+$collectionData = $storage->read('collections/' . $collectionDir . '/collection.json');
+if (!is_array($collectionData)) {
     respond(['status' => 'error', 'message' => 'Invalid collection configuration'], 500);
 }
+$collectionSlug = (string) ($collectionData['slug'] ?? $collectionSlug);
 
 // Verify entry method
 if (($collectionData['entry_method'] ?? 'admin_only') !== 'public_api') {
@@ -72,7 +73,8 @@ if (($collectionData['entry_method'] ?? 'admin_only') !== 'public_api') {
 }
 
 // Verify API key
-if (($collectionData['api_key'] ?? '') !== $apiKey) {
+$expectedKey = (string) ($collectionData['api_key'] ?? '');
+if ($expectedKey === '' || !hash_equals($expectedKey, $apiKey)) {
     log_security_event('api_key_auth_failed', [
         'collection' => $collectionSlug,
         'ip' => $_SERVER['REMOTE_ADDR'] ?? 'unknown',
@@ -106,26 +108,19 @@ if (!$rateLimiter->check()) {
     ], 429);
 }
 
-// Load collection schema
-// SECURITY FIX: Use sanitized path
-$schemaFile = sanitize_path($collectionSlug . '/schema.json', $baseDir);
-if ($schemaFile === false || !file_exists($schemaFile)) {
-    respond(['status' => 'error', 'message' => 'Collection schema not found'], 404);
-}
-if (!file_exists($schemaFile)) {
-    respond(['status' => 'error', 'message' => 'Collection schema not found'], 500);
-}
-
-$schemaData = json_decode(file_get_contents($schemaFile), true);
-if (!$schemaData || !isset($schemaData['fields'])) {
+$schemaData = $storage->read('collections/' . $collectionDir . '/schema.json');
+if (!is_array($schemaData) || !isset($schemaData['fields'])) {
     respond(['status' => 'error', 'message' => 'Invalid collection schema'], 500);
 }
 
 // Parse request body
 $input = json_decode(file_get_contents('php://input'), true);
-if (!$input) {
+if (!is_array($input)) {
     respond(['status' => 'error', 'message' => 'Invalid JSON in request body'], 400);
 }
+
+require_once __DIR__ . '/../../core/entry_ownership.php';
+$input = birkly_filter_public_submit_fields($input, $schemaData);
 
 // Validate CAPTCHA if configured
 $captchaProvider = $apiSettings['captcha_provider'] ?? '';
@@ -205,6 +200,10 @@ foreach ($schemaData['fields'] as $field) {
     $fieldLabel = $field['label'] ?? $fieldName;
     $fieldType = $field['type'] ?? 'text';
     $required = !empty($field['required']);
+
+    if ($fieldType === 'privatefile') {
+        continue;
+    }
     
     $value = $input[$fieldName] ?? null;
     
@@ -250,18 +249,8 @@ $entryData['updated_at'] = date('Y-m-d H:i:s');
 $entryData['submitted_via'] = 'public_api';
 $entryData['submitted_ip'] = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 
-// Save entry
-// SECURITY FIX: Use sanitized path
-$entriesDir = sanitize_path($collectionSlug . '/entries', $baseDir);
-if ($entriesDir === false) {
-    respond(['status' => 'error', 'message' => 'Invalid collection path'], 400);
-}
-if (!is_dir($entriesDir)) {
-    mkdir($entriesDir, 0755, true);
-}
-
-$entryFile = $entriesDir . '/' . $entryId . '.json';
-if (file_put_contents($entryFile, json_encode($entryData, JSON_PRETTY_PRINT)) === false) {
+require_once __DIR__ . '/../../core/entry_storage.php';
+if (!birkly_entry_write_record($collectionDir, $entryId, $entryData)) {
     respond(['status' => 'error', 'message' => 'Failed to save entry'], 500);
 }
 
