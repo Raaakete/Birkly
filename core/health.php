@@ -224,7 +224,14 @@ function birkly_health_report(): array
 
     require_once __DIR__ . '/private_file_health.php';
     $privateFilesHttp = birkly_private_files_http_exposure_check();
-    $checks['private_files_http'] = ['status' => (string) ($privateFilesHttp['status'] ?? 'degraded')];
+    $pfStatus = (string) ($privateFilesHttp['status'] ?? 'unknown');
+    $checks['private_files_http'] = [
+        'status' => match ($pfStatus) {
+            'ok' => 'ok',
+            'exposed' => 'error',
+            default => 'degraded',
+        },
+    ];
     if (($privateFilesHttp['status'] ?? '') === 'error') {
         $degraded = true;
         if ($status === 'ok') {

@@ -182,7 +182,9 @@
     const detail = (data.data && data.data.detail) || '';
     note.textContent = detail;
     note.hidden = !detail;
-    note.classList.toggle('is-warning', (data.data && data.data.status) !== 'ok');
+    const st = (data.data && data.data.status) || '';
+    note.classList.toggle('is-warning', st !== 'ok');
+    note.classList.toggle('is-danger', st === 'exposed');
   }
 
   document.addEventListener('DOMContentLoaded', function () {

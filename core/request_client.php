@@ -15,10 +15,14 @@ function birkly_request_client_ip(): string
     if (birkly_trust_forwarded_proto()) {
         $forwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
         if (is_string($forwarded) && $forwarded !== '') {
-            $parts = explode(',', $forwarded);
-            $first = trim((string) ($parts[0] ?? ''));
-            if ($first !== '' && filter_var($first, FILTER_VALIDATE_IP)) {
-                return $first;
+            $parts = array_map('trim', explode(',', $forwarded));
+            $parts = array_values(array_filter($parts, static fn (string $p): bool => $p !== ''));
+            // Use the last hop (added by the trusted proxy), not the client-spoofable first entry.
+            for ($i = count($parts) - 1; $i >= 0; $i--) {
+                $candidate = $parts[$i];
+                if (filter_var($candidate, FILTER_VALIDATE_IP)) {
+                    return $candidate;
+                }
             }
         }
     }

@@ -15,6 +15,8 @@ require_once __DIR__ . '/log.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/session.php';
 
+$logOptions = ['omit_ip' => true];
+
 $mode = (string) ($_GET['mode'] ?? 'share');
 
 if ($mode === 'admin') {
@@ -34,14 +36,23 @@ if ($mode === 'admin') {
 }
 
 $token = (string) ($_GET['t'] ?? '');
+$bucket = birkly_request_client_rate_bucket('pf_share_fail_');
+$limiter = new RateLimiter($bucket, 30, 900);
+
 if ($token === '') {
+    if (!$limiter->isAllowed()) {
+        http_response_code(429);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        echo 'Too many requests';
+        exit;
+    }
+    $limiter->recordFailure();
     birkly_private_file_send_not_found();
     exit;
 }
 
-$bucket = birkly_request_client_rate_bucket('pf_share_fail_');
-$limiter = new RateLimiter($bucket, 30, 900);
-if (!$limiter->check()) {
+if (!$limiter->isAllowed()) {
     http_response_code(429);
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: private, no-store');
@@ -49,21 +60,20 @@ if (!$limiter->check()) {
     exit;
 }
 
-$resolvedShare = birkly_private_file_share_resolve_token($token);
+$resolvedShare = birkly_private_file_share_claim_download($token);
 if (empty($resolvedShare['ok'])) {
+    $limiter->recordFailure();
     log_security_event('private_file_share_denied', [
         'reason' => (string) ($resolvedShare['reason'] ?? 'bad_token'),
         'share_id' => (string) ($resolvedShare['share_id'] ?? ''),
         'file_id' => (string) ($resolvedShare['file_id'] ?? ''),
-    ]);
+    ], null, $logOptions);
     birkly_private_file_send_not_found();
     exit;
 }
 
 $shareId = (string) $resolvedShare['share_id'];
 $fileId = (string) $resolvedShare['file_id'];
-/** @var array<string, mixed> $record */
-$record = $resolvedShare['record'];
 
 $blob = birkly_private_file_resolve_blob($fileId);
 if ($blob === null) {
@@ -71,15 +81,14 @@ if ($blob === null) {
         'reason' => 'missing_file',
         'share_id' => $shareId,
         'file_id' => $fileId,
-    ]);
+    ], null, $logOptions);
     birkly_private_file_send_not_found();
     exit;
 }
 
-birkly_private_file_share_increment_download($shareId, $record);
 log_security_event('private_file_share_served', [
     'share_id' => $shareId,
     'file_id' => $fileId,
-]);
+], null, $logOptions);
 
 birkly_private_file_stream_response($blob['path'], $blob['mime'], $blob['filename']);

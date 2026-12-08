@@ -167,6 +167,10 @@ if (!is_resource($server)) {
         if ($cronBody === "Forbidden\n") {
             private_tree_fail('the import cron URL must still reach its script', $errors);
         }
+        [$downloadStatus] = private_tree_http('http://127.0.0.1:' . $port . '/download/file');
+        if ($downloadStatus !== 404) {
+            private_tree_fail('download route must reach handler (missing token 404): ' . $downloadStatus, $errors);
+        }
     }
     proc_terminate($server);
     fclose($pipes[1]);

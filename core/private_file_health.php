@@ -9,6 +9,26 @@ require_once __DIR__ . '/private_file_storage.php';
 require_once __DIR__ . '/hosting_urls.php';
 
 /**
+ * Classify an HTTP probe of a private-files canary.
+ *
+ * @return 'ok'|'exposed'|'unknown'
+ */
+function birkly_private_files_http_probe_classify(int $httpStatus, string $body, string $probeMarker): string
+{
+    if ($httpStatus === 0) {
+        return 'unknown';
+    }
+    if ($httpStatus === 200 && str_contains($body, $probeMarker)) {
+        return 'exposed';
+    }
+    if ($httpStatus === 403 || $httpStatus === 404) {
+        return 'ok';
+    }
+
+    return 'unknown';
+}
+
+/**
  * @return array{status:string,detail:string,canary?:string}
  */
 function birkly_private_files_http_exposure_check(): array
@@ -21,17 +41,20 @@ function birkly_private_files_http_exposure_check(): array
         ];
     }
 
-    $token = bin2hex(random_bytes(8));
-    $canaryName = '.probe-' . $token;
-    $canaryPath = birkly_private_files_dir() . '/' . $canaryName;
-    if (file_put_contents($canaryPath, 'probe', LOCK_EX) === false) {
+    $canaryName = birkly_private_file_generate_id();
+    $probeMarker = 'birkly-private-probe-' . $canaryName;
+    $canaryPath = birkly_private_file_blob_path($canaryName);
+    if (!is_dir(dirname($canaryPath))) {
+        @mkdir(dirname($canaryPath), 0750, true);
+    }
+    if (file_put_contents($canaryPath, $probeMarker, LOCK_EX) === false) {
         return [
             'status' => 'degraded',
             'detail' => 'Could not write private files probe.',
         ];
     }
 
-    $url = birkly_url('/private-files/' . rawurlencode($canaryName));
+    $url = birkly_hosting_absolute_app_url('/private-files/files/' . rawurlencode($canaryName));
     $httpStatus = 0;
     $body = '';
 
@@ -68,11 +91,19 @@ function birkly_private_files_http_exposure_check(): array
 
     @unlink($canaryPath);
 
-    if ($httpStatus === 200 && str_contains($body, 'probe')) {
+    $state = birkly_private_files_http_probe_classify($httpStatus, $body, $probeMarker);
+
+    if ($state === 'exposed') {
         return [
-            'status' => 'error',
+            'status' => 'exposed',
             'detail' => 'Private files folder is reachable over HTTP. Update your web server configuration.',
             'canary' => $canaryName,
+        ];
+    }
+    if ($state === 'unknown') {
+        return [
+            'status' => 'unknown',
+            'detail' => "Couldn't verify that private files are protected. Check your web server configuration.",
         ];
     }
 

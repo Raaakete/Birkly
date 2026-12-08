@@ -158,7 +158,7 @@ function birkly_private_file_share_create(
     }
 
     require_once __DIR__ . '/hosting_urls.php';
-    $url = birkly_url('/download/file?t=' . rawurlencode($token));
+    $url = birkly_hosting_absolute_app_url('/download/file?t=' . rawurlencode($token));
 
     return [
         'ok' => true,
@@ -198,7 +198,105 @@ function birkly_private_file_revoke_shares_for_file(string $fileId): void
 }
 
 /**
- * @return array{ok:bool,share_id?:string,file_id?:string,reason?:string}
+ * Validate share record state (no download increment).
+ *
+ * @param array<string, mixed> $data
+ * @return array{ok:bool,share_id?:string,file_id?:string,reason?:string,record?:array<string,mixed>}
+ */
+function birkly_private_file_share_validate_record(array $data, string $shareId): array
+{
+    if (!empty($data['revoked_at'])) {
+        return ['ok' => false, 'reason' => 'revoked', 'share_id' => $shareId, 'file_id' => (string) ($data['file_id'] ?? '')];
+    }
+    $expiresAt = (int) ($data['expires_at'] ?? 0);
+    if ($expiresAt > 0 && time() > $expiresAt) {
+        return ['ok' => false, 'reason' => 'expired', 'share_id' => $shareId, 'file_id' => (string) ($data['file_id'] ?? '')];
+    }
+    $max = (int) ($data['max_downloads'] ?? 0);
+    $count = (int) ($data['download_count'] ?? 0);
+    if ($max > 0 && $count >= $max) {
+        return ['ok' => false, 'reason' => 'limit', 'share_id' => $shareId, 'file_id' => (string) ($data['file_id'] ?? '')];
+    }
+
+    return [
+        'ok' => true,
+        'share_id' => $shareId,
+        'file_id' => (string) ($data['file_id'] ?? ''),
+        'record' => $data,
+    ];
+}
+
+/**
+ * Resolve token and atomically consume one download under an exclusive lock.
+ *
+ * @return array{ok:bool,share_id?:string,file_id?:string,reason?:string,record?:array<string,mixed>}
+ */
+function birkly_private_file_share_claim_download(string $token): array
+{
+    if (!preg_match('/^[a-f0-9]{64}$/i', $token)) {
+        return ['ok' => false, 'reason' => 'bad_token'];
+    }
+    $hash = hash('sha256', $token);
+    $dir = birkly_private_files_shares_dir();
+    if (!is_dir($dir)) {
+        return ['ok' => false, 'reason' => 'bad_token'];
+    }
+
+    foreach (glob($dir . '/*.json') ?: [] as $path) {
+        $shareId = basename($path, '.json');
+        if (!birkly_validate_private_share_id($shareId)) {
+            continue;
+        }
+        $fp = fopen($path, 'c+');
+        if ($fp === false) {
+            continue;
+        }
+        if (!flock($fp, LOCK_EX)) {
+            fclose($fp);
+            continue;
+        }
+        $raw = stream_get_contents($fp);
+        $data = json_decode(is_string($raw) ? $raw : '', true);
+        if (!is_array($data) || !hash_equals((string) ($data['token_hash'] ?? ''), $hash)) {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+            continue;
+        }
+        $check = birkly_private_file_share_validate_record($data, $shareId);
+        if (empty($check['ok'])) {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+
+            return $check;
+        }
+        $data['download_count'] = (int) ($data['download_count'] ?? 0) + 1;
+        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+
+            return ['ok' => false, 'reason' => 'bad_token'];
+        }
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, $json);
+        fflush($fp);
+        flock($fp, LOCK_UN);
+        fclose($fp);
+
+        return [
+            'ok' => true,
+            'share_id' => $shareId,
+            'file_id' => (string) ($data['file_id'] ?? ''),
+            'record' => $data,
+        ];
+    }
+
+    return ['ok' => false, 'reason' => 'bad_token'];
+}
+
+/**
+ * @return array{ok:bool,share_id?:string,file_id?:string,reason?:string,record?:array<string,mixed>}
  */
 function birkly_private_file_share_resolve_token(string $token): array
 {
@@ -216,20 +314,8 @@ function birkly_private_file_share_resolve_token(string $token): array
             continue;
         }
         $shareId = (string) ($data['share_id'] ?? basename($path, '.json'));
-        if (!empty($data['revoked_at'])) {
-            return ['ok' => false, 'reason' => 'revoked', 'share_id' => $shareId, 'file_id' => (string) ($data['file_id'] ?? '')];
-        }
-        $expiresAt = (int) ($data['expires_at'] ?? 0);
-        if ($expiresAt > 0 && time() > $expiresAt) {
-            return ['ok' => false, 'reason' => 'expired', 'share_id' => $shareId, 'file_id' => (string) ($data['file_id'] ?? '')];
-        }
-        $max = (int) ($data['max_downloads'] ?? 0);
-        $count = (int) ($data['download_count'] ?? 0);
-        if ($max > 0 && $count >= $max) {
-            return ['ok' => false, 'reason' => 'limit', 'share_id' => $shareId, 'file_id' => (string) ($data['file_id'] ?? '')];
-        }
 
-        return ['ok' => true, 'share_id' => $shareId, 'file_id' => (string) ($data['file_id'] ?? ''), 'record' => $data];
+        return birkly_private_file_share_validate_record($data, $shareId);
     }
 
     return ['ok' => false, 'reason' => 'bad_token'];

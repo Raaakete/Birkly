@@ -27,7 +27,9 @@ require_once $root . '/core/private_file_shares.php';
 require_once $root . '/core/private_file_serve.php';
 require_once $root . '/core/backup.php';
 require_once $root . '/core/project_site.php';
+require_once $root . '/core/private_file_health.php';
 require_once $root . '/api/auth.php';
+require_once $root . '/api/rate_limit.php';
 
 $testDir = sys_get_temp_dir() . '/birkly-pf-' . bin2hex(random_bytes(4));
 @mkdir($testDir . '/private-files/files', 0750, true);
@@ -37,6 +39,16 @@ $origRoot = $root;
 // Use isolated tree under project root for backup test subdir only.
 
 birkly_private_files_ensure_storage();
+
+$hostingPath = $root . '/settings/hosting.json';
+$hostBackup = is_file($hostingPath) ? (string) file_get_contents($hostingPath) : null;
+@mkdir($root . '/settings', 0755, true);
+file_put_contents($hostingPath, json_encode([
+    'schema_version' => 2,
+    'cms_base_url' => 'https://cms.example.test',
+    'public_site_mode' => 'none',
+    'public_site_url' => '',
+], JSON_UNESCAPED_SLASHES));
 
 $fileId = birkly_private_file_generate_id();
 $blob = birkly_private_file_blob_path($fileId);
@@ -60,6 +72,8 @@ $created = birkly_private_file_share_create($fileId, 'admin', time() + 3600, 2, 
 pf_assert(($created['ok'] ?? false) === true, 'share create');
 $token = (string) ($created['data']['token'] ?? '');
 pf_assert(strlen($token) === 64, 'token length 64');
+$url = (string) ($created['data']['url'] ?? '');
+pf_assert($url !== '' && preg_match('#^https?://#', $url) === 1, 'share url is absolute');
 
 $okShare = birkly_private_file_share_resolve_token($token);
 pf_assert(($okShare['ok'] ?? false) === true, 'valid token resolves');
@@ -143,6 +157,43 @@ pf_assert(is_file($restoredBlob), 'restored private file blob');
 
 $mime = birkly_private_file_normalize_download_mime('text/html');
 pf_assert($mime === 'application/octet-stream', 'html forced to octet-stream');
+
+pf_assert(birkly_private_files_http_probe_classify(403, '', 'x') === 'ok', 'probe 403 ok');
+pf_assert(birkly_private_files_http_probe_classify(404, '', 'x') === 'ok', 'probe 404 ok');
+pf_assert(birkly_private_files_http_probe_classify(200, 'abcMARKERxyz', 'MARKER') === 'exposed', 'probe exposed');
+pf_assert(birkly_private_files_http_probe_classify(0, '', 'x') === 'unknown', 'probe status 0 unknown');
+pf_assert(birkly_private_files_http_probe_classify(500, '', 'x') === 'unknown', 'probe 500 unknown');
+
+$limitToken = bin2hex(random_bytes(32));
+$limitShareId = birkly_private_file_generate_id();
+birkly_private_file_share_save($limitShareId, [
+    'share_id' => $limitShareId,
+    'file_id' => $fileId,
+    'token_hash' => hash('sha256', $limitToken),
+    'expires_at' => time() + 3600,
+    'max_downloads' => 1,
+    'download_count' => 0,
+    'revoked_at' => null,
+    'created_at' => gmdate('c'),
+    'created_by' => 'test',
+    'note' => '',
+]);
+$claim1 = birkly_private_file_share_claim_download($limitToken);
+pf_assert(($claim1['ok'] ?? false) === true, 'claim first download');
+$claim2 = birkly_private_file_share_claim_download($limitToken);
+pf_assert(($claim2['ok'] ?? false) === false && ($claim2['reason'] ?? '') === 'limit', 'claim respects limit under lock');
+
+$failLimiter = new RateLimiter('pf_test_' . bin2hex(random_bytes(4)), 2, 60);
+pf_assert($failLimiter->isAllowed(), 'limiter starts allowed');
+$failLimiter->recordFailure();
+$failLimiter->recordFailure();
+pf_assert(!$failLimiter->isAllowed(), 'failures exhaust limit');
+
+if ($hostBackup !== null) {
+    file_put_contents($hostingPath, $hostBackup);
+} else {
+    @unlink($hostingPath);
+}
 
 @unlink($zipPath);
 @unlink($blob2);
