@@ -65,6 +65,15 @@ $filtered = birkly_filter_public_submit_fields($publicFields, [
 assert_true('public submit strips hidden owner field', !array_key_exists('owner', $filtered));
 assert_true('public submit keeps visible fields', ($filtered['title'] ?? '') === 'Hello');
 
+$withPrivateFile = birkly_filter_public_submit_fields(
+    ['title' => 'Hi', 'attachment' => 'deadbeefdeadbeefdeadbeefdeadbeef'],
+    ['fields' => [
+        ['name' => 'title', 'type' => 'text', 'public_visible' => true],
+        ['name' => 'attachment', 'type' => 'privatefile', 'public_visible' => true],
+    ]]
+);
+assert_true('public submit strips privatefile fields', !array_key_exists('attachment', $withPrivateFile));
+
 $accountSchema = [
     'fields' => [
         ['name' => 'account', 'type' => 'user_account_club', 'label' => 'Site user account'],

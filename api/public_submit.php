@@ -171,6 +171,10 @@ foreach ($schema['fields'] as $field) {
     if ($type === 'email' && $value && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
         $errors[] = "$name must be a valid email address";
     }
+    // PrivateFile values are never accepted from public submit (create guard also strips).
+    if ($type === 'privatefile') {
+        continue;
+    }
     // File/media/image field
     if (($type === 'media' || $type === 'file' || $type === 'image') && isset($_FILES[$name])) {
         $fileFields[$name] = $field;
@@ -419,8 +423,8 @@ try {
     respond(['status' => 'error', 'message' => $e->getMessage()], 403);
 }
 
-$entryPath = "collections/$dir/entries/$id.json";
-$ok = $storage->write($entryPath, $cleanData);
+require_once __DIR__ . '/../core/entry_storage.php';
+$ok = birkly_entry_write_record($collectionSlug, $id, $cleanData);
 
 log_security_event('public_submission', ['collection' => $collectionSlug, 'ip' => $ip, 'id' => $id, 'ok' => $ok]);
 

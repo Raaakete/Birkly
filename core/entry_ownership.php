@@ -332,6 +332,10 @@ function birkly_filter_public_submit_fields(array $fields, $schema): array
             unset($fields[$name]);
             continue;
         }
+        if (($field['type'] ?? '') === 'privatefile') {
+            unset($fields[$name]);
+            continue;
+        }
         $type = (string) ($field['type'] ?? '');
         if (birkly_is_user_account_field_type($type)) {
             unset($fields[$name]);
