@@ -1183,7 +1183,10 @@ function birkly_project_ssr_send(string $html, string $cacheState, ?string $cach
         if ($cacheWrite !== null && $cacheWrite !== '') {
             header('X-Birkly-SSR-Cache-Write: ' . $cacheWrite);
         }
-        if (!empty($sendOptions['not_found_uri'])) {
+        if (!empty($sendOptions['site_user_cache_bypass'])) {
+            header('Cache-Control: private, no-store');
+            header('Vary: Cookie');
+        } elseif (!empty($sendOptions['not_found_uri'])) {
             header('X-Robots-Tag: noindex');
             header('Cache-Control: no-store');
         }
@@ -1215,8 +1218,13 @@ function birkly_project_ssr_serve(string $filePath, array $query = [], array $se
 
     require_once __DIR__ . '/page_bundle_runner.php';
     require_once __DIR__ . '/storage/StorageFactory.php';
+    require_once __DIR__ . '/site_session_request.php';
 
     $settings = birkly_project_ssr_settings();
+    if (birkly_site_session_request_indicated()) {
+        $serveOptions['skip_cache'] = true;
+        $serveOptions['site_user_cache_bypass'] = true;
+    }
     $skipCache = !empty($serveOptions['skip_cache']);
     $ttl = $skipCache ? 0 : (int) $settings['ssr_cache_ttl'];
     $language = birkly_project_ssr_language($query);
