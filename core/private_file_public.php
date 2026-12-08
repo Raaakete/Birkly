@@ -30,13 +30,20 @@ function birkly_private_file_public_hydrate_entry(
         $storage = get_storage();
     }
 
-    $siteUser = birkly_public_current_user();
+    $privateFields = birkly_private_file_schema_fields($storage, $collectionSlug);
+    if ($privateFields === []) {
+        return $entry;
+    }
+
     $entryId = (string) ($entry['id'] ?? '');
     if ($entryId === '') {
         return $entry;
     }
 
-    foreach (birkly_private_file_schema_fields($storage, $collectionSlug) as $field) {
+    $siteUser = null;
+    $siteUserResolved = false;
+
+    foreach ($privateFields as $field) {
         $name = (string) ($field['name'] ?? '');
         if ($name === '') {
             continue;
@@ -45,6 +52,11 @@ function birkly_private_file_public_hydrate_entry(
         if ($fileId === '') {
             $entry[$name] = null;
             continue;
+        }
+
+        if (!$siteUserResolved) {
+            $siteUser = birkly_private_file_public_resolve_site_user();
+            $siteUserResolved = true;
         }
 
         $lang = $language ?? '';
@@ -198,4 +210,19 @@ function birkly_private_file_public_hydrate_entries(
 function birkly_private_file_public_register_filters(): void
 {
     // Hydration runs after birkly_public_filter_entry() in public read paths (not on this filter).
+}
+
+/**
+ * Resolve site user for grant hydration without starting a session for anonymous guests.
+ *
+ * @return array<string, mixed>|null
+ */
+function birkly_private_file_public_resolve_site_user(): ?array
+{
+    require_once __DIR__ . '/site_session_request.php';
+    if (!birkly_site_session_request_indicated()) {
+        return null;
+    }
+
+    return birkly_public_current_user();
 }

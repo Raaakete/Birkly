@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 $root = dirname(__DIR__);
 $errors = [];
+$tempCollections = [];
+$tempFileIds = [];
 
 function prgsh_fail(string $msg): void
 {
@@ -21,18 +23,18 @@ function prgsh_assert(bool $ok, string $msg): void
     }
 }
 
-function prgsh_http_headers(string $root, string $path, string $sandboxRoot): array
+/**
+ * @return array{headers: array<string, string>, status: int, body: string}
+ */
+function prgsh_http(string $root, string $path): array
 {
     if (!function_exists('proc_open')) {
         prgsh_fail('proc_open unavailable');
-        return [];
+        return ['headers' => [], 'status' => 0, 'body' => ''];
     }
 
     $host = '127.0.0.1';
     $port = 8400 + random_int(0, 150);
-    $prepend = sys_get_temp_dir() . '/birkly-guest-prepend-' . getmypid() . '.php';
-    file_put_contents($prepend, '<?php $GLOBALS["__birkly_project_root"] = ' . var_export($sandboxRoot, true) . ';' . "\n");
-
     $descriptors = [
         0 => ['pipe', 'r'],
         1 => ['pipe', 'w'],
@@ -41,8 +43,6 @@ function prgsh_http_headers(string $root, string $path, string $sandboxRoot): ar
     $proc = @proc_open(
         [
             PHP_BINARY,
-            '-d',
-            'auto_prepend_file=' . $prepend,
             '-S',
             $host . ':' . $port,
             '-t',
@@ -55,7 +55,7 @@ function prgsh_http_headers(string $root, string $path, string $sandboxRoot): ar
     );
     if (!is_resource($proc)) {
         prgsh_fail('php -S failed to start');
-        return [];
+        return ['headers' => [], 'status' => 0, 'body' => ''];
     }
     fclose($pipes[0]);
     stream_set_blocking($pipes[1], false);
@@ -70,13 +70,13 @@ function prgsh_http_headers(string $root, string $path, string $sandboxRoot): ar
         }
     }
 
-  $req = "GET {$path} HTTP/1.0\r\nHost: {$host}:{$port}\r\nConnection: close\r\n\r\n";
+    $req = "GET {$path} HTTP/1.0\r\nHost: {$host}:{$port}\r\nConnection: close\r\n\r\n";
     $fp = @fsockopen($host, $port, $errno, $errstr, 3);
     if (!$fp) {
         proc_terminate($proc);
         proc_close($proc);
         prgsh_fail('HTTP request failed');
-        return [];
+        return ['headers' => [], 'status' => 0, 'body' => ''];
     }
     fwrite($fp, $req);
     $raw = stream_get_contents($fp);
@@ -85,16 +85,25 @@ function prgsh_http_headers(string $root, string $path, string $sandboxRoot): ar
     proc_close($proc);
 
     if (!is_string($raw)) {
-        return [];
+        return ['headers' => [], 'status' => 0, 'body' => ''];
     }
 
     $lines = preg_split("/\r\n|\n|\r/", $raw) ?: [];
     $headers = [];
+    $status = 0;
+    $body = '';
+    $inBody = false;
     foreach ($lines as $line) {
-        if ($line === '') {
-            break;
+        if ($inBody) {
+            $body .= $line . "\n";
+            continue;
         }
-        if (stripos($line, 'HTTP/') === 0) {
+        if ($line === '') {
+            $inBody = true;
+            continue;
+        }
+        if (stripos($line, 'HTTP/') === 0 && preg_match('/HTTP\/\d\.\d\s+(\d+)/', $line, $m)) {
+            $status = (int) $m[1];
             continue;
         }
         $pos = strpos($line, ':');
@@ -106,50 +115,143 @@ function prgsh_http_headers(string $root, string $path, string $sandboxRoot): ar
         $headers[$name] = ($headers[$name] ?? '') === '' ? $value : ($headers[$name] . ', ' . $value);
     }
 
-    return $headers;
+    return ['headers' => $headers, 'status' => $status, 'body' => $body];
 }
 
-$sandbox = sys_get_temp_dir() . '/birkly-guest-sess-' . getmypid();
-@mkdir($sandbox . '/content/collections/posts/entries', 0775, true);
-@mkdir($sandbox . '/settings', 0775, true);
-file_put_contents($sandbox . '/settings/plugins.json', '{}');
-$entryId = str_repeat('b', 32);
-file_put_contents($sandbox . '/content/collections/posts/collection.json', json_encode([
-    'slug' => 'posts',
-    'id' => 'posts',
+function prgsh_bundle_query(array $requests): string
+{
+    $encoded = rtrim(strtr(base64_encode(json_encode($requests, JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+
+    return '/api/page_bundle.php?language=en&requests=' . rawurlencode($encoded);
+}
+
+function prgsh_assert_no_session_cache_headers(array $headers, string $label): void
+{
+    prgsh_assert(!isset($headers['set-cookie']), $label . ' has no Set-Cookie');
+    prgsh_assert(!isset($headers['cache-control']), $label . ' has no Cache-Control');
+    prgsh_assert(!isset($headers['pragma']), $label . ' has no Pragma');
+    prgsh_assert(!isset($headers['expires']), $label . ' has no Expires');
+}
+
+function prgsh_rm_tree(string $path): void
+{
+    if (!is_dir($path)) {
+        return;
+    }
+    foreach (scandir($path) ?: [] as $item) {
+        if ($item === '.' || $item === '..') {
+            continue;
+        }
+        $child = $path . '/' . $item;
+        is_dir($child) ? prgsh_rm_tree($child) : @unlink($child);
+    }
+    @rmdir($path);
+}
+
+$suffix = 'gh' . getmypid();
+$plainSlug = 'guest-hdr-plain-' . $suffix;
+$docsSlug = 'guest-hdr-docs-' . $suffix;
+$plainEntryId = str_repeat('a', 32);
+$docEntryId = str_repeat('b', 32);
+$docFileId = str_repeat('c', 32);
+
+$plainBase = $root . '/content/collections/' . $plainSlug;
+$docsBase = $root . '/content/collections/' . $docsSlug;
+$tempCollections[] = $plainBase;
+$tempCollections[] = $docsBase;
+
+@mkdir($plainBase . '/entries', 0775, true);
+file_put_contents($plainBase . '/collection.json', json_encode([
+    'slug' => $plainSlug,
+    'id' => $plainSlug,
     'allow_public_read' => true,
 ]));
-file_put_contents($sandbox . '/content/collections/posts/schema.json', json_encode([
+file_put_contents($plainBase . '/schema.json', json_encode([
     'fields' => [['name' => 'body', 'type' => 'text', 'label' => 'Body']],
 ]));
-file_put_contents($sandbox . '/content/collections/posts/entries/' . $entryId . '.json', json_encode([
-    'id' => $entryId,
+file_put_contents($plainBase . '/entries/' . $plainEntryId . '.json', json_encode([
+    'id' => $plainEntryId,
     'slug' => 'hello',
     'title' => 'Hello',
     'status' => 'published',
     'body' => 'World',
 ]));
 
-$prevRoot = $GLOBALS['__birkly_project_root'] ?? null;
-$GLOBALS['__birkly_project_root'] = $sandbox;
-putenv('BIRKLY_DATA=' . $sandbox);
+require_once $root . '/core/private_file_storage.php';
+@mkdir($root . '/private-files/files', 0750, true);
+file_put_contents(birkly_private_file_blob_path($docFileId), 'pdf-bytes');
+$tempFileIds[] = $docFileId;
+$meta = birkly_private_file_load_metadata();
+$meta[$docFileId] = ['original_name' => 'doc.pdf', 'size' => 9, 'uploaded_at' => gmdate('c')];
+birkly_private_file_save_metadata($meta);
 
-$bundlePath = '/api/page_bundle.php?language=en&requests=' . rawurlencode(json_encode([
-    ['action' => 'list_entries', 'collection' => 'posts'],
+@mkdir($docsBase . '/entries', 0775, true);
+file_put_contents($docsBase . '/collection.json', json_encode([
+    'slug' => $docsSlug,
+    'id' => $docsSlug,
+    'allow_public_read' => true,
 ]));
-$bundleHeaders = prgsh_http_headers($root, $bundlePath, $sandbox);
-prgsh_assert(!isset($bundleHeaders['set-cookie']), 'guest page_bundle has no Set-Cookie');
-prgsh_assert(!isset($bundleHeaders['cache-control']), 'guest page_bundle has no Cache-Control');
+file_put_contents($docsBase . '/schema.json', json_encode([
+    'fields' => [
+        ['name' => 'title', 'type' => 'text', 'label' => 'Title'],
+        ['name' => 'attachment', 'type' => 'privatefile', 'label' => 'File'],
+    ],
+]));
+file_put_contents($docsBase . '/entries/' . $docEntryId . '.json', json_encode([
+    'id' => $docEntryId,
+    'slug' => 'brochure',
+    'title' => 'Brochure',
+    'status' => 'published',
+    'visibility' => 'public',
+    'attachment' => $docFileId,
+]));
 
-$securePath = '/api/secure_public.php?action=list_entries&collection=posts';
-$secureHeaders = prgsh_http_headers($root, $securePath, $sandbox);
-prgsh_assert(!isset($secureHeaders['set-cookie']), 'guest secure_public has no Set-Cookie');
-prgsh_assert(!isset($secureHeaders['cache-control']), 'guest secure_public has no Cache-Control');
+try {
+    $cases = [
+        'guest page_bundle list_entries (plain)' => prgsh_bundle_query([
+            ['type' => 'list_entries', 'collection' => $plainSlug, 'into' => 'plainList'],
+        ]),
+        'guest page_bundle get_entry (plain)' => prgsh_bundle_query([
+            ['type' => 'get_entry', 'collection' => $plainSlug, 'slug' => 'hello', 'into' => 'plainOne'],
+        ]),
+        'guest secure_public list_entries (plain)' => '/api/secure_public.php?action=list_entries&collection=' . rawurlencode($plainSlug),
+        'guest secure_public get_entry (plain)' => '/api/secure_public.php?action=get_entry&collection=' . rawurlencode($plainSlug) . '&slug=hello',
+        'guest page_bundle list_entries (private file, plugin off)' => prgsh_bundle_query([
+            ['type' => 'list_entries', 'collection' => $docsSlug, 'into' => 'docsList'],
+        ]),
+        'guest page_bundle get_entry (private file, plugin off)' => prgsh_bundle_query([
+            ['type' => 'get_entry', 'collection' => $docsSlug, 'slug' => 'brochure', 'into' => 'docsOne'],
+        ]),
+        'guest secure_public list_entries (private file, plugin off)' => '/api/secure_public.php?action=list_entries&collection=' . rawurlencode($docsSlug),
+        'guest secure_public get_entry (private file, plugin off)' => '/api/secure_public.php?action=get_entry&collection=' . rawurlencode($docsSlug) . '&slug=brochure',
+    ];
 
-if ($prevRoot !== null) {
-    $GLOBALS['__birkly_project_root'] = $prevRoot;
-} else {
-    unset($GLOBALS['__birkly_project_root']);
+    foreach ($cases as $label => $path) {
+        $res = prgsh_http($root, $path);
+        prgsh_assert(($res['status'] ?? 0) === 200, $label . ' returns HTTP 200 (got ' . ($res['status'] ?? 0) . ')');
+        prgsh_assert_no_session_cache_headers($res['headers'], $label);
+        if (str_contains($label, 'private file')) {
+            $json = json_decode($res['body'], true);
+            if (!is_array($json)) {
+                prgsh_fail($label . ' returns JSON');
+                continue;
+            }
+            prgsh_assert(
+                !str_contains($res['body'], '/download/file?g='),
+                $label . ' does not expose grant download URL for guest'
+            );
+        }
+    }
+} finally {
+    foreach ($tempCollections as $dir) {
+        prgsh_rm_tree($dir);
+    }
+    $meta = birkly_private_file_load_metadata();
+    foreach ($tempFileIds as $fid) {
+        unset($meta[$fid]);
+        @unlink(birkly_private_file_blob_path($fid));
+    }
+    birkly_private_file_save_metadata($meta);
 }
 
 echo count($errors) === 0 ? "public_read_guest_session_headers_test: PASS\n" : "public_read_guest_session_headers_test: FAIL\n";
