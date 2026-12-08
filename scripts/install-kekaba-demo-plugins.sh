@@ -15,7 +15,7 @@ SITE_REPO="${1:-$(dirname "$ROOT")/kekaba}"
 EMBED="$(cd "$SITE_REPO" && pwd)/Birkly-0.1"
 MARKETPLACE="${BIRKLY_MARKETPLACE:-$(dirname "$ROOT")/Birkly-Marketplace}"
 PKG_DIR="$MARKETPLACE/catalog/packages"
-MANIFEST="$ROOT/scripts/cms-release-manifest.json"
+OFFICIAL_SLUGS_JSON="$ROOT/core/official_marketplace_slugs.json"
 
 DEMO_IDS=(commerce events)
 
@@ -24,12 +24,13 @@ declare -A SLUGS=(
   [events]=birkly-events
 )
 
-if [[ -f "$MANIFEST" ]] && command -v php >/dev/null 2>&1; then
+if [[ -f "$OFFICIAL_SLUGS_JSON" ]] && command -v php >/dev/null 2>&1; then
   while IFS=$'\t' read -r id slug; do
     [[ -n "$id" && -n "$slug" ]] && SLUGS["$id"]="$slug"
-  done < <(MANIFEST="$MANIFEST" php -r '
-    $m = json_decode(file_get_contents(getenv("MANIFEST")), true);
-    foreach (($m["official_marketplace_slugs"] ?? []) as $id => $slug) {
+  done < <(SLUGS_JSON="$OFFICIAL_SLUGS_JSON" php -r '
+    $m = json_decode(file_get_contents(getenv("SLUGS_JSON")), true);
+    if (!is_array($m)) { exit(0); }
+    foreach ($m as $id => $slug) {
         if (in_array($id, ["commerce", "events"], true)) {
             echo $id . "\t" . $slug . "\n";
         }

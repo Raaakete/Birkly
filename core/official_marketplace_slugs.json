@@ -1,0 +1,7 @@
+{
+  "commerce": "birkly-commerce",
+  "events": "birkly-events",
+  "automation": "birkly-automation",
+  "user_management": "birkly-user-management",
+  "studio": "birkly-studio"
+}

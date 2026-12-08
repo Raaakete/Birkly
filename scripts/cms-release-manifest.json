@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "cms_version": "0.0.1",
   "phase": "P36",
-  "description": "Runtime-only CMS release zip. Includes bundled starters/ for offline/local onboarding fallback. Official plugins and most dev tooling are not shipped.",
+  "description": "Runtime-only CMS release zip. Includes bundled starters/ for offline/local onboarding fallback. Official plugin marketplace slugs ship in core/official_marketplace_slugs.json. Official plugins and most dev tooling are not shipped.",
   "release_zip_name_pattern": "Birkly-{version}.zip",
   "runtime_paths": {
     "directories": [
@@ -128,13 +128,6 @@
     "user_management",
     "studio"
   ],
-  "official_marketplace_slugs": {
-    "commerce": "birkly-commerce",
-    "events": "birkly-events",
-    "automation": "birkly-automation",
-    "user_management": "birkly-user-management",
-    "studio": "birkly-studio"
-  },
   "dev_only_plugin_ids": [
     "sample-plugin"
   ],

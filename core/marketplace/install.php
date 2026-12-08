@@ -638,10 +638,18 @@ function birkly_marketplace_install_plugin(
 
     if (!empty($preview['ok']) && is_array($preview['plugin_json'] ?? null)) {
         require_once dirname(__DIR__) . '/plugins/version_constraints.php';
+        require_once dirname(__DIR__) . '/plugins/dependencies.php';
         $preflightErrors = birkly_plugin_compat_errors_from_metadata($preview['plugin_json']);
         if ($preflightErrors !== []) {
             @unlink($zipPath);
             return ['ok' => false, 'errors' => $preflightErrors, 'preflight' => $preview];
+        }
+
+        load_plugins();
+        $depErrors = birkly_plugin_required_dependency_errors_from_metadata($preview['plugin_json']);
+        if ($depErrors !== []) {
+            @unlink($zipPath);
+            return ['ok' => false, 'errors' => $depErrors, 'preflight' => $preview];
         }
     }
 
@@ -661,10 +669,6 @@ function birkly_marketplace_install_plugin(
     }
 
     load_plugins();
-    $depErrors = check_plugin_dependencies($pluginId);
-    if ($depErrors !== []) {
-        return ['ok' => false, 'errors' => $depErrors, 'preflight' => $preview];
-    }
 
     birkly_marketplace_save_plugin_source(
         $pluginId,

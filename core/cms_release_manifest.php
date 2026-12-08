@@ -19,6 +19,59 @@ function birkly_cms_release_manifest_path(?string $projectRoot = null): string
 /**
  * @return array<string, mixed>|null
  */
+function birkly_official_marketplace_slugs_path(?string $projectRoot = null): string
+{
+    if (!function_exists('birkly_project_root')) {
+        require_once __DIR__ . '/birkly_paths.php';
+    }
+
+    $root = rtrim($projectRoot ?? birkly_project_root(), '/\\');
+
+    return $root . '/core/official_marketplace_slugs.json';
+}
+
+/**
+ * Official plugin directory id → marketplace offer slug (shipped in release zip under core/).
+ *
+ * @return array<string, string>
+ */
+function birkly_official_marketplace_slugs_data(?string $projectRoot = null): array
+{
+    static $cacheByRoot = [];
+    $cacheKey = $projectRoot ?? '';
+    if (isset($cacheByRoot[$cacheKey])) {
+        return $cacheByRoot[$cacheKey];
+    }
+
+    $map = [];
+    $path = birkly_official_marketplace_slugs_path($projectRoot);
+    if (is_file($path)) {
+        $decoded = json_decode((string) file_get_contents($path), true);
+        if (is_array($decoded)) {
+            foreach ($decoded as $pluginId => $slug) {
+                if (is_string($pluginId) && is_string($slug) && $slug !== '') {
+                    $map[$pluginId] = $slug;
+                }
+            }
+        }
+    }
+
+    if ($map === []) {
+        $manifest = birkly_cms_release_manifest_data($projectRoot);
+        if (is_array($manifest['official_marketplace_slugs'] ?? null)) {
+            foreach ($manifest['official_marketplace_slugs'] as $pluginId => $slug) {
+                if (is_string($pluginId) && is_string($slug) && $slug !== '') {
+                    $map[$pluginId] = $slug;
+                }
+            }
+        }
+    }
+
+    $cacheByRoot[$cacheKey] = $map;
+
+    return $map;
+}
+
 function birkly_cms_release_manifest_data(?string $projectRoot = null): ?array
 {
     $path = birkly_cms_release_manifest_path($projectRoot);

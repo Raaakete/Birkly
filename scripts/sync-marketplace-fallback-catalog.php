@@ -11,16 +11,11 @@ $root = dirname(__DIR__);
 require_once $root . '/core/marketplace/http.php';
 require_once $root . '/core/marketplace.php';
 
-$manifestPath = $root . '/scripts/cms-release-manifest.json';
-$manifest = is_file($manifestPath)
-    ? json_decode((string) file_get_contents($manifestPath), true)
-    : [];
+require_once $root . '/core/cms_release_manifest.php';
 $officialSlugs = [];
-if (is_array($manifest['official_marketplace_slugs'] ?? null)) {
-    foreach ($manifest['official_marketplace_slugs'] as $slug) {
-        if (is_string($slug) && $slug !== '') {
-            $officialSlugs[] = $slug;
-        }
+foreach (birkly_official_marketplace_slugs_data($root) as $slug) {
+    if (is_string($slug) && $slug !== '') {
+        $officialSlugs[] = $slug;
     }
 }
 if ($officialSlugs === []) {
