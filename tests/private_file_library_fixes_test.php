@@ -27,6 +27,7 @@ require_once $root . '/core/private_file_shares.php';
 require_once $root . '/core/private_file_serve.php';
 require_once $root . '/api/auth.php';
 require_once $root . '/api/ai_helpers.php';
+require_once $root . '/core/backup.php';
 
 birkly_private_files_ensure_storage();
 
@@ -72,10 +73,14 @@ $before = birkly_private_file_share_resolve_token($token);
 pfl_assert((int) (($before['record']['download_count'] ?? -1)) === 0, 'download count starts at 0');
 $headCheck = birkly_private_file_share_resolve_token($token);
 pfl_assert((int) (($headCheck['record']['download_count'] ?? -1)) === 0, 'resolve after HEAD-like check keeps count');
+$GLOBALS['__birkly_base_path'] = '/site';
 ob_start();
 birkly_private_file_share_send_landing('secret.txt', $token);
 $landing = ob_get_clean();
+unset($GLOBALS['__birkly_base_path']);
 pfl_assert(str_contains($landing, 'Download'), 'landing page has download button');
+pfl_assert(str_contains($landing, '/site/download/file?'), 'landing download href respects install base path');
+pfl_assert(!str_contains($landing, 'href="/download/file'), 'landing avoids root-only download path');
 $afterLanding = birkly_private_file_share_resolve_token($token);
 pfl_assert((int) (($afterLanding['record']['download_count'] ?? -1)) === 0, 'landing page does not consume download');
 $claim = birkly_private_file_share_claim_download($token);
@@ -150,6 +155,45 @@ $metaAfter = birkly_private_file_load_metadata();
 foreach ($uploadedIds as $uid) {
     pfl_assert(isset($metaAfter[$uid]), 'metadata lists uploaded id ' . $uid);
 }
+
+// Backup includes each private file blob once (canonical zip prefix only).
+$backupZip = sys_get_temp_dir() . '/birkly-pf-dedupe-' . bin2hex(random_bytes(3)) . '.zip';
+$backupOk = birkly_backup_create_zip($root, $backupZip);
+pfl_assert(($backupOk['ok'] ?? false) === true, 'backup zip created');
+$zip = new ZipArchive();
+pfl_assert($zip->open($backupZip) === true, 'backup zip opens');
+$blobHits = 0;
+$prefix = trim(birkly_private_files_backup_zip_prefix(), '/') . '/files/';
+for ($i = 0; $i < $zip->numFiles; $i++) {
+    $name = (string) $zip->getNameIndex($i);
+    if (str_contains($name, $fileId) && str_contains($name, 'files/')) {
+        $blobHits++;
+    }
+}
+$zip->close();
+pfl_assert($blobHits === 1, 'backup contains one zip entry per private file blob');
+$legacyRestoreRoot = sys_get_temp_dir() . '/birkly-pf-legacy-restore-' . bin2hex(random_bytes(3));
+@mkdir($legacyRestoreRoot . '/content', 0755, true);
+$legacyZip = sys_get_temp_dir() . '/birkly-pf-legacy-' . bin2hex(random_bytes(3)) . '.zip';
+$legacyZipObj = new ZipArchive();
+$legacyZipObj->open($legacyZip, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+$legacyZipObj->addFromString('private-files/files/' . $fileId, 'legacy-restore-body');
+$legacyZipObj->close();
+$GLOBALS['__birkly_data_root'] = null;
+putenv('BIRKLY_DATA');
+$GLOBALS['__birkly_project_root'] = $legacyRestoreRoot;
+birkly_private_files_ensure_storage();
+$legacyRestore = birkly_backup_restore_zip($legacyZip, $legacyRestoreRoot);
+pfl_assert(($legacyRestore['ok'] ?? false) === true, 'legacy private-files zip restores');
+$legacyBlob = birkly_private_file_blob_path($fileId);
+pfl_assert(is_file($legacyBlob), 'legacy backup restores into current private files storage');
+pfl_assert(file_get_contents($legacyBlob) === 'legacy-restore-body', 'legacy backup blob bytes');
+unset($GLOBALS['__birkly_project_root'], $GLOBALS['__birkly_data_root'], $GLOBALS['__birkly_base_path']);
+putenv('BIRKLY_DATA');
+putenv('BIRKLY_PF_ROOT');
+@unlink($backupZip);
+@unlink($legacyZip);
+@unlink($legacyBlob);
 
 @unlink($bigPath);
 @unlink(birkly_private_file_blob_path($fileId));

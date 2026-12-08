@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/private_file_storage.php';
 require_once __DIR__ . '/media_storage.php';
+require_once __DIR__ . '/birkly_paths.php';
 
 /**
  * @return list<string>
@@ -60,7 +61,7 @@ function birkly_private_file_share_send_landing(string $downloadName, string $to
 {
     $safeName = htmlspecialchars($downloadName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $params = ['t' => $token, 'download' => '1'];
-    $downloadPath = '/download/file?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+    $downloadPath = birkly_url('/download/file?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986));
     if (!headers_sent()) {
         http_response_code(200);
         header('Content-Type: text/html; charset=utf-8');
@@ -73,7 +74,7 @@ function birkly_private_file_share_send_landing(string $downloadName, string $to
     echo '<title>Private file</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;">';
     echo '<h1 style="font-size:1.25rem;">Private file</h1>';
     echo '<p>' . $safeName . '</p>';
-    echo '<p><a href="' . htmlspecialchars($downloadPath, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '" style="display:inline-block;padding:0.5rem 1rem;background:#111;color:#fff;text-decoration:none;border-radius:4px;">Download</a></p>';
+    echo '<p><a href="' . htmlspecialchars($downloadPath, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '" rel="nofollow" style="display:inline-block;padding:0.5rem 1rem;background:#111;color:#fff;text-decoration:none;border-radius:4px;">Download</a></p>';
     echo '</body></html>';
 }
 

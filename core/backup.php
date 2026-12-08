@@ -1,7 +1,7 @@
 <?php
 /**
  * Backup zip create and restore.
- * Restore writes only under content, users, media, private-files, and settings.
+ * Restore writes under content, users, media, settings, and the private files library.
  */
 
 declare(strict_types=1);
@@ -15,7 +15,7 @@ require_once __DIR__ . '/private_file_storage.php';
  */
 function birkly_backup_trees(): array
 {
-    return ['content', 'users', 'media', 'private-files', 'settings'];
+    return ['content', 'users', 'media', 'settings'];
 }
 
 /**
@@ -42,10 +42,11 @@ function birkly_backup_entry_relative(string $name): ?string
         return null;
     }
 
-    $parts = explode('/', $sanitized);
-    if (($parts[0] ?? '') === 'data' && ($parts[1] ?? '') === 'private-files') {
+    if (birkly_private_files_inner_path_from_zip($sanitized) !== null) {
         return $sanitized;
     }
+
+    $parts = explode('/', $sanitized);
     if (!in_array($parts[0] ?? '', birkly_backup_trees(), true)) {
         return null;
     }
@@ -54,14 +55,10 @@ function birkly_backup_entry_relative(string $name): ?string
 }
 
 /**
- * Add private-files tree files when stored outside the top-level private-files/ folder.
+ * Add the private files library tree (once) using the canonical zip prefix.
  */
 function birkly_backup_add_private_files_entries(ZipArchive $zip, string $cmsRoot, int &$fileCount): void
 {
-    $prefix = birkly_private_files_backup_zip_prefix();
-    if ($prefix === 'private-files') {
-        return;
-    }
     $dir = birkly_private_files_dir();
     if (!is_dir($dir)) {
         return;
@@ -70,6 +67,7 @@ function birkly_backup_add_private_files_entries(ZipArchive $zip, string $cmsRoo
     if ($rootReal === false) {
         return;
     }
+    $prefix = trim(birkly_private_files_backup_zip_prefix(), '/');
     $files = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($rootReal, FilesystemIterator::SKIP_DOTS),
         RecursiveIteratorIterator::SELF_FIRST
@@ -91,6 +89,33 @@ function birkly_backup_add_private_files_entries(ZipArchive $zip, string $cmsRoo
             $fileCount++;
         }
     }
+}
+
+/**
+ * @return array{absolute:string,kind:string}|null
+ */
+function birkly_backup_restore_destination(string $cmsRootReal, string $zipRelative, bool $isDir): ?array
+{
+    $inner = birkly_private_files_inner_path_from_zip($zipRelative);
+    if ($inner !== null) {
+        $ensure = birkly_private_files_ensure_storage();
+        if (!$ensure['ok']) {
+            return null;
+        }
+        $base = birkly_private_files_dir();
+        $baseReal = realpath($base);
+        if ($baseReal === false && !is_dir($base) && !@mkdir($base, 0750, true)) {
+            return null;
+        }
+        $baseReal = realpath($base) ?: $base;
+        if ($inner === '') {
+            return ['absolute' => $baseReal, 'kind' => 'private_files'];
+        }
+
+        return ['absolute' => $baseReal . '/' . $inner, 'kind' => 'private_files'];
+    }
+
+    return ['absolute' => $cmsRootReal . '/' . $zipRelative, 'kind' => 'tree'];
 }
 
 function birkly_backup_zip_entry_is_link(ZipArchive $zip, int $index): bool
@@ -259,14 +284,23 @@ function birkly_backup_restore_zip(string $zipPath, string $cmsRoot): array
     $restored = 0;
     foreach ($entries as $entry) {
         $relative = $entry['relative'];
-        if (birkly_backup_path_has_link($rootReal, $relative)) {
+        if (birkly_private_files_inner_path_from_zip($relative) === null
+            && birkly_backup_path_has_link($rootReal, $relative)) {
             $zip->close();
 
             return ['ok' => false, 'error' => 'Backup destination contains a link'];
         }
-        $dest = $rootReal . '/' . $relative;
+
+        $destInfo = birkly_backup_restore_destination($rootReal, $relative, $entry['dir']);
+        if ($destInfo === null) {
+            $zip->close();
+
+            return ['ok' => false, 'error' => 'Backup path is not allowed'];
+        }
+        $dest = $destInfo['absolute'];
+
         if ($entry['dir']) {
-            if (!is_dir($dest) && !mkdir($dest, 0755, true) && !is_dir($dest)) {
+            if (!is_dir($dest) && !mkdir($dest, 0750, true) && !is_dir($dest)) {
                 $zip->close();
 
                 return ['ok' => false, 'error' => 'Could not create backup directory'];
@@ -275,15 +309,10 @@ function birkly_backup_restore_zip(string $zipPath, string $cmsRoot): array
         }
 
         $parent = dirname($dest);
-        if (!is_dir($parent) && !mkdir($parent, 0755, true) && !is_dir($parent)) {
+        if (!is_dir($parent) && !mkdir($parent, 0750, true) && !is_dir($parent)) {
             $zip->close();
 
             return ['ok' => false, 'error' => 'Could not create backup directory'];
-        }
-        if (birkly_backup_path_has_link($rootReal, $relative)) {
-            $zip->close();
-
-            return ['ok' => false, 'error' => 'Backup destination contains a link'];
         }
 
         $bytes = $zip->getFromIndex($entry['index']);
@@ -297,14 +326,26 @@ function birkly_backup_restore_zip(string $zipPath, string $cmsRoot): array
 
             return ['ok' => false, 'error' => 'Could not write backup file'];
         }
-        $written = realpath($dest);
-        $tree = explode('/', $relative)[0];
-        $treeReal = realpath($rootReal . '/' . $tree);
-        if ($written === false || $treeReal === false || !str_starts_with($written, $treeReal . DIRECTORY_SEPARATOR)) {
-            @unlink($dest);
-            $zip->close();
+        if ($destInfo['kind'] === 'tree') {
+            $written = realpath($dest);
+            $tree = explode('/', $relative)[0];
+            $treeReal = realpath($rootReal . '/' . $tree);
+            if ($written === false || $treeReal === false || !str_starts_with($written, $treeReal . DIRECTORY_SEPARATOR)) {
+                @unlink($dest);
+                $zip->close();
 
-            return ['ok' => false, 'error' => 'Backup path is not allowed'];
+                return ['ok' => false, 'error' => 'Backup path is not allowed'];
+            }
+        } else {
+            $written = realpath($dest);
+            $base = realpath(birkly_private_files_dir());
+            if ($written === false || $base === false
+                || (!str_starts_with($written, $base . DIRECTORY_SEPARATOR) && $written !== $base)) {
+                @unlink($dest);
+                $zip->close();
+
+                return ['ok' => false, 'error' => 'Backup path is not allowed'];
+            }
         }
         $restored++;
     }

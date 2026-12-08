@@ -50,10 +50,6 @@ server {
         try_files $uri =404;
     }
 
-    location ~ ^/(api|admin)/ {
-        try_files $uri =404;
-    }
-
     location ~ ^/api/ai_chat\.php$ {
         include fastcgi_params;
         fastcgi_pass unix:/var/run/php/php8.1-fpm.sock;
@@ -61,6 +57,7 @@ server {
         fastcgi_read_timeout 300s;
     }
 
+    # PHP must run before any catch-all that would serve .php as static files.
     location ~ \.php$ {
         include fastcgi_params;
         fastcgi_pass unix:/var/run/php/php8.1-fpm.sock;

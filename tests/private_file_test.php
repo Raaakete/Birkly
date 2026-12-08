@@ -148,13 +148,17 @@ birkly_private_file_save_metadata($metadata2);
 $created = birkly_backup_create_zip($cmsRoot, $zipPath);
 pf_assert(($created['ok'] ?? false) === true, 'backup includes private-files');
 
+unset($GLOBALS['__birkly_project_root'], $GLOBALS['__birkly_data_root']);
 $restoreRoot = sys_get_temp_dir() . '/birkly-pf-restore-' . bin2hex(random_bytes(3));
 @mkdir($restoreRoot, 0755, true);
+$GLOBALS['__birkly_project_root'] = $restoreRoot;
+$GLOBALS['__birkly_data_root'] = null;
+putenv('BIRKLY_DATA');
 $restore = birkly_backup_restore_zip($zipPath, $restoreRoot);
 pf_assert(($restore['ok'] ?? false) === true, 'restore zip ok');
-$zipPrefix = birkly_private_files_backup_zip_prefix();
-$restoredBlob = $restoreRoot . '/' . $zipPrefix . '/files/' . $fileId2;
+$restoredBlob = birkly_private_file_blob_path($fileId2);
 pf_assert(is_file($restoredBlob), 'restored private file blob');
+unset($GLOBALS['__birkly_project_root']);
 
 $mime = birkly_private_file_normalize_download_mime('text/html');
 pf_assert($mime === 'application/octet-stream', 'html forced to octet-stream');

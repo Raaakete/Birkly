@@ -42,6 +42,44 @@ function birkly_private_files_http_path_prefix(): string
     return '/' . trim(birkly_private_files_backup_zip_prefix(), '/') . '/';
 }
 
+/**
+ * Zip/backup path prefixes that may appear in older backups.
+ *
+ * @return list<string>
+ */
+function birkly_private_files_backup_zip_prefixes(): array
+{
+    $current = trim(birkly_private_files_backup_zip_prefix(), '/');
+    $prefixes = [$current, 'private-files', 'data/private-files'];
+
+    return array_values(array_unique($prefixes));
+}
+
+/**
+ * Path inside the private-files storage root from a zip entry, or null.
+ */
+function birkly_private_files_inner_path_from_zip(string $zipRelative): ?string
+{
+    $zipRelative = str_replace('\\', '/', ltrim($zipRelative, '/'));
+    foreach (birkly_private_files_backup_zip_prefixes() as $prefix) {
+        if ($zipRelative === $prefix) {
+            return '';
+        }
+        $lead = $prefix . '/';
+        if (str_starts_with($zipRelative, $lead)) {
+            $inner = substr($zipRelative, strlen($lead));
+            $sanitized = birkly_path_sanitize_relative($inner);
+            if ($sanitized === null) {
+                return null;
+            }
+
+            return $sanitized;
+        }
+    }
+
+    return null;
+}
+
 function birkly_private_files_metadata_path(): string
 {
     return birkly_private_files_dir() . '/.metadata.json';
