@@ -23,7 +23,8 @@ if (!function_exists('birkly_public_plugin_states')) {
     function birkly_public_plugin_states(): array {
         static $states = null;
         if (is_array($states)) return $states;
-        $path = __DIR__ . '/../settings/plugins.json';
+        require_once __DIR__ . '/birkly_paths.php';
+        $path = birkly_project_root() . '/settings/plugins.json';
         if (!file_exists($path)) {
             $states = [];
             return $states;
@@ -60,7 +61,8 @@ if (!function_exists('get_all_plugins')) {
         if (is_array($plugins)) return $plugins;
 
         $plugins = [];
-        $pluginsDir = __DIR__ . '/../plugins';
+        require_once __DIR__ . '/birkly_paths.php';
+        $pluginsDir = birkly_project_root() . '/plugins';
         if (!is_dir($pluginsDir)) return $plugins;
 
         $states = birkly_public_plugin_states();

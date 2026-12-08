@@ -110,11 +110,6 @@ function birkly_private_file_core_access_allowed(
         );
     }
 
-    $filtered = birkly_public_filter_entry($entry, $collectionSlug, 'get');
-    if ($filtered === null) {
-        return false;
-    }
-
     $schemaFields = birkly_private_file_schema_fields($storage, $collectionSlug);
     $fieldFound = false;
     foreach ($schemaFields as $field) {
@@ -122,13 +117,18 @@ function birkly_private_file_core_access_allowed(
             continue;
         }
         $fieldFound = true;
-        $stored = birkly_private_file_entry_field_value($filtered, $fieldName, $language);
+        $stored = birkly_private_file_entry_field_value($entry, $fieldName, $language);
         if ($stored !== $fileId) {
             return false;
         }
         break;
     }
     if (!$fieldFound) {
+        return false;
+    }
+
+    $filtered = birkly_public_filter_entry($entry, $collectionSlug, 'get');
+    if ($filtered === null) {
         return false;
     }
 
@@ -148,9 +148,9 @@ function birkly_private_file_core_access_allowed(
         'field' => $fieldName,
         'language' => $language ?? '',
         'site_user' => $siteUser,
-        'entry' => $filtered,
+        'entry' => $entry,
     ];
-    $narrow = apply_filters('birkly_private_file_access_allowed', true, $context);
+    $narrow = apply_filters('birkly_private_file_access_allowed', false, $context);
 
     return $narrow === true;
 }

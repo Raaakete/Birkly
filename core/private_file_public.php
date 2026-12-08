@@ -129,23 +129,38 @@ function birkly_private_file_public_entry_has_grant(array $entry): bool
     return false;
 }
 
+function birkly_private_file_public_resolve_read_language(): ?string
+{
+    if (isset($_REQUEST['language']) && is_string($_REQUEST['language'])) {
+        $lang = trim($_REQUEST['language']);
+        return $lang !== '' ? $lang : null;
+    }
+
+    return null;
+}
+
+/**
+ * @param list<array<string, mixed>> $entries
+ * @return list<array<string, mixed>>
+ */
+function birkly_private_file_public_hydrate_entries(
+    array $entries,
+    string $collectionSlug,
+    ?string $language,
+    $storage = null
+): array {
+    $out = [];
+    foreach ($entries as $entry) {
+        if (!is_array($entry)) {
+            continue;
+        }
+        $out[] = birkly_private_file_public_hydrate_entry($entry, $collectionSlug, $language, $storage);
+    }
+
+    return $out;
+}
+
 function birkly_private_file_public_register_filters(): void
 {
-    if (!function_exists('add_filter')) {
-        require_once __DIR__ . '/plugins.php';
-    }
-    static $done = false;
-    if ($done) {
-        return;
-    }
-    $done = true;
-
-    add_filter('birkly_public_entry_filter', static function (array $entry, string $collection, string $context) {
-        $language = null;
-        if (isset($_REQUEST['language']) && is_string($_REQUEST['language'])) {
-            $language = $_REQUEST['language'];
-        }
-
-        return birkly_private_file_public_hydrate_entry($entry, $collection, $language);
-    }, 20);
+    // Hydration runs after birkly_public_filter_entry() in public read paths (not on this filter).
 }

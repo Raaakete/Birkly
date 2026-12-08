@@ -683,6 +683,8 @@ if ($action === 'create_entry') {
     if (isset($data['meta'])) {
         $cleanData['meta'] = $data['meta'];
     }
+    require_once __DIR__ . '/../core/private_file_entry_guard.php';
+    birkly_private_file_entry_enforce_create_guard($dir, $cleanData);
     $result = $storage->write("collections/$dir/entries/$id.json", $cleanData);
     if ($result) do_action('after_content_save', $dir, $cleanData);
     log_security_event('create_entry', ['collection' => $dir, 'id' => $id]);
@@ -791,8 +793,11 @@ if ($action === 'update_entry') {
     if (isset($data['meta'])) {
         $cleanData['meta'] = $data['meta'];
     }
-    $result = $storage->write("collections/$dir/entries/$id.json", $cleanData);
-    if ($result) do_action('after_content_save', $dir, $cleanData);
+    $toWrite = array_merge($existing, $cleanData);
+    require_once __DIR__ . '/../core/private_file_entry_guard.php';
+    birkly_private_file_entry_enforce_write_guard($dir, $id, $toWrite);
+    $result = $storage->write("collections/$dir/entries/$id.json", $toWrite);
+    if ($result) do_action('after_content_save', $dir, $toWrite);
     log_security_event('update_entry', ['collection' => $dir, 'id' => $id]);
     echo json_encode([
         'status' => $result ? 'ok' : 'error',

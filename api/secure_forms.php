@@ -95,7 +95,10 @@ if ($action === 'submit_form') {
     
     // Merge form data with entry data
     $entryData = array_merge($entryData, $formData);
-    
+
+    require_once __DIR__ . '/../core/private_file_entry_guard.php';
+    birkly_private_file_entry_enforce_create_guard($collection, $entryData);
+
     // Save entry
     $result = $storage->write("collections/$collection/entries/$entryId.json", $entryData);
     

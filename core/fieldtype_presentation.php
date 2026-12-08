@@ -207,6 +207,9 @@ function birkly_fieldtype_format_leaf_for_template(string $fieldName, $value, st
     if ($fieldType === 'password' && $value !== '') {
         return '••••••';
     }
+    if ($fieldType === 'privatefile') {
+        return '';
+    }
 
     $field = ['name' => $fieldName, 'type' => $fieldType];
     $ft = birkly_fieldtype_create_instance($field, $value);
@@ -253,7 +256,7 @@ function birkly_fieldtype_resolve_collection_dir($storage, string $collectionSlu
     return birkly_content_resolve_collection_dir($storage, $collectionSlug);
 }
 
-function birkly_entry_mask_sensitive_fields(array $entry, array $fields): array
+function birkly_entry_mask_sensitive_fields(array $entry, array $fields, bool $preservePrivateFileIds = false): array
 {
     foreach ($fields as $field) {
         if (!is_array($field)) {
@@ -265,6 +268,10 @@ function birkly_entry_mask_sensitive_fields(array $entry, array $fields): array
         }
         $type = strtolower(trim((string) ($field['type'] ?? '')));
         if ($type === 'privatefile') {
+            if ($preservePrivateFileIds) {
+                continue;
+            }
+            $entry[$name] = '';
             continue;
         }
         if ($type === 'password' && ($entry[$name] ?? '') !== '' && $entry[$name] !== '[redacted]') {
@@ -283,8 +290,12 @@ function birkly_entry_mask_sensitive_fields(array $entry, array $fields): array
 /**
  * @param array<string,mixed> $entry
  */
-function birkly_entry_mask_sensitive_for_collection(array $entry, string $collectionSlug, $storage = null): array
-{
+function birkly_entry_mask_sensitive_for_collection(
+    array $entry,
+    string $collectionSlug,
+    $storage = null,
+    bool $preservePrivateFileIds = false
+): array {
     if ($storage === null) {
         require_once __DIR__ . '/storage/StorageFactory.php';
         $storage = get_storage();
@@ -296,7 +307,7 @@ function birkly_entry_mask_sensitive_for_collection(array $entry, string $collec
     $meta = birkly_collection_meta_with_schema($storage, $dir);
     $fields = birkly_collection_schema_fields($meta);
 
-    return birkly_entry_mask_sensitive_fields($entry, $fields);
+    return birkly_entry_mask_sensitive_fields($entry, $fields, $preservePrivateFileIds);
 }
 
 function birkly_fieldtype_presentation_register_filters(): void
@@ -316,7 +327,7 @@ function birkly_fieldtype_presentation_register_filters(): void
     }, 10);
 
     add_filter('birkly_public_entry_filter', static function (array $entry, string $collection) {
-        return birkly_entry_mask_sensitive_for_collection($entry, $collection);
+        return birkly_entry_mask_sensitive_for_collection($entry, $collection, null, true);
     }, 10);
 
     add_filter('birkly_ai_read_entry', static function (array $entry, string $collection) {

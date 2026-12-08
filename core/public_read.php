@@ -584,6 +584,15 @@ function birkly_public_list_entries($storage, $collectionSlug, $language = 'en',
     birkly_public_bootstrap_plugins();
     $publishedEntries = birkly_public_filter_entries($publishedEntries, $collectionSlugResolved, 'list');
 
+    require_once __DIR__ . '/private_file_public.php';
+    $hydrateLanguage = ($language && $multilanguageEnabled) ? $language : null;
+    $publishedEntries = birkly_private_file_public_hydrate_entries(
+        $publishedEntries,
+        $collectionSlugResolved,
+        $hydrateLanguage,
+        $storage
+    );
+
     return ['status' => 'ok', 'data' => ['entries' => $publishedEntries]];
 }
 
@@ -636,6 +645,15 @@ function birkly_public_get_entry($storage, $collectionSlug, $slug = '', $entryId
     if ($filteredEntry === null) {
         return ['status' => 'error', 'message' => 'Entry not found or not published'];
     }
+
+    require_once __DIR__ . '/private_file_public.php';
+    $hydrateLanguage = ($language && $multilanguageEnabled) ? $language : null;
+    $filteredEntry = birkly_private_file_public_hydrate_entry(
+        $filteredEntry,
+        $collectionSlugResolved,
+        $hydrateLanguage,
+        $storage
+    );
 
     return ['status' => 'ok', 'data' => ['entry' => $filteredEntry]];
 }

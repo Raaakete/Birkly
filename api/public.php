@@ -78,7 +78,8 @@ function birkly_public_rate_limit($bucket, $limit = 120, $window = 60) {
 // M2-T4: Rate-limit all public API traffic
 birkly_public_rate_limit('api', 120, 60);
 
-$storage = get_storage(__DIR__ . '/../content');
+require_once __DIR__ . '/../core/birkly_paths.php';
+$storage = get_storage(birkly_project_root() . '/content');
 $input = array_merge($_GET, $_POST);
 $action = $input['action'] ?? '';
 
