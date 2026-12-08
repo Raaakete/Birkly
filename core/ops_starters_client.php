@@ -48,6 +48,11 @@ function birkly_ops_normalize_download_url(string $url): string
 {
     $url = trim($url);
     if (str_starts_with($url, 'http://')) {
+        $host = parse_url($url, PHP_URL_HOST);
+        if (is_string($host) && in_array($host, ['127.0.0.1', 'localhost'], true)) {
+            return $url;
+        }
+
         return 'https://' . substr($url, 7);
     }
     return $url;
