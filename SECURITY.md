@@ -46,6 +46,6 @@ The following are intentional for self-hosted CMS operation and are not treated 
 ## Secure self-hosting
 
 - Create the first admin in the browser, or with `BIRKLY_ADMIN_PASSWORD` and `scripts/create-default-user.php`. The script does not invent a shared password, and it does not add an account when one already exists.
-- The shipped `.htaccess`, `nginx.conf.example`, and Docker nginx config refuse HTTP access to `core/`, `settings/`, `users/`, `content/`, `data/`, `cache/`, `logs/`, `scripts/` (except the token-gated Commerce import cron), and `tests/`. PHP can still write those directories.
+- The shipped `.htaccess`, `nginx.conf.example`, and Docker nginx config refuse HTTP access to `core/`, `settings/`, `users/`, `content/`, `data/`, `cache/`, `logs/`, `backups/`, `scripts/` (except the token-gated Commerce import cron), and `tests/`. PHP can still write those directories.
 - Do not commit `config.php`, `.env`, or user account JSON to version control
 - Use HTTPS in production

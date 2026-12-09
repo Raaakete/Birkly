@@ -20,29 +20,8 @@ haru_secure_session_start();
 // Include CSRF helper
 require_once __DIR__ . '/../core/csrf.php';
 require_once __DIR__ . '/../core/i18n.php';
+require_once __DIR__ . '/../core/login_redirect.php';
 I18n::init();
-
-function birkly_login_redirect_is_safe(string $redirect): bool
-{
-    if ($redirect === '') {
-        return false;
-    }
-
-    if (preg_match('/^https?:\/\//i', $redirect)) {
-        $host = parse_url($redirect, PHP_URL_HOST);
-        $scheme = parse_url($redirect, PHP_URL_SCHEME);
-        $expectedHost = $_SERVER['HTTP_HOST'] ?? '';
-        $expectedScheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        if ($host !== $expectedHost || strtolower((string) $scheme) !== $expectedScheme) {
-            return false;
-        }
-        $path = parse_url($redirect, PHP_URL_PATH) ?: '';
-    } else {
-        $path = $redirect;
-    }
-
-    return str_contains($path, '/oauth/authorize');
-}
 
 // SECURITY FIX: Set comprehensive security headers with CSP nonce (P16-M5)
 require_once __DIR__ . '/../api/validate.php';

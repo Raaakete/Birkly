@@ -23,6 +23,7 @@
       "server-router.php",
       "VERSION",
       "BUILD_REVISION",
+      "0_START-HERE.html",
       "birkly-client.js",
       "birkly-client.source.js",
       "birkly-template-engine.js",

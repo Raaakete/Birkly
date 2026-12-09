@@ -4,17 +4,33 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CONTAINER="birkly-apache-htaccess-smoke-$$"
-IMAGE="${BIRKLY_APACHE_IMAGE:-php:8.3-apache}"
+IMAGE="${BIRKLY_APACHE_IMAGE:-php:8.1-apache}"
+SMOKE_ROOT="$(mktemp -d /tmp/birkly-apache-smoke-XXXXXX)"
 
 cleanup() {
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  rm -rf "$SMOKE_ROOT" 2>/dev/null || true
 }
 trap cleanup EXIT
 
-mkdir -p "$ROOT/media"
-echo 'apache-smoke' >"$ROOT/media/apache-smoke.txt"
+tar -C "$ROOT" --exclude='.git' -cf - . | tar -C "$SMOKE_ROOT" -xf -
+mkdir -p "$SMOKE_ROOT/media" "$SMOKE_ROOT/logs" "$SMOKE_ROOT/settings" "$SMOKE_ROOT/content/project"
+echo 'apache-smoke' >"$SMOKE_ROOT/media/apache-smoke.txt"
+echo '<!DOCTYPE html><html><head><title>blog</title></head><body><p>apache smoke blog</p></body></html>' \
+  >"$SMOKE_ROOT/content/project/blog.html"
+ln -sfn content/project "$SMOKE_ROOT/project"
+cat >"$SMOKE_ROOT/settings/hosting.json" <<'JSON'
+{
+  "schema_version": 2,
+  "cms_base_url": "http://127.0.0.1/",
+  "public_site_mode": "project",
+  "public_site_url": "http://127.0.0.1/",
+  "same_host_landing": "public",
+  "strict_admin_host": false
+}
+JSON
 
-docker run -d --name "$CONTAINER" -v "$ROOT:/var/www/html:ro" "$IMAGE" >/dev/null
+docker run -d --name "$CONTAINER" -v "$SMOKE_ROOT:/var/www/html" "$IMAGE" >/dev/null
 docker exec "$CONTAINER" bash -c '
   set -e
   a2enmod rewrite headers >/dev/null
@@ -22,8 +38,9 @@ docker exec "$CONTAINER" bash -c '
   apache2ctl graceful
 '
 
-check() {
+expect_code() {
   local path="$1"
+  local want="$2"
   local code
   code="$(docker exec "$CONTAINER" curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1${path}")"
   if [[ "$code" == "500" ]]; then
@@ -31,11 +48,21 @@ check() {
     docker exec "$CONTAINER" curl -s "http://127.0.0.1${path}" | head -c 400 >&2 || true
     exit 1
   fi
+  if [[ "$code" != "$want" ]]; then
+    echo "FAIL: ${path} expected HTTP ${want}, got ${code}" >&2
+    exit 1
+  fi
   echo "ok ${path} -> ${code}"
 }
 
-check "/"
-check "/api/csrf.php"
-check "/media/apache-smoke.txt"
+expect_code "/" "200"
+expect_code "/blog.html" "200"
+expect_code "/api/csrf.php" "200"
+expect_code "/media/apache-smoke.txt" "200"
+expect_code "/this-page-does-not-exist-9a00.html" "404"
+
+for denied in /settings/ /users/ /content/ /private-files/ /backups/ /data/ /logs/; do
+  expect_code "$denied" "403"
+done
 
 echo "apache_htaccess_smoke: PASS"

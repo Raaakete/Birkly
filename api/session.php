@@ -172,10 +172,35 @@ function birkly_site_session_id_from_request_header(string $origin = '', string 
     return $id;
 }
 
+function birkly_cms_session_save_path(): ?string
+{
+    if (!function_exists('birkly_data_root')) {
+        require_once __DIR__ . '/../core/birkly_data_paths.php';
+    }
+
+    $dataRoot = birkly_data_root();
+    if ($dataRoot !== null) {
+        return $dataRoot . '/sessions';
+    }
+
+    return null;
+}
+
 function haru_secure_session_start() {
     if (session_status() === PHP_SESSION_NONE) {
         session_name(BIRKLY_CMS_SESSION_NAME);
     }
+
+    $sessionDir = birkly_cms_session_save_path();
+    if ($sessionDir !== null) {
+        if (!is_dir($sessionDir)) {
+            @mkdir($sessionDir, 0770, true);
+        }
+        if (is_dir($sessionDir) && is_writable($sessionDir)) {
+            session_save_path($sessionDir);
+        }
+    }
+
     $secure = birkly_request_is_secure();
     $cookiePath = birkly_session_cookie_path();
     session_set_cookie_params([

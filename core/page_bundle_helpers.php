@@ -300,7 +300,15 @@ function birkly_collection_dir_fingerprint_legacy($storage, string $collectionDi
  * @param list<string> $extraPaths Optional absolute paths (e.g. project HTML template).
  */
 function birkly_page_bundle_compute_revision($storage, array $requests, string $language = 'en', array $extraPaths = []): string {
-    $parts = ['lang:' . $language, 'crev:' . birkly_public_content_revision_read()];
+    $buildRevision = '';
+    if (!function_exists('birkly_deploy_revision')) {
+        require_once __DIR__ . '/birkly_data_paths.php';
+    }
+    $deployRev = birkly_deploy_revision();
+    if (is_string($deployRev) && $deployRev !== '') {
+        $buildRevision = $deployRev;
+    }
+    $parts = ['lang:' . $language, 'crev:' . birkly_public_content_revision_read(), 'build:' . $buildRevision];
     foreach (birkly_page_bundle_collect_collections($requests) as $collectionSlug) {
         $dir = birkly_public_resolve_collection_dir($storage, $collectionSlug);
         if (!$dir) {

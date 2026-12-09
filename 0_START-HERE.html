@@ -501,7 +501,7 @@
                 <div class="step">
                     <div class="step-head"><span class="step-num">2</span><h4>Permissions &amp; PHP</h4></div>
                     <p>Make these folders writable by the web server: <code>content/</code>, <code>media/</code>, <code>users/</code>, <code>settings/</code>, <code>logs/</code>.</p>
-                    <p>PHP 8.1+ required. Apache installs can use the included <code>.htaccess</code> for routing.</p>
+                    <p>PHP 8.1+ required. On Apache, enable <code>mod_rewrite</code>, set <code>AllowOverride All</code>, and keep the included <code>.htaccess</code> — it sends pages like <code>/blog.html</code> through <code>index.php</code> and blocks private folders.</p>
                     <div id="cloud-probe" class="probe pending">Checking server environment…</div>
                 </div>
 

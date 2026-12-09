@@ -467,6 +467,11 @@ function birkly_update_undo_finalize_install(string $cmsRoot, string $toVersion)
     $meta['update_applied_at'] = gmdate('c');
     $meta['undo_available'] = true;
     birkly_update_undo_write_meta($meta, $cmsRoot);
+
+    require_once __DIR__ . '/cache.php';
+    if (function_exists('birkly_clear_public_page_caches')) {
+        birkly_clear_public_page_caches();
+    }
 }
 
 function birkly_update_undo_capture_pair(string $cmsRoot, string $destRoot): bool
@@ -639,6 +644,78 @@ function birkly_update_undo_discover_staged_files(string $cmsRoot): array
 }
 
 /**
+ * @return array<string, true>
+ */
+function birkly_update_undo_index_program_backup(string $programBackupDir): array
+{
+    $programBackupDir = rtrim($programBackupDir, '/\\');
+    $index = [];
+    if (!is_dir($programBackupDir)) {
+        return $index;
+    }
+
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($programBackupDir, RecursiveDirectoryIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $item) {
+        if (!$item->isFile() || $item->getFilename() === '.complete') {
+            continue;
+        }
+        $pathname = $item->getPathname();
+        $relative = substr($pathname, strlen($programBackupDir) + 1);
+        $relative = str_replace('\\', '/', $relative);
+        if ($relative !== '') {
+            $index[$relative] = true;
+        }
+    }
+
+    return $index;
+}
+
+/**
+ * Remove program files introduced by an update that were not in the pre-update snapshot.
+ */
+function birkly_update_undo_prune_program_files_not_in_backup(string $cmsRoot, string $programBackupDir): void
+{
+    $cmsRoot = rtrim($cmsRoot, '/\\');
+    require_once __DIR__ . '/cms_release_manifest.php';
+
+    $index = birkly_update_undo_index_program_backup($programBackupDir);
+    $runtime = birkly_cms_release_runtime_paths($cmsRoot);
+
+    foreach ($runtime['directories'] as $dir) {
+        $liveDir = $cmsRoot . '/' . str_replace('/', DIRECTORY_SEPARATOR, $dir);
+        if (!is_dir($liveDir)) {
+            continue;
+        }
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($liveDir, RecursiveDirectoryIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $item) {
+            $pathname = $item->getPathname();
+            $relative = substr($pathname, strlen($cmsRoot) + 1);
+            $relative = str_replace('\\', '/', $relative);
+            if ($relative === '' || isset($index[$relative])) {
+                continue;
+            }
+            if ($item->isFile()) {
+                @unlink($pathname);
+            } elseif ($item->isDir()) {
+                @rmdir($pathname);
+            }
+        }
+    }
+
+    foreach ($runtime['files'] as $file) {
+        $live = $cmsRoot . '/' . str_replace('/', DIRECTORY_SEPARATOR, $file);
+        if (is_file($live) && !isset($index[$file])) {
+            @unlink($live);
+        }
+    }
+}
+
+/**
  * @return array{ok:bool, error?:string, finish_on_reload?:bool, version?:string, action?:string}
  */
 function birkly_update_undo_execute(string $cmsRoot, bool $redo = false): array
@@ -727,6 +804,10 @@ function birkly_update_undo_execute(string $cmsRoot, bool $redo = false): array
         return ['ok' => false, 'error' => $programResult['error'] ?? 'Program restore failed.'];
     }
 
+    if ($action === 'undo') {
+        birkly_update_undo_prune_program_files_not_in_backup($cmsRoot, $programDir);
+    }
+
     foreach (birkly_cms_release_undo_data_trees() as $tree) {
         $from = $dataDir . '/' . $tree;
         $into = $cmsRoot . '/' . $tree;
@@ -760,6 +841,11 @@ function birkly_update_undo_execute(string $cmsRoot, bool $redo = false): array
 
     if ($action === 'redo') {
         birkly_update_undo_remove_tree(birkly_update_undo_reversible_root($cmsRoot));
+    }
+
+    require_once __DIR__ . '/cache.php';
+    if (function_exists('birkly_clear_public_page_caches')) {
+        birkly_clear_public_page_caches();
     }
 
     return [

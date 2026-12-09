@@ -13,7 +13,7 @@ server {
     }
 
     # Private trees. Same set as docker/nginx-site.conf. media/ stays public.
-    location ~* ^/(core|settings|users|content|data|private-files|cache|logs|scripts|tests)(/|$) {
+    location ~* ^/(core|settings|users|content|data|private-files|cache|logs|backups|scripts|tests)(/|$) {
         deny all;
     }
 

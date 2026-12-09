@@ -86,6 +86,7 @@ if [ -n "$DATA_ROOT" ]; then
   done
   if [ "$USE_DATA_ROOT" -eq 1 ]; then
     migrate_private_files_off_web_root "$DATA_ROOT/private-files"
+    mkdir -p "$DATA_ROOT/sessions" 2>/dev/null || true
   fi
   else
     echo "[entrypoint] WARN: cannot write $DATA_ROOT — falling back to legacy layout"
@@ -105,7 +106,7 @@ if [ "$USE_DATA_ROOT" -eq 1 ]; then
   ln -sfn /app/core "$DATA_ROOT/core" 2>/dev/null || true
   ln -sfn /app/fieldtypes "$DATA_ROOT/fieldtypes" 2>/dev/null || true
   ln -sfn /app/api "$DATA_ROOT/api" 2>/dev/null || true
-  chmod_dirs="$DATA_ROOT/content $DATA_ROOT/media $DATA_ROOT/private-files $DATA_ROOT/settings $DATA_ROOT/users $DATA_ROOT/cache $DATA_ROOT/logs $DATA_ROOT/temp $DATA_ROOT/plugins $DATA_ROOT/themes $DATA_ROOT/ai_conversations $DATA_ROOT/ai_approvals $DATA_ROOT/webhooks $DATA_ROOT/invitations $DATA_ROOT/analytics $DATA_ROOT/mcp_audit $DATA_ROOT/mcp_rate $DATA_ROOT/feedback $DATA_ROOT/activity $DATA_ROOT/plugin-data"
+  chmod_dirs="$DATA_ROOT/content $DATA_ROOT/media $DATA_ROOT/private-files $DATA_ROOT/settings $DATA_ROOT/users $DATA_ROOT/cache $DATA_ROOT/logs $DATA_ROOT/temp $DATA_ROOT/plugins $DATA_ROOT/themes $DATA_ROOT/sessions $DATA_ROOT/ai_conversations $DATA_ROOT/ai_approvals $DATA_ROOT/webhooks $DATA_ROOT/invitations $DATA_ROOT/analytics $DATA_ROOT/mcp_audit $DATA_ROOT/mcp_rate $DATA_ROOT/feedback $DATA_ROOT/activity $DATA_ROOT/plugin-data"
 else
   legacy_layout
 fi

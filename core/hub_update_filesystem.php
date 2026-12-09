@@ -96,19 +96,25 @@ function birkly_hub_update_docker_image_reference(?string $version = null): stri
  */
 function birkly_hub_update_docker_redeploy_message(?string $targetVersion = null, ?string $currentVersion = null): string
 {
+    require_once __DIR__ . '/i18n.php';
+    if (class_exists('I18n')) {
+        I18n::init();
+    }
+
     $targetRef = birkly_hub_update_docker_image_reference($targetVersion);
 
-    $message = 'This Birkly instance runs in Docker. Update the CMS by redeploying the container image — Hub Install does not replace program files baked into the image. ';
+    $message = __('admin.hub_update_docker_redeploy_intro');
     if ($targetVersion !== null && $targetVersion !== '') {
-        $message .= 'Redeploy: (1) Set the image to ' . $targetRef . ' in your host (Dokploy, docker compose, etc.). '
-            . '(2) Rebuild or redeploy the application. (3) Reload admin and confirm the version.';
+        $message .= ' ' . __('admin.hub_update_docker_redeploy_steps', ['image' => $targetRef]);
     } else {
-        $message .= 'Redeploy: pull and run ' . $targetRef . ' with the tag that matches the available CMS version, then reload admin.';
+        $message .= ' ' . __('admin.hub_update_docker_redeploy_pull', ['image' => $targetRef]);
     }
-    $message .= ' Content, media, settings, and plugins on the data volume are not replaced.';
+    $message .= ' ' . __('admin.hub_update_docker_redeploy_data_volume');
 
     if ($currentVersion !== null && $currentVersion !== '' && preg_match('/^\d+\.\d+\.\d+/', trim($currentVersion)) === 1) {
-        $message .= ' To undo, redeploy the previous image tag ' . birkly_hub_update_docker_image_reference($currentVersion) . '.';
+        $message .= ' ' . __('admin.hub_update_docker_redeploy_undo', [
+            'image' => birkly_hub_update_docker_image_reference($currentVersion),
+        ]);
     }
 
     return $message;
