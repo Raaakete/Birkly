@@ -111,9 +111,28 @@ if (!$__is_internal_include) {
     
     // Only execute switch if this is definitely a direct API call with an action
     if ($isDirectCall && !empty($action)) {
+        require_once __DIR__ . '/auth.php';
+        require_once __DIR__ . '/../core/csrf.php';
+
+        $rawInput = file_get_contents('php://input');
+        $jsonInput = [];
+        if (is_string($rawInput) && $rawInput !== '') {
+            $decoded = json_decode($rawInput, true);
+            if (is_array($decoded)) {
+                $jsonInput = $decoded;
+            }
+        }
+
         switch ($action) {
         case 'get_page_data':
+            require_once __DIR__ . '/../core/admin_page_view_permissions.php';
             $page = $_GET['page'] ?? 'dashboard';
+            $needed = birkly_admin_page_required_permission((string) $page);
+            if ($needed === null) {
+                requireAuth();
+            } else {
+                requireAuth($needed);
+            }
             try {
                 $data = getPageData($page);
                 ob_clean();
@@ -134,6 +153,7 @@ if (!$__is_internal_include) {
             break;
         
         case 'list_templates':
+            requireAuth('read');
             $data = getTemplatesData();
             ob_clean();
             echo json_encode(['status' => 'ok', 'data' => $data]);
@@ -144,6 +164,14 @@ if (!$__is_internal_include) {
             break;
             
         case 'create_template':
+            requireAuth('manage_settings');
+            $csrf = $_POST['_csrf'] ?? $jsonInput['_csrf'] ?? '';
+            if (!validate_csrf_token((string) $csrf)) {
+                http_response_code(403);
+                ob_clean();
+                echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
+                exit;
+            }
             $data = createTemplate();
             ob_clean();
             echo json_encode($data);
@@ -154,6 +182,14 @@ if (!$__is_internal_include) {
             break;
             
         case 'save_template':
+            requireAuth('manage_settings');
+            $csrf = $_POST['_csrf'] ?? $jsonInput['_csrf'] ?? '';
+            if (!validate_csrf_token((string) $csrf)) {
+                http_response_code(403);
+                ob_clean();
+                echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
+                exit;
+            }
             $data = saveTemplate();
             ob_clean();
             echo json_encode($data);
@@ -164,6 +200,14 @@ if (!$__is_internal_include) {
             break;
             
         case 'delete_template':
+            requireAuth('manage_settings');
+            $csrf = $_POST['_csrf'] ?? $jsonInput['_csrf'] ?? '';
+            if (!validate_csrf_token((string) $csrf)) {
+                http_response_code(403);
+                ob_clean();
+                echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
+                exit;
+            }
             $data = deleteTemplate();
             ob_clean();
             echo json_encode($data);
@@ -2718,9 +2762,14 @@ function getSettingsData() {
     $settings['roles'] = getRolesData()['roles'];
     $webhooksData = getWebhooksData();
 
+    require_once __DIR__ . '/../core/settings_secret_redaction.php';
+    $settings = birkly_redact_settings_for_response($settings);
+    $users = getUsersData()['users'];
+    $users = array_map('birkly_redact_user_for_admin_response', $users);
+
     return [
         'settings' => $settings,
-        'users' => getUsersData()['users'],
+        'users' => $users,
         'webhook_collections' => $webhooksData['collections'],
     ];
 }
@@ -3202,6 +3251,9 @@ function getUsersData() {
         $user['byoai_connections'] = $userId !== '' ? birkly_list_byoai_connections_for_user($userId) : [];
     }
     unset($user);
+
+    require_once __DIR__ . '/../core/settings_secret_redaction.php';
+    $users = array_map('birkly_redact_user_for_admin_response', $users);
 
     return [
         'users' => $users,

@@ -431,6 +431,14 @@ if ($action === 'delete_user') {
 
 // Count users
 if ($action === 'count') {
+    require_once __DIR__ . '/../core/api_setup_gate.php';
+    if (birkly_api_has_admin_users()) {
+        if (!isset($_SESSION['user'])) {
+            http_response_code(401);
+            echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+            exit;
+        }
+    }
     echo json_encode([
         'status' => 'ok',
         'data' => [

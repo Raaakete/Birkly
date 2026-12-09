@@ -64,6 +64,11 @@ if ($action === 'nav_attention') {
 }
 
 if ($action === 'clear_nav') {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['status' => 'error', 'message' => 'Method not allowed']);
+        exit;
+    }
     $csrf = $input['_csrf'] ?? $_POST['_csrf'] ?? '';
     if (!validate_csrf_token($csrf)) {
         echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
@@ -79,6 +84,11 @@ if ($action === 'clear_nav') {
 }
 
 if ($action === 'mark_read') {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['status' => 'error', 'message' => 'Method not allowed']);
+        exit;
+    }
     $csrf = $input['_csrf'] ?? $_POST['_csrf'] ?? '';
     if (!validate_csrf_token($csrf)) {
         echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
@@ -94,6 +104,16 @@ if ($action === 'mark_read') {
 }
 
 if ($action === 'clear_hub_updates') {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['status' => 'error', 'message' => 'Method not allowed']);
+        exit;
+    }
+    $csrf = $input['_csrf'] ?? $_POST['_csrf'] ?? '';
+    if (!validate_csrf_token($csrf)) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
+        exit;
+    }
     require_once __DIR__ . '/../core/hub_update_attention.php';
     $cleared = birkly_hub_update_attention_acknowledge_all();
     echo json_encode([

@@ -84,6 +84,20 @@ if (!isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
     }
 }
 
+function birkly_2fa_read_user_file(string $userFile): ?array
+{
+    if (!is_file($userFile)) {
+        return null;
+    }
+    $userData = json_decode((string) file_get_contents($userFile), true);
+    if (!is_array($userData)) {
+        return null;
+    }
+    birkly_2fa_migrate_user_secrets_if_needed($userData);
+
+    return $userData;
+}
+
 function birkly_2fa_users_dir(): string
 {
     if (isset($GLOBALS['__birkly_2fa_users_dir']) && is_string($GLOBALS['__birkly_2fa_users_dir']) && $GLOBALS['__birkly_2fa_users_dir'] !== '') {
@@ -184,7 +198,10 @@ function enable2FA($data) {
     $userFile = $usersDir . '/' . $userId . '.json';
     
     if (file_exists($userFile)) {
-        $userData = json_decode(file_get_contents($userFile), true);
+        $userData = birkly_2fa_read_user_file($userFile);
+        if ($userData === null) {
+            return ['status' => 'error', 'message' => 'User not found'];
+        }
         $userData['2fa'] = [
             'enabled' => true,
             'secret' => encryptSecret($setup['secret']),
@@ -235,7 +252,10 @@ function disable2FA($data) {
         return ['status' => 'error', 'message' => 'User not found'];
     }
     
-    $userData = json_decode(file_get_contents($userFile), true);
+    $userData = birkly_2fa_read_user_file($userFile);
+    if ($userData === null) {
+        return ['status' => 'error', 'message' => 'User not found'];
+    }
     
     // Verify password
     if (!password_verify($password, $userData['password_hash'] ?? '')) {
@@ -281,7 +301,10 @@ function get2FAStatus() {
         return ['status' => 'ok', 'enabled' => false];
     }
     
-    $userData = json_decode(file_get_contents($userFile), true);
+    $userData = birkly_2fa_read_user_file($userFile);
+    if ($userData === null) {
+        return ['status' => 'error', 'message' => 'User not found'];
+    }
     $enabled = isset($userData['2fa']['enabled']) && $userData['2fa']['enabled'];
     
     return [
@@ -332,7 +355,10 @@ function regenerateBackupCodes($data) {
         return ['status' => 'error', 'message' => 'User not found'];
     }
     
-    $userData = json_decode(file_get_contents($userFile), true);
+    $userData = birkly_2fa_read_user_file($userFile);
+    if ($userData === null) {
+        return ['status' => 'error', 'message' => 'User not found'];
+    }
     
     if (!isset($userData['2fa']['enabled']) || !$userData['2fa']['enabled']) {
         return ['status' => 'error', 'message' => '2FA is not enabled'];
@@ -383,7 +409,10 @@ function verify2FALogin($userEmail, $code, $isBackupCode = false) {
         return false;
     }
     
-    $userData = json_decode(file_get_contents($userFile), true);
+    $userData = birkly_2fa_read_user_file($userFile);
+    if ($userData === null) {
+        return false;
+    }
     
     if (!isset($userData['2fa']['enabled']) || !$userData['2fa']['enabled']) {
         return false; // 2FA not enabled
@@ -560,27 +589,81 @@ function base32_decode($data) {
 /**
  * Encrypt secret (simple obfuscation - in production, use proper encryption)
  */
-function encryptSecret($secret) {
-    // Simple XOR encryption with a key derived from system
+function birkly_2fa_decrypt_legacy_xor(string $encrypted): string|false
+{
     $key = hash('sha256', __DIR__ . '2fa_secret_key');
-    $encrypted = '';
-    for ($i = 0; $i < strlen($secret); $i++) {
-        $encrypted .= chr(ord($secret[$i]) ^ ord($key[$i % strlen($key)]));
+    $data = base64_decode($encrypted, true);
+    if ($data === false) {
+        return false;
     }
-    return base64_encode($encrypted);
+    $decrypted = '';
+    for ($i = 0, $len = strlen($data); $i < $len; $i++) {
+        $decrypted .= chr(ord($data[$i]) ^ ord($key[$i % strlen($key)]));
+    }
+
+    return $decrypted;
+}
+
+function encryptSecret($secret) {
+    require_once __DIR__ . '/../core/secret_box.php';
+
+    return birkly_encrypt_secret((string) $secret);
 }
 
 /**
- * Decrypt secret
+ * Decrypt secret (secret_box with lazy migration from legacy XOR storage).
  */
 function decryptSecret($encrypted) {
-    $key = hash('sha256', __DIR__ . '2fa_secret_key');
-    $data = base64_decode($encrypted);
-    $decrypted = '';
-    for ($i = 0; $i < strlen($data); $i++) {
-        $decrypted .= chr(ord($data[$i]) ^ ord($key[$i % strlen($key)]));
+    require_once __DIR__ . '/../core/secret_box.php';
+    $plain = birkly_decrypt_secret((string) $encrypted);
+    if ($plain !== false) {
+        return $plain;
     }
-    return $decrypted;
+
+    return birkly_2fa_decrypt_legacy_xor((string) $encrypted);
+}
+
+/**
+ * Re-wrap legacy XOR 2FA payloads to secret_box when loaded.
+ *
+ * @param array<string, mixed> $userData
+ */
+function birkly_2fa_migrate_user_secrets_if_needed(array &$userData): void
+{
+    require_once __DIR__ . '/../core/secret_box.php';
+    if (!isset($userData['2fa']) || !is_array($userData['2fa'])) {
+        return;
+    }
+    $changed = false;
+    if (!empty($userData['2fa']['secret']) && is_string($userData['2fa']['secret'])) {
+        $current = $userData['2fa']['secret'];
+        if (birkly_decrypt_secret($current) === false) {
+            $legacy = birkly_2fa_decrypt_legacy_xor($current);
+            if ($legacy !== false) {
+                $userData['2fa']['secret'] = encryptSecret($legacy);
+                $changed = true;
+            }
+        }
+    }
+    if (isset($userData['2fa']['backup_codes']) && is_array($userData['2fa']['backup_codes'])) {
+        foreach ($userData['2fa']['backup_codes'] as $index => $code) {
+            if (!is_string($code) || $code === '') {
+                continue;
+            }
+            if (birkly_decrypt_secret($code) !== false) {
+                continue;
+            }
+            $legacy = birkly_2fa_decrypt_legacy_xor($code);
+            if ($legacy !== false) {
+                $userData['2fa']['backup_codes'][$index] = encryptSecret($legacy);
+                $changed = true;
+            }
+        }
+    }
+    if ($changed) {
+        require_once __DIR__ . '/../core/birkly_users.php';
+        birkly_save_user_account($userData);
+    }
 }
 
 /**
