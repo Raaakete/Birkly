@@ -2,12 +2,18 @@
 // Fallback router for Birkly
 
 require_once __DIR__ . '/core/birkly_paths.php';
+require_once __DIR__ . '/core/project_site.php';
 require_once __DIR__ . '/core/hosting_routing.php';
 
 // Note: This file should NOT be used as a router for PHP built-in server
 // PHP files should execute directly without going through this router
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$rawUri = birkly_normalize_request_path($uri);
+if (birkly_deny_git_metadata_request($rawUri) || birkly_deny_private_tree_request($rawUri)) {
+    exit;
+}
+
 $base = birkly_base_path();
 if ($base !== '' && str_starts_with($uri, $base)) {
     $uri = substr($uri, strlen($base));
@@ -16,6 +22,7 @@ if ($base !== '' && str_starts_with($uri, $base)) {
     }
 }
 
+$uri = birkly_normalize_request_path($uri);
 if (birkly_deny_git_metadata_request($uri) || birkly_deny_private_tree_request($uri)) {
     exit;
 }

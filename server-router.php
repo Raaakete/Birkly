@@ -22,6 +22,11 @@ if ($uri === false || $uri === null) {
 require_once __DIR__ . '/core/birkly_paths.php';
 require_once __DIR__ . '/core/project_site.php';
 
+$rawUri = birkly_normalize_request_path($uri);
+if (birkly_deny_git_metadata_request($rawUri) || birkly_deny_private_tree_request($rawUri)) {
+    return true;
+}
+
 $routedUri = $uri;
 $base = birkly_base_path();
 if ($base !== '' && str_starts_with($routedUri, $base)) {
@@ -31,6 +36,7 @@ if ($base !== '' && str_starts_with($routedUri, $base)) {
     }
 }
 
+$routedUri = birkly_normalize_request_path($routedUri);
 if (birkly_deny_git_metadata_request($routedUri) || birkly_deny_private_tree_request($routedUri)) {
     return true;
 }
