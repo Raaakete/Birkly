@@ -32,6 +32,8 @@ $denied = [
     '/logs/php_errors.log',
     '/scripts/create-default-user.php',
     '/scripts/',
+    '/backups/pre-update-demo/evil.php',
+    '/temp/upload-probe.json',
     '/tests/private_tree_http_test.php',
     '/project/.git/config',
     '/project/.GIT/HEAD',
