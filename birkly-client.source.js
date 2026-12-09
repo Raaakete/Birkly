@@ -820,8 +820,9 @@
 
     // Feature flags
     Birkly.enableTemplateFunctions = true;
-    console.log('[Birkly] script loaded');
-    if (Birkly.debug) console.warn('Birkly client build: dev8 (debug on)');
+    if (Birkly.debug) {
+        console.log('[Birkly] script loaded (debug on)');
+    }
 
     // ---------------------------------------------------------------------
     // MODULES - Core functionality extracted into modules for better organization
@@ -5420,6 +5421,9 @@
 
     async function resolveAgentGuideSummaryForTemplates() {
         try {
+            if (Birkly.siteClientConfig && Birkly.siteClientConfig.agent_guide && !Birkly.siteClientConfig.agent_guide.published) {
+                return null;
+            }
             if (Birkly.agentGuide && Birkly.agentGuide.summary) {
                 const identity = Birkly.agentGuide.summary.identity || {};
                 const cms = (Birkly.cmsUrl || '').replace(/\/$/, '');
@@ -5463,11 +5467,25 @@
         }
     }
 
+    function agentGuidePublishedForSite() {
+        if (Birkly.siteClientConfig && Birkly.siteClientConfig.agent_guide) {
+            return !!Birkly.siteClientConfig.agent_guide.published;
+        }
+        if (Birkly.agentGuide && Birkly.agentGuide.summary) {
+            return true;
+        }
+        return false;
+    }
+
     async function enhanceAgentGuideFromCms() {
         var tag = document.querySelector('script[data-cms-url]');
         if (!tag) return;
         var cms = (Birkly.cmsUrl || '').replace(/\/$/, '');
         if (!cms) return;
+
+        if (Birkly.siteClientConfig && Birkly.siteClientConfig.agent_guide && !Birkly.siteClientConfig.agent_guide.published) {
+            return;
+        }
 
         emitGuideDiscovery();
 
@@ -5628,6 +5646,7 @@
         Birkly.log('Birkly: Initializing...');
 
         await applySeoContextFromApi();
+        await loadSiteClientConfig();
 
         // External sites: auto-deliver Agent Guide discovery + summary from CMS (no upload/proxy).
         enhanceAgentGuideFromCms();

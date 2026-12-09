@@ -850,6 +850,20 @@ function saveEntry() {
         $entryOutput = apply_filters('before_entry_save', $entryOutput, $collectionSlug);
     }
 
+    if ($multilanguageEnabled && !empty($multilanguageLanguages)) {
+        require_once __DIR__ . '/../core/entry_multilang.php';
+        $entryOutput['title'] = birkly_entry_resolve_top_level_title(
+            $entryOutput,
+            $entryData,
+            $multilanguageLanguages,
+            $entryId,
+            is_array($entry) ? $entry : null
+        );
+    }
+
+    require_once __DIR__ . '/../core/entry_legacy_status.php';
+    $entryOutput = birkly_entry_backfill_root_status_from_post($entryOutput, $entryData);
+
     $entryOutput = birkly_strip_non_persisting_entry_fields(
         $entryOutput,
         $fields,
@@ -1071,6 +1085,7 @@ function saveEntry() {
             'status' => 'ok',
             'data' => [
                 'id' => $entryId,
+                'title' => (string) ($entryOutput['title'] ?? ''),
                 'message' => 'Entry saved successfully'
             ]
         ];

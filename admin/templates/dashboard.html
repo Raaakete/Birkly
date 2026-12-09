@@ -26,16 +26,21 @@ $isInvitedUser = !empty($onboardingData['invited_user']);
         <div class="modal-body">
             <p class="modal-intro-text"><?= $isInvitedUser ? __('admin.welcome_invited_message') : __('admin.birkly_ready_message') ?></p>
             <div class="u-grid-2">
-                <div class="card card--sunken">
+                <div class="card card--sunken<?= $isLocalDev ? ' onboarding-welcome-entry-highlight' : '' ?>" id="onboarding-complete-entry-card">
                     <div class="card-body u-stack-2">
+                        <?php if ($isLocalDev): ?>
+                        <span class="badge badge-info onboarding-welcome-entry-badge"><?= __('admin.recommended') ?></span>
+                        <?php endif; ?>
                         <h3><?= __('admin.create_first_entry') ?></h3>
                         <p class="u-text-sm u-fg-secondary"><?= __('admin.start_adding_content') ?></p>
                         <a href="<?= admin_url('content') ?>" class="button is-main is-small u-self-start u-mt-auto"><?= __('admin.go_to_content') ?></a>
                     </div>
                 </div>
-                <div class="card card--sunken onboarding-welcome-ai-highlight" id="onboarding-complete-ai-card">
+                <div class="card card--sunken<?= !$isLocalDev ? ' onboarding-welcome-ai-highlight' : '' ?>" id="onboarding-complete-ai-card">
                     <div class="card-body u-stack-2">
+                        <?php if (!$isLocalDev): ?>
                         <span class="badge badge-info onboarding-welcome-ai-badge"><?= __('admin.recommended') ?></span>
+                        <?php endif; ?>
                         <h3><?= __('admin.connect_ai_assistant') ?></h3>
                         <p class="u-text-sm u-fg-secondary" id="onboarding-complete-ai-copy"><?= $isLocalDev ? __('admin.ai_connect_after_deploy_hint') : __('admin.ai_connect_modal_hint') ?></p>
                         <a href="<?= htmlspecialchars(admin_url('settings', ['tab' => 'ai'])) ?>" class="button is-main is-small u-self-start u-mt-auto"><?= __('admin.ai_settings') ?></a>

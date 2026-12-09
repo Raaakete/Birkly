@@ -169,6 +169,10 @@ if ($page === 'audit-log') {
     header('Location: ' . birkly_admin_url('activity'), true, 302);
     exit;
 }
+if ($page === 'hub') {
+    header('Location: ' . birkly_admin_url('plugins', ['tab' => 'discover']), true, 302);
+    exit;
+}
 if ($page === 'agent-guide' || $page === 'ai-presence') {
     $params = $_GET;
     unset($params['page']);

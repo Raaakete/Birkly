@@ -69,7 +69,8 @@ function birkly_entry_read_record(string $collectionSlug, string $entryId): ?arr
     }
 
     $data['id'] = $data['id'] ?? $entryId;
-    return $data;
+    require_once __DIR__ . '/entry_legacy_status.php';
+    return birkly_entry_apply_lazy_status_repair($collectionSlug, $entryId, $data);
 }
 
 function birkly_entry_record_exists(string $collectionSlug, string $entryId): bool

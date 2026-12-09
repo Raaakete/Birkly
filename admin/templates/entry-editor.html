@@ -291,12 +291,14 @@ $formAction = $isSubEntry ? '/api/sub_entries.php' : '/api/admin_entries.php?act
                                      id="entry-lang-<?= (int) $segmentIndex ?>-<?= htmlspecialchars($langCode) ?>"
                                      data-lang="<?= htmlspecialchars($langCode) ?>"
                                      role="tabpanel">
-                                    <?php if (!$hasTitle): ?>
-                                        <?php $langIdx === 0 ? $renderSlugSlab() : $renderSlugMirror($firstLangLabel); ?>
+                                    <?php if (!$hasTitle && $segmentIndex === 0 && $langIdx === 0): ?>
+                                        <?php $renderSlugSlab(); ?>
+                                    <?php elseif (!$hasTitle && $segmentIndex === 0 && $langIdx > 0): ?>
+                                        <?php $renderSlugMirror($firstLangLabel); ?>
                                     <?php endif; ?>
                                     <?php foreach ($langFields as $field): ?>
                                         <?php $renderFieldSlab($field, (string) $langCode, (int) $langIdx); ?>
-                                        <?php if ($isTitleField($field)): ?>
+                                        <?php if ($isTitleField($field) && $segmentIndex === 0): ?>
                                             <?php $langIdx === 0 ? $renderSlugSlab() : $renderSlugMirror($firstLangLabel); ?>
                                         <?php endif; ?>
                                     <?php endforeach; ?>
@@ -439,7 +441,7 @@ $formAction = $isSubEntry ? '/api/sub_entries.php' : '/api/admin_entries.php?act
 
                     <div class="tab-content">
                         <div class="tab-pane active" id="general-tab">
-                                <div class="permalink-preview" id="permalink-preview">
+                                <div class="permalink-preview" id="permalink-preview"<?= empty($sidebar['public_permalink_template']) ? ' hidden' : '' ?>>
                                     <div class="permalink-preview-label"><?= __('admin.entry_editor_permalink_preview') ?></div>
                                     <div class="permalink-preview-url">
                                         <code id="permalink-preview-url">/</code>

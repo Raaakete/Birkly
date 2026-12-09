@@ -7,6 +7,16 @@ require_once __DIR__ . '/storage/StorageFactory.php';
 require_once __DIR__ . '/cache.php';
 require_once __DIR__ . '/entry_slug.php';
 
+function birkly_public_entry_normalize_legacy_status(array $entry, array $collectionMeta): array
+{
+    require_once __DIR__ . '/entry_legacy_status.php';
+
+    return birkly_entry_normalize_legacy_root_status_array(
+        $entry,
+        birkly_entry_language_codes_from_meta($collectionMeta)
+    );
+}
+
 /**
  * Match collection slug to on-disk directory (exact slug, then normalized hyphen form).
  */
@@ -548,7 +558,7 @@ function birkly_public_list_entries($storage, $collectionSlug, $language = 'en',
         foreach ($entries as $entryFile) {
             $data = $storage->read("collections/$dir/entries/$entryFile");
             if ($data) {
-                $entryData[] = $data;
+                $entryData[] = birkly_public_entry_normalize_legacy_status($data, is_array($collectionMeta) ? $collectionMeta : []);
             }
         }
         if ($collectionSlugResolved) {
@@ -556,6 +566,15 @@ function birkly_public_list_entries($storage, $collectionSlug, $language = 'en',
         }
         $cachedEntries = $entryData;
     }
+
+    $cachedEntries = array_map(
+        static function ($entry) use ($collectionMeta) {
+            return is_array($entry)
+                ? birkly_public_entry_normalize_legacy_status($entry, is_array($collectionMeta) ? $collectionMeta : [])
+                : $entry;
+        },
+        $cachedEntries
+    );
 
     $publishedEntries = array_values(array_filter($cachedEntries, function ($entry) {
         return ($entry['status'] ?? 'draft') === 'published';
@@ -620,12 +639,18 @@ function birkly_public_get_entry($storage, $collectionSlug, $slug = '', $entryId
         foreach ($entries as $entryFile) {
             $entryData = $storage->read("collections/$dir/entries/$entryFile");
             if ($entryData && birkly_entry_matches_slug($entryData, $slug)) {
-                $data = $entryData;
+                $data = birkly_public_entry_normalize_legacy_status(
+                    $entryData,
+                    is_array($collectionMeta) ? $collectionMeta : []
+                );
                 break;
             }
         }
     } elseif ($entryId) {
-        $data = $storage->read("collections/$dir/entries/$entryId.json");
+        $raw = $storage->read("collections/$dir/entries/$entryId.json");
+        $data = is_array($raw)
+            ? birkly_public_entry_normalize_legacy_status($raw, is_array($collectionMeta) ? $collectionMeta : [])
+            : null;
     }
 
     if (!$data || ($data['status'] ?? 'draft') !== 'published') {

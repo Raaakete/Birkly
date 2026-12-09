@@ -529,6 +529,30 @@ function birkly_admin_entry_slug_sidebar_state(array $entry): bool
     return birkly_auto_slug_checked($slug, $title, $id !== '' ? $id : null, $isNew);
 }
 
+function birkly_admin_entry_public_permalink_template(string $collectionSlug): ?string
+{
+    if ($collectionSlug === '') {
+        return null;
+    }
+    require_once __DIR__ . '/../core/project_site.php';
+    $postFile = birkly_public_site_path() . '/post.html';
+    if (!is_file($postFile)) {
+        return null;
+    }
+    $html = (string) file_get_contents($postFile);
+    if (stripos($html, 'collection=') === false) {
+        return null;
+    }
+    $query = '/post.html?collection=' . rawurlencode($collectionSlug) . '&slug={slug}';
+    require_once __DIR__ . '/../core/hosting_urls.php';
+    $hosting = function_exists('birkly_hosting_load') ? birkly_hosting_load() : [];
+    if (($hosting['public_site_mode'] ?? '') === 'project') {
+        return $query;
+    }
+
+    return birkly_public_site_url_prefix() . $query;
+}
+
 function birkly_admin_entry_sidebar_context(array $collection, ?string $entryId = null, bool $isSubEntry = false): array
 {
     $siteUrl = '';
@@ -548,6 +572,8 @@ function birkly_admin_entry_sidebar_context(array $collection, ?string $entryId 
         $discoverySeoUrl = birkly_seo_entry_discovery_link($collectionSlug, (string) $entryId);
     }
 
+    $publicPermalinkTemplate = birkly_admin_entry_public_permalink_template($collectionSlug);
+
     return [
         'site_url' => $siteUrl,
         'collection_slug' => $collectionSlug,
@@ -555,6 +581,7 @@ function birkly_admin_entry_sidebar_context(array $collection, ?string $entryId 
         'entry_id' => (string) ($entryId ?? ''),
         'is_sub_entry' => $isSubEntry,
         'discovery_seo_url' => $discoverySeoUrl,
+        'public_permalink_template' => $publicPermalinkTemplate,
     ];
 }
 
@@ -589,24 +616,9 @@ function birkly_admin_normalize_field_types(array $data): array
  */
 function birkly_admin_drop_system_duplicate_fields(array $fields): array
 {
-    $publishStates = ['draft', 'published', 'unpublished', 'scheduled', 'pending_review'];
-    $kept = [];
-    foreach ($fields as $field) {
-        $name = strtolower((string) ($field['name'] ?? ''));
-        $type = (string) ($field['type'] ?? '');
-        if ($name === 'slug' && $type === 'text') {
-            continue;
-        }
-        if ($name === 'status' && $type === 'select') {
-            $values = array_map(static fn ($o) => strtolower((string) (is_array($o) ? ($o['value'] ?? '') : $o)), (array) ($field['options'] ?? []));
-            if (array_diff($values, $publishStates) === []) {
-                continue;
-            }
-        }
-        $kept[] = $field;
-    }
+    require_once __DIR__ . '/../core/collection_schema.php';
 
-    return $kept;
+    return birkly_collection_schema_drop_system_duplicate_fields($fields);
 }
 
 function getCollectionEditorData() {
@@ -3703,6 +3715,8 @@ function getPluginsData() {
             'enter_license_key' => __('admin.enter_license_key'),
             'confirm_free_install' => __('admin.confirm_free_install'),
             'install_success' => __('admin.install_plugin_success'),
+            'marketplace_install_success_named' => __('admin.marketplace_install_success_named'),
+            'activate_plugin' => __('admin.activate_plugin'),
             'manual_install_unavailable' => __('admin.manual_install_unavailable'),
             'loading_marketplace' => __('admin.loading_marketplace'),
             'marketplace_type_plugin' => __('admin.marketplace_type_plugin'),
@@ -3834,6 +3848,7 @@ function getPluginsData() {
             'marketplace_empty_response' => __('admin.marketplace_empty_response'),
             'marketplace_invalid_response' => __('admin.marketplace_invalid_response'),
             'marketplace_request_failed' => __('admin.marketplace_request_failed'),
+            'marketplace_birkly_version_too_old' => __('admin.marketplace_birkly_version_too_old'),
             'marketplace_request_network' => __('admin.marketplace_request_network'),
             'marketplace_request_timeout' => __('admin.marketplace_request_timeout'),
             'plugins_empty_response' => __('admin.plugins_empty_response'),

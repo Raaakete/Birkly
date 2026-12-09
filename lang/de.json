@@ -1968,6 +1968,8 @@
         "install_now": "Jetzt installieren",
         "install_plugin": "Plugin installieren",
         "install_plugin_success": "Plugin erfolgreich installiert",
+        "marketplace_install_success_named": "{{name}} installiert",
+        "marketplace_birkly_version_too_old": "Dieses Plugin braucht Birkly {required} oder neuer. Ihre Website läuft mit {found}.",
         "install_site_pack": "Website-Paket installieren",
         "install_with_license": "Mit Lizenz installieren",
         "installation_date": "Installation Date",
