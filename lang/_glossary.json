@@ -187,6 +187,7 @@
         "Microsoft Copilot (CLI)",
         "MySQL/MariaDB",
         "PostgreSQL",
+        "rotate_instance_secrets",
         "VS Code",
         "WebMCP",
         "Webhook URL",
