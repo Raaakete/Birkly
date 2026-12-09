@@ -3422,7 +3422,20 @@
                 'This plugin needs a license. Buy it on https://birkly.io or enter your license key under Hub → Licenses.'
             );
         }
-        return (err && err.message) || t('marketplace_request_failed', 'Hub request failed.');
+        var raw = err && err.message ? String(err.message) : '';
+        if (/Birkly version mismatch/i.test(raw)) {
+            var parts = raw.match(/Required:\s*([^,]+),\s*Found:\s*(.+)$/i);
+            var required = parts ? String(parts[1]).trim() : '';
+            var found = parts ? String(parts[2]).trim() : '';
+            return applyPluginPageParams(
+                t(
+                    'marketplace_birkly_version_too_old',
+                    'This plugin needs Birkly {required} or newer. Your site runs {found}.'
+                ),
+                { required: required, found: found }
+            );
+        }
+        return raw || t('marketplace_request_failed', 'Hub request failed.');
     }
 
     /* p103-checkout-redirect-begin */

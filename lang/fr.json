@@ -1938,6 +1938,7 @@
         "install_plugin": "Installer l’extension",
         "install_plugin_success": "Plugin réussi installé",
         "marketplace_install_success_named": "{{name}} installé",
+        "marketplace_birkly_version_too_old": "Ce plugin nécessite Birkly {required} ou plus récent. Votre site utilise {found}.",
         "install_site_pack": "Installer un pack de site",
         "install_with_license": "Installer avec une licence",
         "installation_date": "Date d’installation",

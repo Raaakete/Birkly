@@ -544,7 +544,7 @@ function birkly_admin_entry_public_permalink_template(string $collectionSlug): ?
         return null;
     }
     $query = '/post.html?collection=' . rawurlencode($collectionSlug) . '&slug={slug}';
-    require_once __DIR__ . '/../core/hosting.php';
+    require_once __DIR__ . '/../core/hosting_urls.php';
     $hosting = function_exists('birkly_hosting_load') ? birkly_hosting_load() : [];
     if (($hosting['public_site_mode'] ?? '') === 'project') {
         return $query;
@@ -3848,6 +3848,7 @@ function getPluginsData() {
             'marketplace_empty_response' => __('admin.marketplace_empty_response'),
             'marketplace_invalid_response' => __('admin.marketplace_invalid_response'),
             'marketplace_request_failed' => __('admin.marketplace_request_failed'),
+            'marketplace_birkly_version_too_old' => __('admin.marketplace_birkly_version_too_old'),
             'marketplace_request_network' => __('admin.marketplace_request_network'),
             'marketplace_request_timeout' => __('admin.marketplace_request_timeout'),
             'plugins_empty_response' => __('admin.plugins_empty_response'),

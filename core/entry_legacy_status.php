@@ -6,23 +6,39 @@ declare(strict_types=1);
  * Repairs entries that stored workflow status only inside a language block (legacy Marsk schemas).
  */
 
-function birkly_entry_collection_language_codes(string $collectionSlug): array
+function birkly_entry_canonical_workflow_statuses(): array
 {
-    if (!function_exists('birkly_entry_read_collection_meta')) {
-        require_once __DIR__ . '/entry_storage.php';
-    }
-    $meta = birkly_entry_read_collection_meta($collectionSlug);
-    if (!is_array($meta)) {
+    return ['published', 'unpublished', 'draft', 'scheduled', 'pending_review', 'trashed'];
+}
+
+function birkly_entry_is_canonical_workflow_status(string $status): bool
+{
+    return in_array($status, birkly_entry_canonical_workflow_statuses(), true);
+}
+
+function birkly_entry_language_codes_from_meta(?array $collectionMeta): array
+{
+    if (!is_array($collectionMeta)) {
         return ['en'];
     }
-    if (!empty($meta['multilanguage']['enabled'])) {
-        $langs = $meta['multilanguage']['languages'] ?? [];
+    if (!empty($collectionMeta['multilanguage']['enabled'])) {
+        $langs = $collectionMeta['multilanguage']['languages'] ?? [];
         if (is_array($langs) && $langs !== []) {
             return array_values(array_unique(array_map('strval', $langs)));
         }
     }
 
     return ['en'];
+}
+
+function birkly_entry_collection_language_codes(string $collectionSlug): array
+{
+    if (!function_exists('birkly_entry_read_collection_meta')) {
+        require_once __DIR__ . '/entry_storage.php';
+    }
+    $meta = birkly_entry_read_collection_meta($collectionSlug);
+
+    return birkly_entry_language_codes_from_meta(is_array($meta) ? $meta : null);
 }
 
 /**
@@ -43,7 +59,7 @@ function birkly_entry_repair_legacy_root_status(array $entry, array $languageCod
             continue;
         }
         $langStatus = trim((string) ($entry[$lang]['status'] ?? ''));
-        if ($langStatus === '') {
+        if ($langStatus === '' || !birkly_entry_is_canonical_workflow_status($langStatus)) {
             continue;
         }
         $entry['status'] = $langStatus;
@@ -51,6 +67,14 @@ function birkly_entry_repair_legacy_root_status(array $entry, array $languageCod
     }
 
     return ['entry' => $entry, 'repaired' => false];
+}
+
+/**
+ * Normalize in memory (public SSR / API) without persisting.
+ */
+function birkly_entry_normalize_legacy_root_status_array(array $entry, array $languageCodes): array
+{
+    return birkly_entry_repair_legacy_root_status($entry, $languageCodes)['entry'];
 }
 
 /**
@@ -85,7 +109,6 @@ function birkly_entry_apply_lazy_status_repair(string $collectionSlug, string $e
     }
 
     $patched = $result['entry'];
-    $patched['updated_at'] = date('c');
     if (birkly_entry_write_record($collectionSlug, $entryId, $patched)) {
         return $patched;
     }

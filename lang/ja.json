@@ -1938,6 +1938,7 @@
         "install_plugin": "プラグインのインストール",
         "install_plugin_success": "プラグインが正常にインストールされました",
         "marketplace_install_success_named": "{{name}} をインストールしました",
+        "marketplace_birkly_version_too_old": "このプラグインは Birkly {required} 以降が必要です。サイトは {found} です。",
         "install_site_pack": "サイトパックをインストールする",
         "install_with_license": "ライセンスを使用してインストールする",
         "installation_date": "設置日",

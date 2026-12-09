@@ -17,9 +17,11 @@ file_put_contents($collectionRoot . '/schema.json', json_encode([
 ], JSON_THROW_ON_ERROR));
 
 $entryId = 'legacy-post';
+$legacyUpdatedAt = '2026-07-01T08:00:00+00:00';
 $legacy = [
     'id' => $entryId,
     'slug' => 'legacy-sourdough',
+    'updated_at' => $legacyUpdatedAt,
     'en' => [
         'title' => 'Legacy post',
         'status' => 'published',
@@ -47,6 +49,12 @@ foreach ($records as $row) {
 }
 if (!$found) {
     fwrite(STDERR, "entry_legacy_status_repair_test: repaired entry should list as published\n");
+    exit(1);
+}
+
+$onDisk = json_decode(file_get_contents($entriesDir . '/' . $entryId . '.json'), true);
+if (($onDisk['updated_at'] ?? '') !== $legacyUpdatedAt) {
+    fwrite(STDERR, "entry_legacy_status_repair_test: updated_at must not change on lazy repair\n");
     exit(1);
 }
 

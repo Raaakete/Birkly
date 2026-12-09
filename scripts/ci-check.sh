@@ -90,5 +90,7 @@ php tests/marsk_starter_blog_list_ssr_test.php
 php tests/entry_scheduled_status_persist_test.php
 php tests/entry_legacy_status_repair_test.php
 php tests/hosting_project_redirect_query_test.php
+php tests/admin_entry_editor_permalink_test.php
+php tests/entry_legacy_status_public_read_test.php
 
 echo "ci-check: PASS"
