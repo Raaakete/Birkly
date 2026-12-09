@@ -57,6 +57,14 @@ if ($rawInput !== '') {
 
 $action = $_GET['action'] ?? $input['action'] ?? '';
 
+$readActions = ['get', 'status', 'probe', 'detect', 'suggest_domain_role'];
+if (in_array($action, $readActions, true)) {
+    require_once __DIR__ . '/../core/api_setup_gate.php';
+    if (birkly_api_has_admin_users()) {
+        birkly_api_require_admin_session('manage_settings');
+    }
+}
+
 if ($action === 'get' || $action === 'status' || $action === 'probe') {
     $data = birkly_hosting_api_payload();
     echo json_encode([

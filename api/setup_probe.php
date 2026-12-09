@@ -11,6 +11,13 @@ header('Cache-Control: no-store');
 
 require_once __DIR__ . '/../core/birkly_paths.php';
 require_once __DIR__ . '/../core/php_runtime_requirements.php';
+require_once __DIR__ . '/../core/api_setup_gate.php';
+
+if (birkly_api_has_admin_users()) {
+    http_response_code(403);
+    echo json_encode(['status' => 'error', 'message' => 'Forbidden']);
+    exit;
+}
 
 $root = birkly_project_root();
 $light = isset($_GET['light']) && (string) $_GET['light'] !== '0' && (string) $_GET['light'] !== '';

@@ -85,15 +85,34 @@ function birkly_encrypt_secret(string $plaintext): string
 /**
  * @return string|false Plaintext, or false when the payload cannot be decrypted.
  */
-function birkly_decrypt_secret(string $encoded)
+function birkly_decrypt_secret_with_key(string $encoded, string $keyHex)
 {
     if ($encoded === '') {
         return false;
     }
-    $key = birkly_secret_encryption_key();
     $data = base64_decode($encoded, true);
     if ($data === false || strlen($data) <= 16) {
         return false;
     }
-    return openssl_decrypt(substr($data, 16), 'AES-256-CBC', hex2bin($key), 0, substr($data, 0, 16));
+
+    return openssl_decrypt(substr($data, 16), 'AES-256-CBC', hex2bin($keyHex), 0, substr($data, 0, 16));
+}
+
+function birkly_encrypt_secret_with_key(string $plaintext, string $keyHex): string
+{
+    $iv = random_bytes(16);
+    $encrypted = openssl_encrypt($plaintext, 'AES-256-CBC', hex2bin($keyHex), 0, $iv);
+    if ($encrypted === false) {
+        throw new RuntimeException('Could not encrypt secret');
+    }
+
+    return base64_encode($iv . $encrypted);
+}
+
+/**
+ * @return string|false Plaintext, or false when the payload cannot be decrypted.
+ */
+function birkly_decrypt_secret(string $encoded)
+{
+    return birkly_decrypt_secret_with_key($encoded, birkly_secret_encryption_key());
 }

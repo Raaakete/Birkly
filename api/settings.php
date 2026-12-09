@@ -86,7 +86,22 @@ $defaultSettings = [
 // Handle simple get requests without authentication
 if ($action === 'get') {
     $category = $_GET['category'] ?? '';
-    
+    require_once __DIR__ . '/../core/api_setup_gate.php';
+    require_once __DIR__ . '/../core/settings_secret_redaction.php';
+    $setupOnlyCategory = in_array($category, ['branding'], true);
+    if (!$setupOnlyCategory && birkly_api_has_admin_users()) {
+        if (!isset($_SESSION['user'])) {
+            http_response_code(401);
+            echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+            exit;
+        }
+        if (!checkPermission($_SESSION['user'], 'manage_settings') && !checkPermission($_SESSION['user'], 'read_settings')) {
+            http_response_code(403);
+            echo json_encode(['status' => 'error', 'message' => 'Forbidden']);
+            exit;
+        }
+    }
+
     if ($category === 'branding') {
         // Return branding settings without authentication
         $branding = $storage->read('branding.json') ?? [
@@ -104,6 +119,7 @@ if ($action === 'get') {
         foreach (['site', 'admin', 'media', 'security'] as $cat) {
             $settings[$cat] = $storage->read("$cat.json") ?? $defaultSettings[$cat];
         }
+        $settings = birkly_redact_settings_for_response($settings);
         echo json_encode(['status' => 'ok', 'data' => ['settings' => $settings]]);
         exit;
     }
@@ -113,6 +129,7 @@ if ($action === 'get') {
             'alert_email' => '',
             'alert_webhook_url' => '',
         ];
+        $monitoring = birkly_redact_settings_for_response(['monitoring' => $monitoring])['monitoring'] ?? $monitoring;
         echo json_encode(['status' => 'ok', 'data' => ['settings' => $monitoring]]);
         exit;
     }
@@ -166,6 +183,47 @@ if ($action !== 'get') {
         echo json_encode(['status' => 'error', 'message' => 'Forbidden']);
         exit;
     }
+}
+
+if ($action === 'rotate_instance_secrets') {
+    $csrf = $input['_csrf'] ?? $_POST['_csrf'] ?? '';
+    if (!validate_csrf_token($csrf)) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
+        exit;
+    }
+    $confirm = trim((string) ($rawDecoded['confirm'] ?? $input['confirm'] ?? ''));
+    if ($confirm !== 'ROTATE_INSTANCE_SECRETS') {
+        echo json_encode([
+            'status' => 'error',
+            'message' => 'Confirmation required. Resubmit with confirm set to ROTATE_INSTANCE_SECRETS.',
+        ]);
+        exit;
+    }
+    require_once __DIR__ . '/../core/secret_key_rotation.php';
+    $regenerateRelay = !array_key_exists('regenerate_feedback_relay', $rawDecoded)
+        || !empty($rawDecoded['regenerate_feedback_relay']);
+    $result = birkly_rotate_instance_encryption_key($regenerateRelay);
+    if (empty($result['ok'])) {
+        echo json_encode([
+            'status' => 'error',
+            'message' => $result['error'] ?? 'Rotation failed',
+        ]);
+        exit;
+    }
+    log_security_event('instance_secrets_rotated', [
+        'rotated' => $result['rotated'] ?? 0,
+        'feedback_relay_regenerated' => !empty($result['feedback_relay_regenerated']),
+        'user' => $_SESSION['user']['id'] ?? '',
+    ]);
+    echo json_encode([
+        'status' => 'ok',
+        'message' => 'Instance secrets rotated',
+        'data' => [
+            'rotated' => $result['rotated'] ?? 0,
+            'feedback_relay_regenerated' => !empty($result['feedback_relay_regenerated']),
+        ],
+    ]);
+    exit;
 }
 
 // Handle logo upload

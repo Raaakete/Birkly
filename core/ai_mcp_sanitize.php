@@ -88,28 +88,8 @@ function birkly_ai_mcp_redact_settings_response(array $data): array
         return $data;
     }
 
-    $redactKeys = [
-        'encryption_key',
-        'github_token',
-        'password',
-        'smtp_password',
-        'api_key',
-        'secret',
-        'token',
-        'mcp_api_key',
-    ];
-
-    foreach ($data['settings'] as $category => &$settings) {
-        if (!is_array($settings)) {
-            continue;
-        }
-        foreach ($redactKeys as $key) {
-            if (array_key_exists($key, $settings) && $settings[$key] !== '') {
-                $settings[$key] = '[redacted]';
-            }
-        }
-    }
-    unset($settings);
+    require_once __DIR__ . '/settings_secret_redaction.php';
+    $data['settings'] = birkly_redact_settings_for_response($data['settings']);
 
     return $data;
 }
