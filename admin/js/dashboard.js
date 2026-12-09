@@ -870,11 +870,22 @@
     function setupOnboardingHandlers() {
         const modal = document.getElementById('onboarding-complete-modal');
         const close = async () => {
-            if (modal) modal.style.display = 'none';
             if (modal?.dataset?.showWelcome === '1') {
-                await postOnboardingAction('dismiss_welcome_modal', {});
-                modal.dataset.showWelcome = '0';
+                const buttons = modal.querySelectorAll('button, a.button');
+                buttons.forEach(function (el) { el.setAttribute('aria-disabled', 'true'); });
+                try {
+                    const dismiss = await postOnboardingAction('dismiss_welcome_modal', {});
+                    if (dismiss?.status !== 'ok') {
+                        throw new Error(dismiss?.message || 'Could not save welcome dismissal');
+                    }
+                    modal.dataset.showWelcome = '0';
+                } catch (err) {
+                    buttons.forEach(function (el) { el.removeAttribute('aria-disabled'); });
+                    BirklyFeedback?.toast?.(err.message || t('dash_welcome_dismiss_failed', 'Could not dismiss welcome message. Try again.'), 'error');
+                    return;
+                }
             }
+            if (modal) modal.style.display = 'none';
             const url = new URL(window.location.href);
             url.searchParams.delete('demo_website_url');
             url.searchParams.delete('starter_template');
