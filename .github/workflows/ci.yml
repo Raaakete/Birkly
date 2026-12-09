@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Apache .htaccess smoke (php:8.3-apache)
+      - name: Apache .htaccess smoke (php:8.1-apache, BIRKLY_APACHE_IMAGE default)
         run: chmod +x scripts/apache_htaccess_smoke.sh && ./scripts/apache_htaccess_smoke.sh
 
   birkly-launch:

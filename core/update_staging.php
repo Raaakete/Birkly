@@ -503,6 +503,13 @@ function birkly_apply_staged_update_files(?string $projectRoot = null, bool $for
     }
 
     birkly_update_staging_manifest_write(birkly_list_pending_staged_relative_paths($root), $root);
+
+    if ($promoted !== []) {
+        require_once __DIR__ . '/cache.php';
+        if (function_exists('birkly_clear_public_page_caches')) {
+            birkly_clear_public_page_caches();
+        }
+    }
 }
 
 function birkly_apply_one_staged_file(string $stagedPath): void

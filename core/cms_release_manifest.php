@@ -5,7 +5,10 @@
 
 declare(strict_types=1);
 
-function birkly_cms_release_manifest_path(?string $projectRoot = null): string
+/**
+ * @return list<string> Manifest candidates (installed sites use core/; dev repo uses scripts/).
+ */
+function birkly_cms_release_manifest_paths(?string $projectRoot = null): array
 {
     if (!function_exists('birkly_project_root')) {
         require_once __DIR__ . '/birkly_paths.php';
@@ -13,7 +16,21 @@ function birkly_cms_release_manifest_path(?string $projectRoot = null): string
 
     $root = rtrim($projectRoot ?? birkly_project_root(), '/\\');
 
-    return $root . '/scripts/cms-release-manifest.json';
+    return [
+        $root . '/core/cms_release_manifest.json',
+        $root . '/scripts/cms-release-manifest.json',
+    ];
+}
+
+function birkly_cms_release_manifest_path(?string $projectRoot = null): string
+{
+    foreach (birkly_cms_release_manifest_paths($projectRoot) as $path) {
+        if (is_file($path)) {
+            return $path;
+        }
+    }
+
+    return birkly_cms_release_manifest_paths($projectRoot)[0];
 }
 
 /**
@@ -74,19 +91,23 @@ function birkly_official_marketplace_slugs_data(?string $projectRoot = null): ar
 
 function birkly_cms_release_manifest_data(?string $projectRoot = null): ?array
 {
-    $path = birkly_cms_release_manifest_path($projectRoot);
-    if (!is_file($path)) {
-        return null;
+    foreach (birkly_cms_release_manifest_paths($projectRoot) as $path) {
+        if (!is_file($path)) {
+            continue;
+        }
+
+        $raw = @file_get_contents($path);
+        if (!is_string($raw) || $raw === '') {
+            continue;
+        }
+
+        $data = json_decode($raw, true);
+        if (is_array($data)) {
+            return $data;
+        }
     }
 
-    $raw = @file_get_contents($path);
-    if (!is_string($raw) || $raw === '') {
-        return null;
-    }
-
-    $data = json_decode($raw, true);
-
-    return is_array($data) ? $data : null;
+    return null;
 }
 
 /**
@@ -131,9 +152,23 @@ function birkly_cms_release_runtime_paths(?string $projectRoot = null): array
             'index.php',
             'server-router.php',
             'VERSION',
+            'BUILD_REVISION',
+            '0_START-HERE.html',
             'birkly-client.js',
             'birkly-client.source.js',
             'birkly-template-engine.js',
+            'birkly-analytics.js',
+            'birkly-analytics-consent.js',
+            'birkly-client-sub-entries.js',
+            'birkly-components.js',
+            'birkly-webmcp.js',
+            'NOTICE',
+            'LICENSE',
+            'start-server.sh',
+            'check-php.sh',
+            'check-php.ps1',
+            'start-server.ps1',
+            'install-php.ps1',
         ];
     }
 

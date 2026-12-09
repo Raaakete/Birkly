@@ -6,7 +6,7 @@ RewriteEngine On
 # scripts/commerce-import-sync.php stays reachable and checks its own cron token.
 RewriteRule ^scripts/(?!commerce-import-sync\.php$) - [F,L,NC]
 RewriteRule ^scripts/?$ - [F,L,NC]
-RewriteRule ^(?:core|settings|users|content|data|private-files|cache|logs|tests)(?:/|$) - [F,L,NC]
+RewriteRule ^(?:core|settings|users|content|data|private-files|cache|logs|backups|tests)(?:/|$) - [F,L,NC]
 RewriteRule (?:^|/)\.git(?:/|$) - [F,L,NC]
 
 # MCP OAuth (P4.1-M3) — well-known + token endpoints
@@ -55,6 +55,9 @@ RewriteRule ^ - [L]
 
 # Redirect /admin to PHP admin panel (not static HTML)
 RewriteRule ^admin($|/) /admin/index.php?page=dashboard [L,R=302]
+
+# Front controller — project pages, clean URLs, and unknown paths via index.php (nginx try_files equivalent)
+RewriteRule ^ index.php [L,QSA]
 
 # Security headers
 <IfModule mod_headers.c>

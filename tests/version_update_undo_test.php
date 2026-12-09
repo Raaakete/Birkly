@@ -57,6 +57,8 @@ function seed_program_tree(string $root, string $label): void
     file_put_contents($root . '/plugins/sample-plugin/plugin.json', '{"id":"sample","version":"1.0.0"}');
     file_put_contents($root . '/index.php', '<?php // ' . $label);
     file_put_contents($root . '/VERSION', trim($label) . "\n");
+    file_put_contents($root . '/BUILD_REVISION', 'rev-' . trim($label) . "\n");
+    file_put_contents($root . '/0_START-HERE.html', '<html>start ' . $label . '</html>');
 }
 
 function seed_data_tree(string $root, string $marker): void
@@ -102,6 +104,10 @@ try {
     assert_true('capture before install succeeds', $captureErr === null, (string) $captureErr);
 
     seed_program_tree($root, '0.0.5');
+    @mkdir($root . '/core', 0755, true);
+    file_put_contents($root . '/core/entry_legacy_status.php', '<?php // added in 0.0.5');
+    file_put_contents($root . '/BUILD_REVISION', "rev-new\n");
+    file_put_contents($root . '/0_START-HERE.html', '<html>updated start</html>');
     seed_data_tree($root, 'post-update');
     mkdir($root . '/data/migrations', 0755, true);
     file_put_contents($root . '/data/migrations/sub_entry_status_published_v1.flag', "migrated\n");
@@ -118,6 +124,9 @@ try {
     birkly_apply_staged_update_files($root, true);
 
     assert_true('program rolled back to 0.0.4', str_contains((string) file_get_contents($root . '/core/boot.php'), '0.0.4'));
+    assert_true('update-only core file removed on undo', !is_file($root . '/core/entry_legacy_status.php'));
+    assert_true('BUILD_REVISION restored on undo', trim((string) file_get_contents($root . '/BUILD_REVISION')) === 'rev-0.0.4');
+    assert_true('0_START-HERE restored on undo', str_contains((string) file_get_contents($root . '/0_START-HERE.html'), '0.0.4'));
     assert_true('VERSION restored to 0.0.4', trim((string) file_get_contents($root . '/VERSION')) === '0.0.4');
     assert_true('data snapshot restored (pre-update)', (string) file_get_contents($root . '/content/marker.txt') === 'pre-update');
     assert_true('orphan content file removed on replace restore', !is_file($root . '/content/only-after-update.txt'));

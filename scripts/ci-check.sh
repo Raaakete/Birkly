@@ -93,4 +93,12 @@ php tests/hosting_project_redirect_query_test.php
 php tests/admin_entry_editor_permalink_test.php
 php tests/entry_legacy_status_public_read_test.php
 
+echo "==> Upgrade / Apache / auth regression"
+php tests/htaccess_http_routes_test.php
+php tests/admin_login_redirect_test.php
+php tests/cms_release_runtime_paths_installed_test.php
+php tests/page_bundle_build_revision_cache_test.php
+php tests/version_update_undo_test.php
+php tests/hub_update_filesystem_test.php
+
 echo "ci-check: PASS"

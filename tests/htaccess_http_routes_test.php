@@ -11,6 +11,12 @@ $errors = [];
 require_once $root . '/core/http_routes.php';
 
 $htaccess = (string) file_get_contents($root . '/.htaccess');
+if (!str_contains($htaccess, 'RewriteRule ^ index.php [L,QSA]')) {
+    $errors[] = 'missing front-controller fallback RewriteRule ^ index.php [L,QSA]';
+}
+if (!str_contains($htaccess, 'backups')) {
+    $errors[] = 'missing HTTP deny for backups/';
+}
 foreach (birkly_http_route_map() as $route => $handler) {
     $handlerPath = ltrim($handler, '/');
     if (!str_contains($htaccess, $handlerPath)) {

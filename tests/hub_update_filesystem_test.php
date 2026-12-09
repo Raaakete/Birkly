@@ -88,8 +88,14 @@ try {
         'got: ' . $msg,
     );
     assert_true(
-        'redeploy message mentions undo',
-        stripos($msg, 'undo') !== false,
+        'redeploy message mentions data volume',
+        stripos($msg, 'data volume') !== false,
+        'got: ' . $msg,
+    );
+    assert_true(
+        'redeploy message avoids baked-into-image jargon',
+        stripos($msg, 'baked into') === false,
+        'got: ' . $msg,
     );
 
     $zipRoot = $tempBase . '/hub-fs-zip-' . uniqid();

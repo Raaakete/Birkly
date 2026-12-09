@@ -68,7 +68,7 @@ if (birkly_is_cli_sapi('fpm-fcgi') || birkly_is_cli_sapi('apache2handler')) {
 $htaccess = (string) file_get_contents($root . '/.htaccess');
 $nginxExample = (string) file_get_contents($root . '/nginx.conf.example');
 $nginxDocker = (string) file_get_contents($root . '/docker/nginx-site.conf');
-foreach (['core', 'settings', 'users', 'content', 'data', 'private-files', 'scripts', 'tests'] as $name) {
+foreach (['core', 'settings', 'users', 'content', 'data', 'private-files', 'backups', 'scripts', 'tests'] as $name) {
     if (!str_contains($htaccess, $name) || !str_contains($nginxExample, $name) || !str_contains($nginxDocker, $name)) {
         private_tree_fail('every server config must name ' . $name, $errors);
     }

@@ -105,7 +105,7 @@ By default, the CMS sends **pseudonymous installation telemetry** to Birkly Ops 
 ## Production
 
 1. Upload the release files to your web host (Apache or Nginx).
-2. Apache: use the included `.htaccess` when available.
+2. Apache: enable `mod_rewrite`, set `AllowOverride All`, and keep the included `.htaccess` (it routes project pages and other public URLs through `index.php` and blocks private folders such as `settings/`, `content/`, and `backups/`).
 3. Nginx: see `nginx.conf.example` in the full development repository.
 4. Point your domain at the install; admin is at `/admin`.
 

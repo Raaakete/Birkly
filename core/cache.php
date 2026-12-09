@@ -529,3 +529,19 @@ class Cache {
     }
 }
 
+/**
+ * Drop SSR output and collection list caches after CMS program updates.
+ */
+function birkly_clear_public_page_caches(): void
+{
+    $projectSsr = __DIR__ . '/project_ssr.php';
+    if (is_file($projectSsr)) {
+        require_once $projectSsr;
+        if (function_exists('birkly_project_ssr_invalidate_all')) {
+            birkly_project_ssr_invalidate_all();
+        }
+    }
+
+    (new Cache())->invalidateAll();
+}
+
