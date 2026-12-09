@@ -109,45 +109,94 @@ $isExcluded = function (string $rel) use ($excludeRules, $includeExceptions, $re
     return false;
 };
 
-$iterator = new RecursiveIteratorIterator(
-    new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
-    RecursiveIteratorIterator::SELF_FIRST
-);
-
-foreach ($iterator as $item) {
-    /** @var SplFileInfo $item */
-    $path = $item->getPathname();
-    $rel = substr($path, strlen($root) + 1);
-    $rel = str_replace('\\', '/', $rel);
-
-    if (str_starts_with($rel, 'plugins/') || $rel === 'plugins') {
-        if ($item->isFile()) {
-            $allowed = in_array($rel, $shippedPluginFiles, true);
-            if (!$allowed) {
-                continue;
-            }
-        } else {
-            if ($rel !== 'plugins' && !in_array($rel . '/README.md', $shippedPluginFiles, true)) {
-                continue;
-            }
-        }
-    } elseif ($isExcluded($rel)) {
-        continue;
-    }
-
-    $dest = $staging . '/' . $rel;
-    if ($item->isDir()) {
-        if (!is_dir($dest)) {
-            mkdir($dest, 0755, true);
-        }
-    } else {
-        $destDir = dirname($dest);
-        if (!is_dir($destDir)) {
-            mkdir($destDir, 0755, true);
-        }
-        copy($path, $dest);
-    }
+$commit = getenv('GIT_COMMIT');
+if (!is_string($commit) || trim($commit) === '') {
+    $head = shell_exec('git -C ' . escapeshellarg($root) . ' rev-parse HEAD 2>/dev/null');
+    $commit = is_string($head) ? trim($head) : '';
 }
+if ($commit === '') {
+    fwrite(STDERR, "[build-cms-release] FAIL: cannot resolve git commit for reproducible archive\n");
+    exit(1);
+}
+
+$archiveCmd = 'git -C ' . escapeshellarg($root) . ' archive ' . escapeshellarg($commit)
+    . ' | tar -x -C ' . escapeshellarg($staging);
+exec($archiveCmd, $archiveOut, $archiveCode);
+if ($archiveCode !== 0) {
+    fwrite(STDERR, "[build-cms-release] FAIL: git archive failed for $commit\n");
+    exit(1);
+}
+
+$prunePluginsAndExcludes = function (string $dir, string $relPrefix = '') use (
+    &$prunePluginsAndExcludes,
+    $staging,
+    $isExcluded,
+    $shippedPluginFiles
+): void {
+    $items = scandir($dir);
+    if ($items === false) {
+        return;
+    }
+    foreach ($items as $item) {
+        if ($item === '.' || $item === '..') {
+            continue;
+        }
+        $path = $dir . '/' . $item;
+        $rel = $relPrefix === '' ? $item : $relPrefix . '/' . $item;
+        $rel = str_replace('\\', '/', $rel);
+        if (is_dir($path)) {
+            if (str_starts_with($rel, 'plugins/') || $rel === 'plugins') {
+                if ($rel !== 'plugins' && !in_array($rel . '/README.md', $shippedPluginFiles, true)) {
+                    $rii = new RecursiveIteratorIterator(
+                        new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+                        RecursiveIteratorIterator::CHILD_FIRST
+                    );
+                    foreach ($rii as $child) {
+                        $childPath = $child->getPathname();
+                        if ($child->isDir()) {
+                            @rmdir($childPath);
+                        } else {
+                            @unlink($childPath);
+                        }
+                    }
+                    @rmdir($path);
+                    continue;
+                }
+            } elseif ($isExcluded($rel)) {
+                $rii = new RecursiveIteratorIterator(
+                    new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+                    RecursiveIteratorIterator::CHILD_FIRST
+                );
+                foreach ($rii as $child) {
+                    $childPath = $child->getPathname();
+                    if ($child->isDir()) {
+                        @rmdir($childPath);
+                    } else {
+                        @unlink($childPath);
+                    }
+                }
+                @rmdir($path);
+                continue;
+            }
+            $prunePluginsAndExcludes($path, $rel);
+            if (is_dir($path) && scandir($path) === ['.', '..']) {
+                @rmdir($path);
+            }
+            continue;
+        }
+        if (str_starts_with($rel, 'plugins/')) {
+            if (!in_array($rel, $shippedPluginFiles, true)) {
+                @unlink($path);
+            }
+            continue;
+        }
+        if ($isExcluded($rel)) {
+            @unlink($path);
+        }
+    }
+};
+
+$prunePluginsAndExcludes($staging);
 
 foreach ($shippedPluginFiles as $rel) {
     $src = $root . '/' . $rel;
@@ -216,8 +265,7 @@ foreach ($executableFiles as $rel) {
 
 $revision = getenv('BIRKLY_BUILD_REVISION');
 if (!is_string($revision) || trim($revision) === '') {
-    $head = shell_exec('git -C ' . escapeshellarg($root) . ' rev-parse HEAD 2>/dev/null');
-    $revision = is_string($head) ? trim($head) : '';
+    $revision = $commit;
 }
 if ($revision !== '') {
     file_put_contents($staging . '/BUILD_REVISION', $revision . "\n");
