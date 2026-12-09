@@ -833,18 +833,75 @@
         return applyPluginPageParams(String(text), params);
     }
 
-    function formatPluginHealthLabel(status) {
-        var normalized = String(status || 'unknown').toLowerCase();
-        if (['healthy', 'warning', 'error', 'unknown'].indexOf(normalized) === -1) {
-            normalized = 'unknown';
+    function resolvePluginHealthLevel(health) {
+        health = health || {};
+        if (health.level) {
+            return String(health.level);
+        }
+        var status = String(health.status || 'unknown').toLowerCase();
+        if (status === 'error') {
+            return 'broken';
+        }
+        if (status === 'warning') {
+            return 'attention';
+        }
+        if (status === 'healthy') {
+            return 'ok';
+        }
+        return 'ok';
+    }
+
+    function formatPluginHealthLabel(level) {
+        var normalized = String(level || 'ok').toLowerCase();
+        if (['ok', 'attention', 'broken'].indexOf(normalized) === -1) {
+            normalized = 'ok';
+        }
+        if (normalized === 'ok') {
+            return '';
         }
         var fallbacks = {
-            healthy: 'Healthy',
-            warning: 'Warning',
-            error: 'Error',
-            unknown: 'Unknown',
+            attention: 'Needs attention',
+            broken: 'Not working',
         };
-        return t('hub_health_status_' + normalized, fallbacks[normalized] || fallbacks.unknown);
+        return t('hub_health_level_' + normalized, fallbacks[normalized] || fallbacks.attention);
+    }
+
+    function formatPluginHealthSummary(summary) {
+        if (!summary || typeof summary !== 'object') {
+            return '';
+        }
+        var key = summary.key || '';
+        var fallback = summary.fallback || '';
+        var params = summary.params || {};
+        if (!key) {
+            return fallback;
+        }
+        return t(key, fallback, params);
+    }
+
+    function renderPluginHealthTechnicalDetails(plugin) {
+        if (!plugin) {
+            return '';
+        }
+        var health = plugin.health || {};
+        var technical = health.technical || {};
+        var chunks = []
+            .concat(technical.errors || health.errors || [])
+            .concat(technical.warnings || health.warnings || [])
+            .concat(technical.info || []);
+        if (!chunks.length) {
+            return '';
+        }
+        return (
+            '<section class="u-stack-2 plugin-health-technical">' +
+            '<h4 class="u-text-sm u-weight-semibold u-m-0">' + escapeHtml(t('hub_plugin_health_technical', 'Technical details')) + '</h4>' +
+            '<ul class="u-text-sm u-fg-secondary u-m-0">' +
+            chunks.map(function (line) {
+                return '<li>' + escapeHtml(String(line)) + '</li>';
+            }).join('') +
+            '</ul>' +
+            '</section>'
+        );
     }
 
     function isFreeOffer(offer) {
@@ -1270,7 +1327,11 @@
         var taglineHtml = tagline
             ? '<p class="u-text-sm u-fg-secondary u-m-0 u-clamp-2">' + escapeHtml(tagline) + '</p>'
             : '';
+        var slug = offer.slug || currentOfferSlug || '';
+        var installedMatch = findInstalledPluginByOfferSlug(slug);
+        var installedTechnical = installedMatch ? renderPluginHealthTechnicalDetails(installedMatch) : '';
         return (
+            '<div class="u-stack-3">' +
             '<div class="u-row-3 u-align-start">' +
             iconHtml +
             '<div class="u-stack-1 u-fill">' +
@@ -1287,6 +1348,8 @@
             '<span class="u-text-base u-weight-semibold u-numeric">' + escapeHtml(formatPrice(offer)) + '</span>' +
             renderOfferRatingStat(offer.rating_summary) +
             '</div>' +
+            '</div>' +
+            installedTechnical +
             '</div>'
         );
     }
@@ -2353,8 +2416,9 @@
         var hasUpdate = !!update.update_available;
         var active = !!plugin.active;
         var health = plugin.health || {};
-        var healthStatus = health.status || 'unknown';
-        var healthTitle = [].concat(health.errors || [], health.warnings || []).join('; ');
+        var healthLevel = resolvePluginHealthLevel(health);
+        var showHealth = !options.hideHealth && healthLevel !== 'ok';
+        var healthSummaryText = showHealth ? formatPluginHealthSummary(health.summary) : '';
         var offerSlug = resolvePluginOfferSlug(plugin);
         var hasMarketplaceOffer = !!(plugin.has_marketplace_offer || offerSlug);
         var reviewStatus = reviewStatusMap[plugin.id] || {};
@@ -2373,10 +2437,10 @@
             distribution_notice: update.offer_distribution_notice || '',
         }, stabilityForBadge);
         var cached = offerSlug ? findCachedOffer(offerSlug) : null;
-        var healthStatusHtml = healthStatus === 'healthy' || healthStatus === 'unknown'
-            ? ''
-            : '<span class="status ' + (healthStatus === 'error' ? 'is-danger' : 'is-warning') + '" title="' +
-                escapeHtml(healthTitle || healthStatus) + '">' + escapeHtml(formatPluginHealthLabel(healthStatus)) + '</span>';
+        var healthStatusHtml = showHealth
+            ? '<span class="status ' + (healthLevel === 'broken' ? 'is-danger' : 'is-warning') + '">' +
+                escapeHtml(formatPluginHealthLabel(healthLevel)) + '</span>'
+            : '';
         return (
             '<div class="list-row plugin-row' + (hasUpdate ? ' has-update' : '') + '">' +
             hubBrandSquare(plugin.name, cached && cached.icon_url) +
@@ -2385,6 +2449,7 @@
             (hasUpdate ? '<span class="status is-info">' + escapeHtml(t('hub_plugin_update_badge', 'Update: v{version}').replace('{version}', update.latest_version || '')) + '</span>' : '') +
             '</div>' +
             (plugin.description ? '<p class="row-meta plugin-row-text">' + escapeHtml(plugin.description) + '</p>' : '') +
+            (healthSummaryText ? '<p class="row-meta plugin-health-summary">' + escapeHtml(healthSummaryText) + '</p>' : '') +
             '<div class="plugin-row-chips">' +
             '<span class="tag mono">v' + escapeHtml(plugin.version || '1.0.0') + '</span>' +
             (plugin.from_marketplace || hasMarketplaceOffer ? '<span class="tag">Hub</span>' : '') +
@@ -2519,7 +2584,7 @@
         }
 
         grid.innerHTML = withUpdates.map(function (plugin) {
-            return renderPluginCard(plugin, { hideManage: true, primaryUpdate: true });
+            return renderPluginCard(plugin, { hideManage: true, primaryUpdate: true, hideHealth: true });
         }).join('');
     }
 

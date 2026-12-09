@@ -7,56 +7,64 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dependencies.php';
 require_once __DIR__ . '/capabilities.php';
+require_once __DIR__ . '/health_messages.php';
 
 /**
- * @return array{status:string,warnings:array,errors:array,capabilities:array,active:bool}
+ * @return array{
+ *   status:string,
+ *   level:string,
+ *   summary:?array{key:string,params:array<string,string|int>,fallback:string},
+ *   warnings:array,
+ *   errors:array,
+ *   technical:array{errors:array,warnings:array,info:array},
+ *   capabilities:array,
+ *   declared_capability_names:array,
+ *   undeclared_granted_capabilities:array,
+ *   active:bool
+ * }
  */
 function birkly_plugin_health_check(string $pluginId): array
 {
     global $birkly_plugins;
 
     if (!isset($birkly_plugins[$pluginId])) {
-        return [
-            'status' => 'unknown',
-            'warnings' => [],
+        return birkly_plugin_health_finalize('broken', [
+            'key' => 'hub_plugin_health_plugin_missing',
+            'params' => [],
+            'fallback' => 'This plugin is not working because it is no longer installed.',
+        ], [
             'errors' => ["Plugin '{$pluginId}' not found"],
-            'capabilities' => [],
-            'active' => false,
-        ];
+            'warnings' => [],
+            'info' => [],
+        ], [], [], [], false);
     }
 
     $plugin = $birkly_plugins[$pluginId];
     $path = (string) ($plugin['path'] ?? '');
-    $status = 'healthy';
-    $warnings = [];
     $errors = [];
+    $warnings = [];
+    $info = [];
 
     if ($path === '' || !is_dir($path)) {
-        $status = 'error';
         $errors[] = 'Plugin directory missing';
     } else {
         $validationErrors = validate_plugin($path);
         if ($validationErrors !== []) {
-            $status = 'error';
             $errors = array_merge($errors, $validationErrors);
         }
     }
 
     $depErrors = check_plugin_dependencies($pluginId);
     if ($depErrors !== []) {
-        $status = 'error';
         $errors = array_merge($errors, $depErrors);
     }
 
-    $depWarnings = check_plugin_dependency_warnings($pluginId);
-    if ($depWarnings !== []) {
-        if ($status === 'healthy') {
-            $status = 'warning';
-        }
-        $warnings = array_merge($warnings, $depWarnings);
+    foreach (check_plugin_dependency_warnings($pluginId) as $warning) {
+        $warnings[] = (string) $warning;
     }
 
-    $declared = get_plugin_declared_capabilities($pluginId);
+    $declaredNames = get_plugin_declared_capability_names($pluginId);
+    $declaredRaw = get_plugin_declared_capabilities($pluginId);
     $granted = get_plugin_granted_capabilities($pluginId);
     $undeclared = [];
     foreach ($granted as $scope => $caps) {
@@ -64,34 +72,116 @@ function birkly_plugin_health_check(string $pluginId): array
             continue;
         }
         foreach ($caps as $cap) {
-            if (!in_array($cap, $declared, true)) {
+            if (!in_array($cap, $declaredNames, true)) {
                 $undeclared[] = (string) $cap;
             }
         }
     }
+    $undeclared = array_values(array_unique($undeclared));
     if ($undeclared !== []) {
-        if ($status === 'healthy') {
-            $status = 'warning';
+        $info[] = 'Granted capabilities not declared in plugin.json: ' . implode(', ', $undeclared);
+    }
+
+    if (!empty($plugin['active']) && $path !== '' && is_dir($path)) {
+        $smoke = birkly_plugin_smoke_load($pluginId);
+        if (!$smoke['ok'] && !empty($smoke['error'])) {
+            $errors[] = 'plugin.php failed to load: ' . (string) $smoke['error'];
         }
-        $warnings[] = 'Granted capabilities not declared in plugin.json: ' . implode(', ', array_unique($undeclared));
     }
 
     if (!empty($plugin['active']) && function_exists('validate_plugin_activation')) {
         $activation = validate_plugin_activation($pluginId);
         foreach ($activation['errors'] ?? [] as $err) {
-            if ($status === 'healthy') {
-                $status = 'warning';
-            }
-            $warnings[] = (string) $err;
+            $errors[] = (string) $err;
         }
     }
 
+    $level = 'ok';
+    $summary = null;
+    foreach (array_unique($errors) as $message) {
+        $bucket = birkly_plugin_health_issue_level((string) $message);
+        if ($bucket === 'broken') {
+            $level = 'broken';
+            $summary ??= birkly_plugin_health_summary_for_issue((string) $message);
+        }
+    }
+    if ($level === 'ok') {
+        foreach (array_unique($warnings) as $message) {
+            $bucket = birkly_plugin_health_issue_level((string) $message);
+            if ($bucket === 'attention') {
+                $level = 'attention';
+                $summary ??= birkly_plugin_health_summary_for_issue((string) $message);
+            }
+        }
+    }
+
+    $technicalErrors = array_values(array_unique($errors));
+    $technicalWarnings = array_values(array_unique($warnings));
+    $technicalInfo = array_values(array_unique($info));
+
+    return birkly_plugin_health_finalize(
+        $level,
+        $summary,
+        [
+            'errors' => $technicalErrors,
+            'warnings' => $technicalWarnings,
+            'info' => $technicalInfo,
+        ],
+        $declaredRaw,
+        $declaredNames,
+        $undeclared,
+        !empty($plugin['active'])
+    );
+}
+
+/**
+ * @param array{errors:array,warnings:array,info:array} $technical
+ * @param array<mixed> $declaredRaw
+ * @param list<string> $declaredNames
+ * @param list<string> $undeclared
+ * @return array{
+ *   status:string,
+ *   level:string,
+ *   summary:?array{key:string,params:array<string,string|int>,fallback:string},
+ *   warnings:array,
+ *   errors:array,
+ *   technical:array{errors:array,warnings:array,info:array},
+ *   capabilities:array,
+ *   declared_capability_names:array,
+ *   undeclared_granted_capabilities:array,
+ *   active:bool
+ * }
+ */
+function birkly_plugin_health_finalize(
+    string $level,
+    ?array $summary,
+    array $technical,
+    array $declaredRaw,
+    array $declaredNames,
+    array $undeclared,
+    bool $active
+): array {
+    $status = match ($level) {
+        'broken' => 'error',
+        'attention' => 'warning',
+        default => 'healthy',
+    };
+
     return [
         'status' => $status,
-        'warnings' => $warnings,
-        'errors' => $errors,
-        'capabilities' => $declared,
-        'active' => !empty($plugin['active']),
+        'level' => $level,
+        'summary' => $summary,
+        'warnings' => $technical['warnings'] ?? [],
+        'errors' => $technical['errors'] ?? [],
+        'technical' => [
+            'errors' => $technical['errors'] ?? [],
+            'warnings' => $technical['warnings'] ?? [],
+            'info' => $technical['info'] ?? [],
+        ],
+        'capabilities' => $declaredRaw,
+        'declared_capability_names' => $declaredNames,
+        'undeclared_granted_capabilities' => $undeclared,
+        'active' => $active,
     ];
 }
 
