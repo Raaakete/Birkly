@@ -109,6 +109,25 @@ $isExcluded = function (string $rel) use ($excludeRules, $includeExceptions, $re
     return false;
 };
 
+$shouldPruneDirectoryTree = function (string $rel) use ($excludeRules, $includeExceptions, $relMatchesPattern): bool {
+    foreach ($includeExceptions as $exception) {
+        if ($relMatchesPattern($rel, $exception)) {
+            return false;
+        }
+    }
+    foreach ($excludeRules as $rule) {
+        // One-level rules (scripts/*, plugins/*) skip files/dirs during copy; never delete a whole subtree.
+        if (str_ends_with($rule, '/*')) {
+            continue;
+        }
+        if ($relMatchesPattern($rel, $rule)) {
+            return true;
+        }
+    }
+
+    return false;
+};
+
 $commit = getenv('GIT_COMMIT');
 if (!is_string($commit) || trim($commit) === '') {
     $head = shell_exec('git -C ' . escapeshellarg($root) . ' rev-parse HEAD 2>/dev/null');
@@ -131,6 +150,7 @@ $prunePluginsAndExcludes = function (string $dir, string $relPrefix = '') use (
     &$prunePluginsAndExcludes,
     $staging,
     $isExcluded,
+    $shouldPruneDirectoryTree,
     $shippedPluginFiles
 ): void {
     $items = scandir($dir);
@@ -162,7 +182,7 @@ $prunePluginsAndExcludes = function (string $dir, string $relPrefix = '') use (
                     @rmdir($path);
                     continue;
                 }
-            } elseif ($isExcluded($rel)) {
+            } elseif ($shouldPruneDirectoryTree($rel)) {
                 $rii = new RecursiveIteratorIterator(
                     new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
                     RecursiveIteratorIterator::CHILD_FIRST
