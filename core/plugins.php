@@ -544,7 +544,9 @@ function load_plugins($plugins_dir = null) {
     $GLOBALS['birkly_load_plugins_depth'] = 1;
 
     try {
-    
+
+    require_once __DIR__ . '/private_file_commerce.php';
+
     // Use absolute path if not provided
     if ($plugins_dir === null) {
         $plugins_dir = __DIR__ . '/../plugins';
