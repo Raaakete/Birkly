@@ -96,21 +96,29 @@ function birkly_plugin_health_check(string $pluginId): array
         }
     }
 
+    $pluginLoadFailed = false;
+    foreach ($errors as $message) {
+        if (str_contains((string) $message, 'plugin.php failed to load')) {
+            $pluginLoadFailed = true;
+            break;
+        }
+    }
+
     $level = 'ok';
     $summary = null;
     foreach (array_unique($errors) as $message) {
-        $bucket = birkly_plugin_health_issue_level((string) $message);
+        $bucket = birkly_plugin_health_issue_level((string) $message, true, $pluginLoadFailed);
         if ($bucket === 'broken') {
             $level = 'broken';
-            $summary ??= birkly_plugin_health_summary_for_issue((string) $message);
+            $summary ??= birkly_plugin_health_summary_for_issue((string) $message, $pluginId);
         }
     }
     if ($level === 'ok') {
         foreach (array_unique($warnings) as $message) {
-            $bucket = birkly_plugin_health_issue_level((string) $message);
+            $bucket = birkly_plugin_health_issue_level((string) $message, false, $pluginLoadFailed);
             if ($bucket === 'attention') {
                 $level = 'attention';
-                $summary ??= birkly_plugin_health_summary_for_issue((string) $message);
+                $summary ??= birkly_plugin_health_summary_for_issue((string) $message, $pluginId);
             }
         }
     }

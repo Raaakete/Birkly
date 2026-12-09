@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * @return 'info'|'attention'|'broken'
  */
-function birkly_plugin_health_issue_level(string $message): string
+function birkly_plugin_health_issue_level(string $message, bool $fromErrors = false, bool $pluginLoadFailed = false): string
 {
     if ($message === '') {
         return 'info';
@@ -19,7 +19,25 @@ function birkly_plugin_health_issue_level(string $message): string
     if (str_contains($message, 'Granted capabilities not declared')) {
         return 'info';
     }
-    if (preg_match('/Birkly version mismatch|requires Birkly|requires PHP|PHP extension/i', $message)) {
+    if (preg_match('/Required PHP extension \'([^\']+)\' is not loaded/', $message)) {
+        return $fromErrors ? 'broken' : 'info';
+    }
+    if (preg_match("/Plugin '([^']+)' version mismatch\./", $message)) {
+        return $fromErrors ? 'broken' : 'info';
+    }
+    if (preg_match('/Birkly version mismatch|requires Birkly/i', $message)) {
+        if ($fromErrors && $pluginLoadFailed) {
+            return 'broken';
+        }
+        return 'info';
+    }
+    if (preg_match('/PHP version mismatch/i', $message)) {
+        if ($fromErrors && $pluginLoadFailed) {
+            return 'broken';
+        }
+        return 'info';
+    }
+    if (preg_match('/requires PHP/i', $message)) {
         return 'info';
     }
     if (preg_match('/Required (service|plugin) /', $message)) {
@@ -35,41 +53,82 @@ function birkly_plugin_health_issue_level(string $message): string
         return 'attention';
     }
 
+    if ($fromErrors) {
+        return 'broken';
+    }
+
     return 'info';
+}
+
+function birkly_plugin_display_name(string $pluginId): string
+{
+    global $birkly_plugins;
+
+    if ($pluginId === '') {
+        return '';
+    }
+    $name = trim((string) ($birkly_plugins[$pluginId]['name'] ?? ''));
+    if ($name !== '') {
+        return $name;
+    }
+
+    return $pluginId;
 }
 
 /**
  * @param array<string, string|int> $params
  * @return array{key: string, params: array<string, string|int>, fallback: string}
  */
-function birkly_plugin_health_summary_for_issue(string $message): array
+function birkly_plugin_health_summary_for_issue(string $message, string $pluginId = ''): array
 {
     if (preg_match("/Required service '([^']+)' not available/", $message, $matches)) {
         return [
             'key' => 'hub_plugin_health_required_service',
             'params' => ['service' => $matches[1]],
-            'fallback' => 'This plugin is not working because a required service is missing.',
+            'fallback' => "Needs a plugin that provides '{$matches[1]}'. Open Details.",
         ];
     }
     if (preg_match("/Required plugin '([^']+)' not found/", $message, $matches)) {
+        $dependencyId = $matches[1];
         return [
             'key' => 'hub_plugin_health_required_plugin_missing',
-            'params' => ['plugin' => $matches[1]],
-            'fallback' => 'This plugin is not working because a required plugin is not installed.',
+            'params' => ['dependency' => birkly_plugin_display_name($dependencyId)],
+            'fallback' => 'Install ' . birkly_plugin_display_name($dependencyId) . ' from the Hub to use this plugin.',
         ];
     }
     if (preg_match("/Required plugin '([^']+)' is not active/", $message, $matches)) {
+        $dependencyId = $matches[1];
         return [
             'key' => 'hub_plugin_health_required_plugin_inactive',
-            'params' => ['plugin' => $matches[1]],
-            'fallback' => 'This plugin is not working because a required plugin is installed but not active.',
+            'params' => ['dependency' => birkly_plugin_display_name($dependencyId)],
+            'fallback' => 'Activate ' . birkly_plugin_display_name($dependencyId) . ' to use this plugin.',
+        ];
+    }
+    if (preg_match("/Plugin '([^']+)' version mismatch\. Required: ([^,]+), Found: (.+)/", $message, $matches)) {
+        $dependencyId = $matches[1];
+        $required = trim($matches[2]);
+        $required = ltrim($required, '>=^~');
+        return [
+            'key' => 'hub_plugin_health_dependency_version',
+            'params' => [
+                'dependency' => birkly_plugin_display_name($dependencyId),
+                'version' => $required,
+            ],
+            'fallback' => 'Update ' . birkly_plugin_display_name($dependencyId) . ' to version ' . $required . ' or newer.',
+        ];
+    }
+    if (preg_match("/Required PHP extension '([^']+)' is not loaded/", $message, $matches)) {
+        return [
+            'key' => 'hub_plugin_health_php_extension',
+            'params' => ['extension' => $matches[1]],
+            'fallback' => "Needs the PHP extension '{$matches[1]}'. Ask your host to enable it.",
         ];
     }
     if (str_contains($message, 'Plugin directory missing') || str_contains($message, 'plugin.php')) {
         return [
             'key' => 'hub_plugin_health_plugin_files_missing',
             'params' => [],
-            'fallback' => 'This plugin is not working because its files are missing or incomplete.',
+            'fallback' => "This plugin's files are missing. Reinstall it from the Hub or upload it again.",
         ];
     }
     if (preg_match('/connection/i', $message)) {
@@ -82,7 +141,7 @@ function birkly_plugin_health_summary_for_issue(string $message): array
 
     return [
         'key' => 'hub_plugin_health_generic_broken',
-        'params' => [],
+        'params' => ['plugin' => birkly_plugin_display_name($pluginId)],
         'fallback' => 'This plugin is not working. Open Details for technical information.',
     ];
 }

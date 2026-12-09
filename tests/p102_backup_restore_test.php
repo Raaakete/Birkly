@@ -39,6 +39,10 @@ $dest = $tmp . '/dest';
 $outside = $tmp . '/outside.txt';
 
 try {
+    $isolatedData = $tmp . '/cms-data';
+    mkdir($isolatedData . '/private-files', 0755, true);
+    $GLOBALS['__birkly_data_root'] = $isolatedData;
+
     foreach (['content/pages', 'users', 'media/photos', 'settings'] as $dir) {
         mkdir($source . '/' . $dir, 0755, true);
         mkdir($dest . '/' . $dir, 0755, true);
@@ -89,14 +93,15 @@ try {
     p102_assert((string) file_get_contents($outside) === $before, 'rejected zip must not write outside the CMS root', $errors);
     p102_assert(!is_file($dest . '/content/ok.txt'), 'rejected zip must not write the safe entries either', $errors);
 
+    $absoluteTarget = sys_get_temp_dir() . '/p102-abs-' . bin2hex(random_bytes(4)) . '.txt';
     $absolute = $tmp . '/absolute.zip';
     $zip = new ZipArchive();
     $zip->open($absolute, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-    $zip->addFromString('/tmp/p102-absolute.txt', 'nope');
+    $zip->addFromString($absoluteTarget, 'nope');
     $zip->close();
     $absResult = birkly_backup_restore_zip($absolute, $dest);
     p102_assert(empty($absResult['ok']), 'an absolute path should be rejected', $errors);
-    p102_assert(!is_file('/tmp/p102-absolute.txt'), 'absolute path must not be written', $errors);
+    p102_assert(!is_file($absoluteTarget), 'absolute path must not be written', $errors);
 
     $symlinkRoot = $tmp . '/symlink-layout';
     $dataRoot = $symlinkRoot . '/data';
@@ -153,8 +158,8 @@ try {
 } catch (Throwable $e) {
     $errors[] = $e::class . ': ' . $e->getMessage();
 } finally {
+    unset($GLOBALS['__birkly_data_root']);
     p102_rmtree($tmp);
-    @unlink('/tmp/p102-absolute.txt');
 }
 
 if ($errors !== []) {

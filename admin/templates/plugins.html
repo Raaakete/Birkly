@@ -262,6 +262,7 @@
                 </div>
             </div>
             <div id="marketplace-embed-provider-box" class="marketplace-embed-provider-box" hidden></div>
+            <div id="marketplace-embed-technical-panel" class="marketplace-embed-technical-panel" hidden></div>
         </div>
         <div class="modal-footer marketplace-embed-footer">
             <button type="button" class="button is-small marketplace-embed-back" id="marketplace-embed-back" hidden data-plugin-action="back-offer-detail">{translate 'admin.marketplace_back_to_offer'}</button>
@@ -351,6 +352,20 @@
         <div class="modal-footer">
             <button type="button" class="button" data-plugin-action="close-marketplace-install">{translate 'admin.cancel'}</button>
             <button type="button" class="button is-main" id="marketplace-install-btn" data-plugin-action="install-marketplace">{translate 'admin.install_plugin'}</button>
+        </div>
+    </div>
+</div>
+
+<!-- Installed plugin details (no Hub offer required) -->
+<div id="plugin-details-modal" class="modal-backdrop">
+    <div class="modal-content modal--md">
+        <div class="modal-header">
+            <h2 id="plugin-details-title">{translate 'admin.hub_plugin_health_plugin_details_title'}</h2>
+            <button class="modal-close-btn" type="button" data-plugin-action="close-plugin-details">&times;</button>
+        </div>
+        <div class="modal-body" id="plugin-details-body"></div>
+        <div class="modal-footer">
+            <button type="button" class="button" data-plugin-action="close-plugin-details">{translate 'admin.close'}</button>
         </div>
     </div>
 </div>

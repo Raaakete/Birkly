@@ -126,12 +126,10 @@ secure_data_tree() {
     return 0
   fi
   chown -R www-data:www-data "$tree" 2>/dev/null || true
-  find "$tree" -type d -exec chmod 2770 {} \; 2>/dev/null || true
-  find "$tree" -type f -exec chmod 660 {} \; 2>/dev/null || true
+  find "$tree" -type d -exec chmod 2770 {} + 2>/dev/null || true
+  find "$tree" -type f -exec chmod 660 {} + 2>/dev/null || true
   if ! su -s /bin/sh www-data -c "touch \"$tree/.birkly-write-test\"" 2>/dev/null; then
     echo "[entrypoint] WARN: $tree not writable by www-data — applying group-writable mode"
-    find "$tree" -type d -exec chmod 2770 {} \; 2>/dev/null || true
-    find "$tree" -type f -exec chmod 660 {} \; 2>/dev/null || true
     chmod -R g+rwX "$tree" 2>/dev/null || true
   fi
   rm -f "$tree/.birkly-write-test" 2>/dev/null || true

@@ -133,6 +133,10 @@
             backToMarketplaceBrowse();
         } else if (action === 'open-offer') {
             openOfferDetail(el.getAttribute('data-offer-slug'));
+        } else if (action === 'open-plugin-details') {
+            openPluginDetails(el.getAttribute('data-plugin-id'));
+        } else if (action === 'close-plugin-details') {
+            closePluginDetailsModal();
         } else if (action === 'install-free') {
             installFreePlugin(el.getAttribute('data-offer-slug'), el.getAttribute('data-offer-version'));
         } else if (action === 'checkout-offer') {
@@ -879,7 +883,8 @@
         return t(key, fallback, params);
     }
 
-    function renderPluginHealthTechnicalDetails(plugin) {
+    function renderPluginHealthTechnicalDetails(plugin, options) {
+        options = options || {};
         if (!plugin) {
             return '';
         }
@@ -892,14 +897,25 @@
         if (!chunks.length) {
             return '';
         }
-        return (
-            '<section class="u-stack-2 plugin-health-technical">' +
-            '<h4 class="u-text-sm u-weight-semibold u-m-0">' + escapeHtml(t('hub_plugin_health_technical', 'Technical details')) + '</h4>' +
-            '<ul class="u-text-sm u-fg-secondary u-m-0">' +
+        var listHtml =
+            '<ul class="u-text-sm u-fg-secondary u-m-0 plugin-health-technical-list">' +
             chunks.map(function (line) {
                 return '<li>' + escapeHtml(String(line)) + '</li>';
             }).join('') +
-            '</ul>' +
+            '</ul>';
+        var label = escapeHtml(t('hub_plugin_health_technical', 'Technical details'));
+        if (options.collapsible) {
+            return (
+                '<details class="plugin-health-technical plugin-health-technical--collapsible">' +
+                '<summary class="u-text-sm u-weight-semibold">' + label + '</summary>' +
+                listHtml +
+                '</details>'
+            );
+        }
+        return (
+            '<section class="u-stack-2 plugin-health-technical">' +
+            '<h4 class="u-text-sm u-weight-semibold u-m-0">' + label + '</h4>' +
+            listHtml +
             '</section>'
         );
     }
@@ -1328,8 +1344,6 @@
             ? '<p class="u-text-sm u-fg-secondary u-m-0 u-clamp-2">' + escapeHtml(tagline) + '</p>'
             : '';
         var slug = offer.slug || currentOfferSlug || '';
-        var installedMatch = findInstalledPluginByOfferSlug(slug);
-        var installedTechnical = installedMatch ? renderPluginHealthTechnicalDetails(installedMatch) : '';
         return (
             '<div class="u-stack-3">' +
             '<div class="u-row-3 u-align-start">' +
@@ -1349,9 +1363,19 @@
             renderOfferRatingStat(offer.rating_summary) +
             '</div>' +
             '</div>' +
-            installedTechnical +
             '</div>'
         );
+    }
+
+    function renderEmbedOfferTechnicalDetails(offer) {
+        if (!offer || !offer.slug) {
+            return '';
+        }
+        var installedMatch = findInstalledPluginByOfferSlug(offer.slug);
+        if (!installedMatch) {
+            return '';
+        }
+        return renderPluginHealthTechnicalDetails(installedMatch, { collapsible: true });
     }
 
     function updateEmbedOfferHeader(offer) {
@@ -1586,6 +1610,54 @@
         var versionsPanel = document.getElementById('marketplace-embed-versions-panel');
         if (versionsPanel) {
             versionsPanel.innerHTML = renderOfferVersionsPanel(offer, detail.releases || []);
+        }
+
+        var technicalPanel = document.getElementById('marketplace-embed-technical-panel');
+        if (technicalPanel) {
+            var technicalHtml = renderEmbedOfferTechnicalDetails(offer);
+            technicalPanel.innerHTML = technicalHtml;
+            technicalPanel.hidden = technicalHtml === '';
+        }
+    }
+
+    function openPluginDetails(pluginId) {
+        if (!pluginId) {
+            return;
+        }
+        var plugin = installedPlugins.find(function (p) { return p.id === pluginId; });
+        if (!plugin) {
+            return;
+        }
+        var modal = document.getElementById('plugin-details-modal');
+        var bodyEl = document.getElementById('plugin-details-body');
+        var titleEl = document.getElementById('plugin-details-title');
+        if (!modal || !bodyEl) {
+            return;
+        }
+        var active = !!plugin.active;
+        var healthSummary = formatPluginHealthSummary((plugin.health || {}).summary);
+        if (titleEl) {
+            titleEl.textContent = plugin.name || plugin.id;
+        }
+        bodyEl.innerHTML =
+            '<div class="u-stack-4">' +
+            (plugin.description ? '<p class="u-text-sm u-m-0">' + escapeHtml(plugin.description) + '</p>' : '') +
+            (healthSummary ? '<p class="row-meta plugin-health-summary">' + escapeHtml(healthSummary) + '</p>' : '') +
+            '<dl class="kv">' +
+            '<dt class="kv-key">' + escapeHtml(t('version', 'Version')) + '</dt><dd class="kv-value">v' + escapeHtml(plugin.version || '1.0.0') + '</dd>' +
+            '<dt class="kv-key">' + escapeHtml(t('hub_plugin_health_plugin_folder', 'Folder')) + '</dt><dd class="kv-value mono">' + escapeHtml(plugin.id) + '</dd>' +
+            '<dt class="kv-key">' + escapeHtml(t('status', 'Status')) + '</dt><dd class="kv-value">' +
+            escapeHtml(active ? t('active', 'Active') : t('inactive', 'Inactive')) + '</dd>' +
+            '</dl>' +
+            renderPluginHealthTechnicalDetails(plugin) +
+            '</div>';
+        modal.classList.add('active');
+    }
+
+    function closePluginDetailsModal() {
+        var modal = document.getElementById('plugin-details-modal');
+        if (modal) {
+            modal.classList.remove('active');
         }
     }
 
@@ -2460,9 +2532,11 @@
             '<div class="row-actions">' +
             (options.hideManage ? '' : '<span class="status ' + (active ? 'is-success' : 'is-archived') + '">' +
                 (active ? escapeHtml(t('active', 'Active')) : escapeHtml(t('inactive', 'Inactive'))) + '</span>') +
+            '<button type="button" class="button is-small is-quiet" data-plugin-action="open-plugin-details" data-plugin-id="' +
+                escapeHtml(plugin.id) + '">' + escapeHtml(t('offer_details', 'Details')) + '</button>' +
             (offerSlug
                 ? '<button type="button" class="button is-small is-quiet" data-plugin-action="open-offer" data-offer-slug="' +
-                    escapeHtml(offerSlug) + '">' + escapeHtml(t('offer_details', 'Details')) + '</button>'
+                    escapeHtml(offerSlug) + '">' + escapeHtml(t('marketplace', 'Marketplace')) + '</button>'
                 : '') +
             (hasUpdate
                 ? '<button type="button" class="button is-small' + (options.primaryUpdate ? ' is-main' : '') + '" data-plugin-action="upgrade" data-plugin-id="' + escapeHtml(plugin.id) + '">' + escapeHtml(t('update', 'Update')) + '</button>'
