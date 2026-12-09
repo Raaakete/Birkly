@@ -3800,6 +3800,94 @@ function initGlobalSave() {
     }
 
     initRebuildSystem();
+    initRotateEncryptionKey();
+}
+
+function initRotateEncryptionKey() {
+    const openBtn = document.getElementById('open-rotate-encryption-key-btn');
+    const modal = document.getElementById('rotate-encryption-key-modal');
+    const closeBtn = document.getElementById('close-rotate-encryption-key-modal');
+    const cancelBtn = document.getElementById('cancel-rotate-encryption-key-btn');
+    const confirmBtn = document.getElementById('confirm-rotate-encryption-key-btn');
+    const confirmationInput = document.getElementById('rotate-encryption-key-confirmation');
+    const resultEl = document.getElementById('rotate-encryption-key-result');
+
+    if (!openBtn || !modal || !confirmBtn || !confirmationInput) {
+        return;
+    }
+
+    const confirmWord = 'ROTATE_INSTANCE_SECRETS';
+
+    function openModal() {
+        modal.style.display = 'flex';
+        modal.classList.add('active');
+        confirmationInput.value = '';
+        confirmBtn.disabled = true;
+        confirmationInput.focus();
+    }
+
+    function closeModal() {
+        modal.classList.remove('active');
+        modal.style.display = 'none';
+        confirmationInput.value = '';
+        confirmBtn.disabled = true;
+    }
+
+    function updateConfirmState() {
+        confirmBtn.disabled = confirmationInput.value.trim() !== confirmWord;
+    }
+
+    openBtn.addEventListener('click', openModal);
+    closeBtn?.addEventListener('click', closeModal);
+    cancelBtn?.addEventListener('click', closeModal);
+    confirmationInput.addEventListener('input', updateConfirmState);
+
+    modal.addEventListener('click', function (event) {
+        if (event.target === modal) {
+            closeModal();
+        }
+    });
+
+    confirmBtn.addEventListener('click', async function () {
+        if (confirmationInput.value.trim() !== confirmWord) {
+            return;
+        }
+
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = stT('settings_js_rotate_encryption_working', 'Replacing key…');
+
+        try {
+            const response = await fetch(apiUrl('/api/settings.php'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    action: 'rotate_instance_secrets',
+                    confirm: confirmWord,
+                    _csrf: getCsrfToken(),
+                }),
+            });
+            const result = await response.json();
+            if (result.status === 'ok') {
+                const count = Number(result.data?.rotated ?? 0);
+                const message = stT('settings_js_rotate_encryption_success', 'Re-encrypted {count} saved secrets', { count: count });
+                if (resultEl) {
+                    resultEl.textContent = message;
+                    resultEl.hidden = false;
+                }
+                showMessage(message, 'success');
+                closeModal();
+                return;
+            }
+
+            showMessage(stT('feedback_error_prefix', 'Error:') + ' ' + (result.message || stT('settings_js_rotate_encryption_failed', 'Could not replace encryption key')), 'error');
+        } catch (error) {
+            showMessage(stT('feedback_error_prefix', 'Error:') + ' ' + error.message, 'error');
+        } finally {
+            confirmBtn.textContent = stT('settings_security_rotate_encryption_button', 'Replace encryption key');
+            updateConfirmState();
+        }
+    });
 }
 
 function initRebuildSystem() {

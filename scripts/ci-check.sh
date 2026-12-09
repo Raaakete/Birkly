@@ -98,6 +98,7 @@ php tests/admin_templates_security_test.php
 php tests/api_endpoint_auth_guard_test.php
 php tests/secret_key_rotation_test.php
 php tests/onboarding_mutation_guard_test.php
+php tests/onboarding_progress_sanitize_test.php
 
 echo "==> Upgrade / Apache / auth regression"
 php tests/htaccess_http_routes_test.php

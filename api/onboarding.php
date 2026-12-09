@@ -129,7 +129,7 @@ function getOnboardingStatus($userId = null, ?bool $includeStarterAvailability =
     $userOnboardingFile = normalizeOnboardingUserKey($userId) . '_onboarding.json';
     $userOnboarding = $userStorage->read($userOnboardingFile) ?? [];
     
-    $progress = $userOnboarding['progress'] ?? [];
+    $progress = birkly_onboarding_sanitize_progress_array(is_array($userOnboarding['progress'] ?? null) ? $userOnboarding['progress'] : []);
     $completed = (bool) ($userOnboarding['completed'] ?? false);
     $includeStarters = $includeStarterAvailability;
     if ($includeStarters === null) {
@@ -167,13 +167,52 @@ function getOnboardingStatus($userId = null, ?bool $includeStarterAvailability =
     return $status;
 }
 
+/** @return list<string> */
+function birkly_onboarding_transport_field_names(): array
+{
+    return ['_csrf', 'action', 'confirm', 'confirm_install_starter'];
+}
+
+/**
+ * @param array<string, mixed> $progress
+ * @return array<string, mixed>
+ */
+function birkly_onboarding_sanitize_progress_array(array $progress): array
+{
+    foreach (birkly_onboarding_transport_field_names() as $field) {
+        unset($progress[$field]);
+    }
+
+    return $progress;
+}
+
+/**
+ * @param array<string, mixed> $input
+ * @return array<string, mixed>
+ */
+function birkly_onboarding_sanitize_request_input(array $input): array
+{
+    foreach (birkly_onboarding_transport_field_names() as $field) {
+        unset($input[$field]);
+    }
+
+    return $input;
+}
+
 // Helper to save onboarding progress
 function saveOnboardingProgress($userId, $data) {
+    if (isset($data['progress']) && is_array($data['progress'])) {
+        $data['progress'] = birkly_onboarding_sanitize_progress_array($data['progress']);
+    }
+
     $userStorage = birkly_onboarding_storage('users');
     $userOnboardingFile = normalizeOnboardingUserKey($userId) . '_onboarding.json';
     
     $existing = $userStorage->read($userOnboardingFile) ?? [];
     $updated = array_merge($existing, $data);
+    if (isset($updated['progress']) && is_array($updated['progress'])) {
+        $updated['progress'] = birkly_onboarding_sanitize_progress_array($updated['progress']);
+    }
     
     if (!isset($updated['started_at']) && isset($data['started_at'])) {
         $updated['started_at'] = date('c');
@@ -468,7 +507,8 @@ if (!isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
     case 'update_progress':
         // Update onboarding progress
         $userId = $_SESSION['user']['email'] ?? $_SESSION['user']['id'] ?? 'unknown';
-        
+        $input = birkly_onboarding_sanitize_request_input($input);
+
         $updates = [];
         if (isset($input['step'])) {
             $updates['last_step'] = $input['step'];
