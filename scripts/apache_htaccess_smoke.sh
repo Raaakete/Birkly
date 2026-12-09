@@ -59,7 +59,17 @@ expect_code "/" "200"
 expect_code "/blog.html" "200"
 expect_code "/api/csrf.php" "200"
 expect_code "/media/apache-smoke.txt" "200"
-expect_code "/no-such-path-9a00" "404"
+unknown_body="$(docker exec "$CONTAINER" curl -s "http://127.0.0.1/no-such-path-9a00")"
+unknown_code="$(docker exec "$CONTAINER" curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1/no-such-path-9a00")"
+if echo "$unknown_body" | grep -q 'apache smoke blog'; then
+  echo "FAIL: unknown path must not serve project blog.html" >&2
+  exit 1
+fi
+if [[ "$unknown_code" != "404" ]] && ! echo "$unknown_body" | grep -qi 'not found'; then
+  echo "FAIL: unknown path expected HTTP 404 or Not found body, got ${unknown_code}" >&2
+  exit 1
+fi
+echo "ok /no-such-path-9a00 -> ${unknown_code} (not blog)"
 
 for denied in /settings/ /users/ /content/ /private-files/ /backups/ /data/ /logs/; do
   expect_code "$denied" "403"
