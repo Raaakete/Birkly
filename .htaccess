@@ -7,6 +7,9 @@ RewriteEngine On
 RewriteRule ^scripts/(?!commerce-import-sync\.php$) - [F,L,NC]
 RewriteRule ^scripts/?$ - [F,L,NC]
 RewriteRule ^(?:core|settings|users|content|data|private-files|cache|logs|backups|tests)(?:/|$) - [F,L,NC]
+# temp/ holds generated fieldtype bundles for the entry editor; everything else stays private.
+RewriteRule ^temp/fieldtypes-[a-f0-9]+(?:-\d+)?\.(?:css|js)$ - [L,NC]
+RewriteRule ^temp(?:/|$) - [F,L,NC]
 RewriteRule (?:^|/)\.git(?:/|$) - [F,L,NC]
 
 # MCP OAuth (P4.1-M3) — well-known + token endpoints

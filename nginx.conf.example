@@ -17,6 +17,14 @@ server {
         deny all;
     }
 
+    # Generated entry-editor fieldtype assets under temp/; block the rest of that tree.
+    location ~* ^/temp/fieldtypes-[a-f0-9]+(-\d+)?\.(css|js)$ {
+        try_files $uri =404;
+    }
+    location ~* ^/temp(/|$) {
+        deny all;
+    }
+
     # Git metadata is never web-readable — project/.git holds the managed
     # worktree used by Settings → Project → Git sync.
     location ~* /\.git {

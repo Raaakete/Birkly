@@ -19,6 +19,16 @@ echo 'apache-smoke' >"$SMOKE_ROOT/media/apache-smoke.txt"
 echo '<!DOCTYPE html><html><head><title>blog</title></head><body><p>apache smoke blog</p></body></html>' \
   >"$SMOKE_ROOT/content/project/blog.html"
 ln -sfn content/project "$SMOKE_ROOT/project"
+mkdir -p "$SMOKE_ROOT/temp"
+echo '.birkly-apache-fieldtype-probe{color:red}' >"$SMOKE_ROOT/temp/fieldtypes-deadbeef.css"
+echo '{"secret":true}' >"$SMOKE_ROOT/temp/secret.json"
+mkdir -p "$SMOKE_ROOT/cms"
+tar -C "$ROOT" --exclude='.git' -cf - . | tar -C "$SMOKE_ROOT/cms" -xf -
+mkdir -p "$SMOKE_ROOT/cms/media" "$SMOKE_ROOT/cms/logs" "$SMOKE_ROOT/cms/settings" "$SMOKE_ROOT/cms/content/project"
+ln -sfn content/project "$SMOKE_ROOT/cms/project"
+mkdir -p "$SMOKE_ROOT/cms/temp"
+echo '.birkly-apache-fieldtype-probe{color:red}' >"$SMOKE_ROOT/cms/temp/fieldtypes-deadbeef.css"
+echo '{"secret":true}' >"$SMOKE_ROOT/cms/temp/secret.json"
 cat >"$SMOKE_ROOT/settings/hosting.json" <<'JSON'
 {
   "schema_version": 2,
@@ -74,5 +84,10 @@ echo "ok /no-such-path-9a00 -> ${unknown_code} (not blog)"
 for denied in /settings/ /users/ /content/ /private-files/ /backups/ /data/ /logs/; do
   expect_code "$denied" "403"
 done
+
+expect_code "/temp/fieldtypes-deadbeef.css" "200"
+expect_code "/temp/secret.json" "403"
+expect_code "/cms/temp/fieldtypes-deadbeef.css" "200"
+expect_code "/cms/temp/secret.json" "403"
 
 echo "apache_htaccess_smoke: PASS"
