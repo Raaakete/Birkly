@@ -53,6 +53,9 @@ $allowed = [
     '/project/content/style.css',
     '/scripts/commerce-import-sync.php',
     '/site/demo',
+    '/temp/fieldtypes-deadbeef.css',
+    '/temp/fieldtypes-cafebabe-0.js',
+    '/temp/fieldtypes-cafebabe-12.js',
 ];
 foreach ($allowed as $uri) {
     if (birkly_is_private_tree_uri($uri) || birkly_is_git_metadata_path($uri)) {
@@ -70,10 +73,15 @@ if (birkly_is_cli_sapi('fpm-fcgi') || birkly_is_cli_sapi('apache2handler')) {
 $htaccess = (string) file_get_contents($root . '/.htaccess');
 $nginxExample = (string) file_get_contents($root . '/nginx.conf.example');
 $nginxDocker = (string) file_get_contents($root . '/docker/nginx-site.conf');
-foreach (['core', 'settings', 'users', 'content', 'data', 'private-files', 'backups', 'scripts', 'tests'] as $name) {
+foreach (['core', 'settings', 'users', 'content', 'data', 'private-files', 'backups', 'scripts', 'tests', 'temp'] as $name) {
     if (!str_contains($htaccess, $name) || !str_contains($nginxExample, $name) || !str_contains($nginxDocker, $name)) {
         private_tree_fail('every server config must name ' . $name, $errors);
     }
+}
+if (!str_contains($htaccess, 'fieldtypes-')
+    || !str_contains($nginxExample, 'fieldtypes-')
+    || !str_contains($nginxDocker, 'fieldtypes-')) {
+    private_tree_fail('server configs must allow generated fieldtype assets under temp/', $errors);
 }
 if (!str_contains($htaccess, 'commerce-import-sync.php')
     || !str_contains($nginxExample, 'commerce-import-sync.php')
@@ -199,6 +207,39 @@ if (!is_resource($server)) {
         if ($pluginStatus !== 200) {
             private_tree_fail('official plugin asset must load on built-in server: ' . $pluginStatus, $errors);
         }
+
+        $tempDir = $root . '/temp';
+        if (!is_dir($tempDir)) {
+            mkdir($tempDir, 0755, true);
+        }
+        $fieldCss = $tempDir . '/fieldtypes-aaaaaaaa.css';
+        $fieldJs = $tempDir . '/fieldtypes-aaaaaaaa-0.js';
+        file_put_contents($fieldCss, '.birkly-fieldtype-probe{color:red}');
+        file_put_contents($fieldJs, 'window.__birkly_fieldtype_probe = true;');
+        [$fieldCssStatus, $fieldCssBody] = private_tree_http('http://127.0.0.1:' . $port . '/temp/fieldtypes-aaaaaaaa.css');
+        [$fieldJsStatus, $fieldJsBody] = private_tree_http('http://127.0.0.1:' . $port . '/temp/fieldtypes-aaaaaaaa-0.js');
+        if ($fieldCssStatus !== 200 || !str_contains($fieldCssBody, 'birkly-fieldtype-probe')) {
+            private_tree_fail('generated fieldtype CSS must load on built-in server: ' . $fieldCssStatus, $errors);
+        }
+        if ($fieldJsStatus !== 200 || !str_contains($fieldJsBody, '__birkly_fieldtype_probe')) {
+            private_tree_fail('generated fieldtype JS must load on built-in server: ' . $fieldJsStatus, $errors);
+        }
+        [$tempLeakStatus, $tempLeakBody] = private_tree_http('http://127.0.0.1:' . $port . '/temp/upload-probe.json');
+        if ($tempLeakStatus !== 403 || $tempLeakBody !== "Forbidden\n") {
+            private_tree_fail('other temp files must stay forbidden on built-in server: ' . $tempLeakStatus, $errors);
+        }
+        file_put_contents($tempDir . '/upload-probe.json', '{"leak":true}');
+        [$tempLeakStatus2, $tempLeakBody2] = private_tree_http('http://127.0.0.1:' . $port . '/temp/upload-probe.json');
+        @unlink($tempDir . '/upload-probe.json');
+        if ($tempLeakStatus2 !== 403 || $tempLeakBody2 !== "Forbidden\n") {
+            private_tree_fail('existing temp files other than fieldtypes must stay forbidden: ' . $tempLeakStatus2, $errors);
+        }
+        [$backupStatus, $backupBody] = private_tree_http('http://127.0.0.1:' . $port . '/backups/pre-update-demo/evil.php');
+        if ($backupStatus !== 403 || $backupBody !== "Forbidden\n") {
+            private_tree_fail('backups must stay forbidden on built-in server: ' . $backupStatus, $errors);
+        }
+        @unlink($fieldCss);
+        @unlink($fieldJs);
 
         [$settingsStatus, $settingsBody] = private_tree_http('http://127.0.0.1:' . $port . '/settings/hosting.json');
         if ($settingsStatus !== 403 || $settingsBody !== "Forbidden\n") {

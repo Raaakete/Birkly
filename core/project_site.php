@@ -877,6 +877,15 @@ function birkly_request_path_escapes_root(string $uri): bool
     return birkly_resolve_request_path($uri)['escaped_root'];
 }
 
+/**
+ * Generated entry-editor fieldtype bundles (admin_templates.php) live under temp/
+ * but must load in the browser on every SAPI, including the built-in server.
+ */
+function birkly_is_public_temp_fieldtype_asset_uri(string $path): bool
+{
+    return preg_match('#^/temp/fieldtypes-[a-f0-9]+(-\d+)?\.(css|js)$#i', $path) === 1;
+}
+
 function birkly_is_private_tree_uri(string $uri): bool
 {
     if (birkly_request_path_escapes_root($uri)) {
@@ -884,6 +893,9 @@ function birkly_is_private_tree_uri(string $uri): bool
     }
     $path = birkly_normalize_request_path($uri);
     if (preg_match('#^/scripts/commerce-import-sync\.php$#i', $path) === 1) {
+        return false;
+    }
+    if (birkly_is_public_temp_fieldtype_asset_uri($path)) {
         return false;
     }
 
