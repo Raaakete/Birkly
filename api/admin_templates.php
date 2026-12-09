@@ -529,6 +529,25 @@ function birkly_admin_entry_slug_sidebar_state(array $entry): bool
     return birkly_auto_slug_checked($slug, $title, $id !== '' ? $id : null, $isNew);
 }
 
+function birkly_admin_entry_public_permalink_template(string $collectionSlug): ?string
+{
+    if ($collectionSlug === '') {
+        return null;
+    }
+    require_once __DIR__ . '/../core/project_site.php';
+    $postFile = birkly_public_site_path() . '/post.html';
+    if (!is_file($postFile)) {
+        return null;
+    }
+    $html = (string) file_get_contents($postFile);
+    if (stripos($html, 'collection=') === false) {
+        return null;
+    }
+    $prefix = birkly_public_site_url_prefix();
+
+    return $prefix . '/post.html?collection=' . rawurlencode($collectionSlug) . '&slug={slug}';
+}
+
 function birkly_admin_entry_sidebar_context(array $collection, ?string $entryId = null, bool $isSubEntry = false): array
 {
     $siteUrl = '';
@@ -548,6 +567,8 @@ function birkly_admin_entry_sidebar_context(array $collection, ?string $entryId 
         $discoverySeoUrl = birkly_seo_entry_discovery_link($collectionSlug, (string) $entryId);
     }
 
+    $publicPermalinkTemplate = birkly_admin_entry_public_permalink_template($collectionSlug);
+
     return [
         'site_url' => $siteUrl,
         'collection_slug' => $collectionSlug,
@@ -555,6 +576,7 @@ function birkly_admin_entry_sidebar_context(array $collection, ?string $entryId 
         'entry_id' => (string) ($entryId ?? ''),
         'is_sub_entry' => $isSubEntry,
         'discovery_seo_url' => $discoverySeoUrl,
+        'public_permalink_template' => $publicPermalinkTemplate,
     ];
 }
 
@@ -589,24 +611,9 @@ function birkly_admin_normalize_field_types(array $data): array
  */
 function birkly_admin_drop_system_duplicate_fields(array $fields): array
 {
-    $publishStates = ['draft', 'published', 'unpublished', 'scheduled', 'pending_review'];
-    $kept = [];
-    foreach ($fields as $field) {
-        $name = strtolower((string) ($field['name'] ?? ''));
-        $type = (string) ($field['type'] ?? '');
-        if ($name === 'slug' && $type === 'text') {
-            continue;
-        }
-        if ($name === 'status' && $type === 'select') {
-            $values = array_map(static fn ($o) => strtolower((string) (is_array($o) ? ($o['value'] ?? '') : $o)), (array) ($field['options'] ?? []));
-            if (array_diff($values, $publishStates) === []) {
-                continue;
-            }
-        }
-        $kept[] = $field;
-    }
+    require_once __DIR__ . '/../core/collection_schema.php';
 
-    return $kept;
+    return birkly_collection_schema_drop_system_duplicate_fields($fields);
 }
 
 function getCollectionEditorData() {

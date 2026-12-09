@@ -221,9 +221,25 @@
         return (config.saveLabels && config.saveLabels[key]) || fallback;
     }
 
-    function updateSavedEntryBreadcrumb(form) {
-        const titleInput = form ? form.querySelector('[name="title"]') : null;
-        const title = titleInput ? String(titleInput.value || '').trim() : '';
+    function readEntryTitleFromForm(form) {
+        if (!form) {
+            return '';
+        }
+        const titleInput = form.querySelector('[name="title"]');
+        if (titleInput && String(titleInput.value || '').trim() !== '') {
+            return String(titleInput.value).trim();
+        }
+        const localized = form.querySelector('[name^="en["][name$="[title]"], [name="en[title]"]');
+        if (localized && String(localized.value || '').trim() !== '') {
+            return String(localized.value).trim();
+        }
+        return '';
+    }
+
+    function updateSavedEntryBreadcrumb(form, options) {
+        const opts = options || {};
+        const fromResponse = opts.title ? String(opts.title).trim() : '';
+        const title = fromResponse || readEntryTitleFromForm(form);
         const label = title || saveLabel('untitled', 'Untitled');
         document.querySelectorAll('.breadcrumbs .current, #admin-topbar-breadcrumbs .current').forEach((el) => {
             el.textContent = label;
@@ -1738,7 +1754,9 @@
                         if (isNewRegularEntry) {
                             updateEntryEditorUrl(savedEntryId);
                         }
-                        updateSavedEntryBreadcrumb(form);
+                        updateSavedEntryBreadcrumb(form, {
+                            title: data.data && data.data.title ? data.data.title : '',
+                        });
 
                         document.dispatchEvent(new CustomEvent('entry:saved', {
                             detail: {

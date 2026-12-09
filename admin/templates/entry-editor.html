@@ -439,7 +439,7 @@ $formAction = $isSubEntry ? '/api/sub_entries.php' : '/api/admin_entries.php?act
 
                     <div class="tab-content">
                         <div class="tab-pane active" id="general-tab">
-                                <div class="permalink-preview" id="permalink-preview">
+                                <div class="permalink-preview" id="permalink-preview"<?= empty($sidebar['public_permalink_template']) ? ' hidden' : '' ?>>
                                     <div class="permalink-preview-label"><?= __('admin.entry_editor_permalink_preview') ?></div>
                                     <div class="permalink-preview-url">
                                         <code id="permalink-preview-url">/</code>

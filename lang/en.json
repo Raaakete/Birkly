@@ -1974,6 +1974,7 @@
         "install_now": "Install now",
         "install_plugin": "Install plugin",
         "install_plugin_success": "Plugin installed successfully",
+        "marketplace_install_success_named": "{{name}} installed",
         "install_site_pack": "Install site pack",
         "install_with_license": "Install with license",
         "installation_date": "Installed",

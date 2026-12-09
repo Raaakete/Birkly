@@ -27,6 +27,10 @@ $graph = !empty($_GET['graph']);
 $meta = birkly_ai_presence_load_meta();
 $published = birkly_ai_presence_load_published();
 if (!birkly_ai_presence_is_publicly_live($published, $meta)) {
+    if ($view === 'summary') {
+        echo json_encode(['status' => 'ok', 'data' => null], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     http_response_code(404);
     echo json_encode(['status' => 'error', 'message' => birkly_ai_presence_not_published_reason($published, $meta)]);
     exit;

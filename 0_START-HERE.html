@@ -432,7 +432,7 @@
                             <p class="windows-easy">Use <code>install-php.ps1</code> first (step&nbsp;1). Optional GUI installer: <a href="https://laragon.org/download/" target="_blank" rel="noopener">Laragon</a>. On Windows&nbsp;11 you may also try <code>winget install PHP.PHP.8.3</code> if <code>winget</code> is available — then open a new terminal.</p>
                             <p class="windows-easy">The one-liner on php.net often fails (wrong PHP version, security policy, or PATH). The Birkly installer script is the supported path.</p>
                             <p class="linux-easy">Optional: your distro package manager (e.g. <code>sudo apt install php php-mbstring php-curl</code>).</p>
-                            <p>Birkly needs PHP <strong>8.0+</strong> with <code>json</code>, <code>mbstring</code>, <code>curl</code>, and <code>openssl</code>.</p>
+                            <p>Birkly needs PHP <strong>8.1+</strong> with <code>json</code>, <code>mbstring</code>, <code>curl</code>, and <code>openssl</code>.</p>
                         </div>
                     </details>
                 </div>
@@ -501,7 +501,7 @@
                 <div class="step">
                     <div class="step-head"><span class="step-num">2</span><h4>Permissions &amp; PHP</h4></div>
                     <p>Make these folders writable by the web server: <code>content/</code>, <code>media/</code>, <code>users/</code>, <code>settings/</code>, <code>logs/</code>.</p>
-                    <p>PHP 8.0+ required. Apache installs can use the included <code>.htaccess</code> for routing.</p>
+                    <p>PHP 8.1+ required. Apache installs can use the included <code>.htaccess</code> for routing.</p>
                     <div id="cloud-probe" class="probe pending">Checking server environment…</div>
                 </div>
 
@@ -788,7 +788,7 @@
             } else if (!extOk) {
                 el.textContent = 'Missing PHP extensions. Enable json, mbstring, curl, and openssl, then refresh.';
             } else {
-                el.textContent = 'Environment check failed. Confirm PHP 8+ (see Advanced in step 1), then refresh.';
+                el.textContent = 'Environment check failed. Confirm PHP 8.1+ (see Advanced in step 1), then refresh.';
             }
             return false;
         }

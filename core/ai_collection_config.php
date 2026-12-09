@@ -403,6 +403,11 @@ function birkly_ai_merge_collection_config(array &$collection, array $actionData
         if ($fieldTypeError !== null) {
             return $fieldTypeError;
         }
+        require_once __DIR__ . '/collection_schema.php';
+        $reservedError = birkly_validate_collection_schema_field_names($actionData['fields']);
+        if ($reservedError !== null) {
+            return $reservedError;
+        }
     }
 
     birkly_ai_apply_entry_method_config($collection, $actionData, $existing);

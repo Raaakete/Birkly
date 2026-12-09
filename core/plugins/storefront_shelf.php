@@ -208,6 +208,22 @@ function birkly_get_site_client_config(): array
         birkly_public_load_active_plugins();
     }
 
+    static $agentGuideFilterRegistered = false;
+    if (!$agentGuideFilterRegistered && function_exists('add_filter')) {
+        require_once dirname(__DIR__) . '/ai_presence.php';
+        add_filter('birkly_site_client_config', static function (array $config): array {
+            $published = birkly_ai_presence_load_published();
+            $meta = birkly_ai_presence_load_meta();
+
+            return array_merge($config, [
+                'agent_guide' => [
+                    'published' => birkly_ai_presence_is_publicly_live($published, $meta),
+                ],
+            ]);
+        });
+        $agentGuideFilterRegistered = true;
+    }
+
     $config = [];
     if (function_exists('apply_filters')) {
         $filtered = apply_filters('birkly_site_client_config', $config);

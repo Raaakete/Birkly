@@ -488,6 +488,12 @@ try {
     
     // Validate field names before anything is written, so a rejected save leaves the collection untouched.
     if (is_array($fields)) {
+        require_once __DIR__ . '/../core/collection_schema.php';
+        require_once __DIR__ . '/../core/entry_slug.php';
+        $schemaError = birkly_validate_collection_schema_field_names($fields);
+        if ($schemaError !== null) {
+            throw new Exception($schemaError);
+        }
         $reservedNames = array_flip(array_map('strtolower', birkly_entry_reserved_field_names()));
         foreach ($fields as $fieldData) {
             if (!is_array($fieldData) || empty($fieldData['name']) || empty($fieldData['type'])) {

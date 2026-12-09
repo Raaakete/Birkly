@@ -324,6 +324,18 @@
         </div>
         <div class="modal-body">
             <p id="marketplace-install-summary" class="form-help"></p>
+            <div id="marketplace-install-flow-extras" class="u-stack-3" hidden>
+                <ul id="marketplace-install-capability-summary" class="u-text-sm u-m-0 u-pl-4"></ul>
+                <details id="marketplace-install-capability-details" class="u-text-sm">
+                    <summary>Show details</summary>
+                    <div id="marketplace-install-capability-raw" class="prose u-mt-2"></div>
+                </details>
+                <p id="marketplace-install-alpha-notice" class="form-help u-m-0" hidden></p>
+            </div>
+            <div id="marketplace-install-success-panel" class="callout callout-success u-stack-2" hidden>
+                <p id="marketplace-install-success-message" class="u-m-0"></p>
+                <button type="button" class="button is-main is-small" id="marketplace-install-activate-btn" data-plugin-action="activate-after-install" hidden>{translate 'admin.activate'}</button>
+            </div>
             <div class="form-group" id="marketplace-license-group">
                 <label for="marketplace-license-key">{translate 'admin.license_key'}</label>
                 <input type="text" id="marketplace-license-key" class="input" placeholder="BIRKLY-…" autocomplete="off">

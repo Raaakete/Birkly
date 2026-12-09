@@ -583,6 +583,10 @@ function birkly_ops_extract_starter_zip(string $zipPath, string $projectRoot, ar
                 $errors[] = 'Cannot write ' . $dest;
                 continue;
             }
+            if (str_ends_with($relative, 'schema.json')) {
+                require_once __DIR__ . '/collection_schema.php';
+                birkly_sanitize_starter_collection_schema_file($dest);
+            }
             $slug = explode('/', $relative, 2)[0];
             $installed[$slug] = true;
             $writtenPaths[] = $relativeName;

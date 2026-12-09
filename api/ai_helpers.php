@@ -2333,23 +2333,23 @@ function generateSystemContext($aiUser) {
  * Get role by ID or name from settings/roles.json
  */
 function getRoleByIdOrName($roleIdOrName) {
-    $storage = new Storage('../settings');
-    $roles = $storage->read('roles.json') ?: [];
-    
+    require_once __DIR__ . '/../core/roles.php';
+    $roles = birkly_ensure_default_roles();
+
     // First try to find by ID
     foreach ($roles as $role) {
         if (isset($role['id']) && $role['id'] === $roleIdOrName) {
             return $role;
         }
     }
-    
+
     // Then try to find by name (for backward compatibility)
     foreach ($roles as $role) {
         if (isset($role['name']) && $role['name'] === $roleIdOrName) {
             return $role;
         }
     }
-    
+
     return null;
 }
 
@@ -2810,11 +2810,9 @@ function getPermissionsForRole($roleIdOrName) {
     
     if ($role && isset($role['permissions'])) {
         // Convert resource-based permissions to flat list
-        $permissions = convertRolePermissionsToFlatList($role['permissions']);
-        error_log("AI Permissions: Role '{$roleIdOrName}' found in roles.json, permissions: " . json_encode($permissions));
-        return $permissions;
+        return convertRolePermissionsToFlatList($role['permissions']);
     }
-    
+
     // Fallback to legacy hardcoded roles for backward compatibility
     $legacyRoles = [
         'admin' => ['*'], // All permissions
@@ -2826,9 +2824,7 @@ function getPermissionsForRole($roleIdOrName) {
         ],
         'viewer' => ['read', 'read_media']
     ];
-    
-    $permissions = $legacyRoles[$roleIdOrName] ?? [];
-    error_log("AI Permissions: Role '{$roleIdOrName}' using legacy fallback, permissions: " . json_encode($permissions));
-    return $permissions;
+
+    return $legacyRoles[$roleIdOrName] ?? [];
 }
 

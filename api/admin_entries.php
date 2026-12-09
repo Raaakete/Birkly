@@ -850,6 +850,26 @@ function saveEntry() {
         $entryOutput = apply_filters('before_entry_save', $entryOutput, $collectionSlug);
     }
 
+    if ($multilanguageEnabled && !empty($multilanguageLanguages)) {
+        require_once __DIR__ . '/../core/entry_multilang.php';
+        $entryOutput['title'] = birkly_entry_resolve_top_level_title(
+            $entryOutput,
+            $entryData,
+            $multilanguageLanguages,
+            $entryId,
+            is_array($entry) ? $entry : null
+        );
+    }
+
+    // Built-in status must stay at the entry root even when a legacy schema field used the same name.
+    if (array_key_exists('status', $entryData)) {
+        $canonicalStatus = (string) $entryData['status'];
+        if ($canonicalStatus === 'draft') {
+            $canonicalStatus = 'unpublished';
+        }
+        $entryOutput['status'] = $canonicalStatus;
+    }
+
     $entryOutput = birkly_strip_non_persisting_entry_fields(
         $entryOutput,
         $fields,
@@ -1071,6 +1091,7 @@ function saveEntry() {
             'status' => 'ok',
             'data' => [
                 'id' => $entryId,
+                'title' => (string) ($entryOutput['title'] ?? ''),
                 'message' => 'Entry saved successfully'
             ]
         ];

@@ -81,4 +81,11 @@ php tests/admin_ui_languages_test.php
 echo "==> Admin locale audit"
 php scripts/i18n-audit.php --selectable --strict-quality
 
+echo "==> First-hour UX regression tests"
+php tests/collection_schema_reserved_test.php
+php tests/entry_multilang_status_persist_test.php
+php tests/plugin_user_management_activate_test.php
+php tests/marsk_starter_schema_test.php
+php tests/marsk_starter_blog_list_ssr_test.php
+
 echo "ci-check: PASS"

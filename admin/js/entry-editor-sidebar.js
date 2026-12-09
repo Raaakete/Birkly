@@ -65,6 +65,9 @@
 
     function buildPermalink() {
         const slug = getSlugValue() || 'your-slug';
+        if (config.public_permalink_template) {
+            return String(config.public_permalink_template).replace('{slug}', slug);
+        }
         const collection = config.collection_slug || 'collection';
         const siteUrl = (config.site_url || '').replace(/\/$/, '');
         const path = '/' + collection + '/' + slug;

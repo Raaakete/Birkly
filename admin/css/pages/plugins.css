@@ -19,6 +19,13 @@
 
 .plugins-page { min-width: 0; }
 
+/* `hidden` on .form-group must win over .form-group { display: flex } */
+#marketplace-install-modal #marketplace-license-group[hidden],
+#marketplace-install-modal #marketplace-install-flow-extras[hidden],
+#marketplace-install-modal #marketplace-install-success-panel[hidden] {
+  display: none !important;
+}
+
 .plugins-page > .tabs-v2-root { margin-block-end: var(--s-6); }
 
 /* ============================================
