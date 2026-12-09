@@ -98,6 +98,37 @@ function is_resource_protected($resource) {
 }
 
 /**
+ * Normalize plugin.json capabilities to a list of capability names.
+ *
+ * @param array<mixed> $capabilities Map of name => metadata, or a list of names.
+ * @return list<string>
+ */
+function birkly_normalize_plugin_capability_names(array $capabilities): array
+{
+    if ($capabilities === []) {
+        return [];
+    }
+
+    $isList = array_keys($capabilities) === range(0, count($capabilities) - 1);
+    $names = [];
+    if ($isList) {
+        foreach ($capabilities as $cap) {
+            if (is_string($cap) && $cap !== '') {
+                $names[] = $cap;
+            }
+        }
+    } else {
+        foreach ($capabilities as $key => $value) {
+            if (is_string($key) && $key !== '') {
+                $names[] = $key;
+            }
+        }
+    }
+
+    return array_values(array_unique($names));
+}
+
+/**
  * Get all capabilities declared by a plugin
  * 
  * @param string $plugin_id Plugin identifier
@@ -112,6 +143,14 @@ function get_plugin_declared_capabilities($plugin_id) {
     
     $plugin = $birkly_plugins[$plugin_id];
     return $plugin['capabilities'] ?? [];
+}
+
+/**
+ * @return list<string>
+ */
+function get_plugin_declared_capability_names(string $plugin_id): array
+{
+    return birkly_normalize_plugin_capability_names(get_plugin_declared_capabilities($plugin_id));
 }
 
 /**

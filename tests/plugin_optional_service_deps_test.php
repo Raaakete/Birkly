@@ -83,11 +83,11 @@ $GLOBALS['birkly_plugins'] = [
 ];
 
 $health = birkly_plugin_health_check('user_management');
-if (($health['status'] ?? '') === 'error') {
-    $errors[] = 'user_management without commerce should not be error status';
+if (($health['level'] ?? '') !== 'ok') {
+    $errors[] = 'optional missing services should not show owner health level';
 }
-if (!in_array($health['status'] ?? '', ['healthy', 'warning'], true)) {
-    $errors[] = 'unexpected health status: ' . ($health['status'] ?? '');
+if (($health['status'] ?? '') !== 'healthy') {
+    $errors[] = 'user_management without commerce should be healthy status';
 }
 
 @unlink($fixtureDir . '/plugin.json');
