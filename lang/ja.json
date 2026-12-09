@@ -1937,6 +1937,7 @@
         "install_now": "今すぐインストール",
         "install_plugin": "プラグインのインストール",
         "install_plugin_success": "プラグインが正常にインストールされました",
+        "marketplace_install_success_named": "{{name}} をインストールしました",
         "install_site_pack": "サイトパックをインストールする",
         "install_with_license": "ライセンスを使用してインストールする",
         "installation_date": "設置日",
