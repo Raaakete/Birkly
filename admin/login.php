@@ -45,13 +45,14 @@ if (isset($_SESSION['user'])) {
 
     if (in_array($currentRole, $allowedAdminRoles, true)) {
         $redirect = trim((string) ($_GET['redirect'] ?? ''));
-        if ($redirect !== '' && birkly_login_redirect_is_safe($redirect)) {
+        $location = $redirect !== '' ? birkly_login_redirect_location($redirect) : null;
+        if ($location !== null) {
             if (ob_get_level() > 0) {
                 ob_clean();
             }
             if (!headers_sent()) {
                 http_response_code(302);
-                header('Location: ' . $redirect);
+                header('Location: ' . $location);
             }
             exit;
         }
@@ -161,14 +162,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // No per-user 2FA verification required — proceed with normal login
             // Redirect to dashboard or original page
             // Use absolute path to ensure correct routing
-            $redirect = $_GET['redirect'] ?? birkly_admin_url('dashboard');
-            if ($redirect !== '' && !birkly_login_redirect_is_safe($redirect)) {
-                $redirect = birkly_admin_url('dashboard');
-            }
-            // If redirect is relative, make it absolute under the install base
-            if (!preg_match('/^https?:\/\//', $redirect) && !str_starts_with($redirect, '/')) {
-                $redirect = birkly_url('/admin/' . ltrim($redirect, '/'));
-            }
+            $redirectInput = trim((string) ($_GET['redirect'] ?? ''));
+            $redirect = $redirectInput !== ''
+                ? (birkly_login_redirect_location($redirectInput) ?? birkly_admin_url('dashboard'))
+                : birkly_admin_url('dashboard');
             // CRITICAL: Clear ALL output buffers before redirect
             // We need to end all buffers to prevent any output from being sent
             while (ob_get_level() > 0) {

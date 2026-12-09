@@ -2824,7 +2824,7 @@
         "updates_js_checking": "Buscando actualizaciones...",
         "undo_last_update": "Deshacer la última actualización",
         "redo_last_undo": "Restaurar antes del deshacer",
-        "updates_js_confirm_undo_last_update": "¿Deshacer la última actualización del CMS y restaurar el sitio como estaba el {date}? Se perderán contenidos, usuarios, ajustes y archivos del proyecto modificados después de esa actualización. Las subidas de medios no se restauran.",
+        "updates_js_confirm_undo_last_update": "¿Deshacer la última actualización del CMS y restaurar el sitio como estaba el {date}? Se perderán contenidos, usuarios, ajustes, archivos del proyecto y plugins instalados después de esa actualización. Las subidas de medios no se restauran.",
         "updates_js_undo_last_update_success": "Deshacer completado. Recargue la página si se le indica.",
         "updates_js_undo_not_available": "Deshacer no está disponible para esta actualización: {reason}",
         "updates_js_redo_undo_confirm": "¿Restaurar el sitio como estaba justo antes de deshacer?",

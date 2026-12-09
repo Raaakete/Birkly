@@ -2926,7 +2926,7 @@
         "updates_js_checking": "Checking for updates...",
         "undo_last_update": "Undo last update",
         "redo_last_undo": "Redo undo",
-        "updates_js_confirm_undo_last_update": "Undo the last CMS update and restore the site as it was on {date}? Content, users, settings, and project files changed after that update will be lost. Media uploads are not restored.",
+        "updates_js_confirm_undo_last_update": "Undo the last CMS update and restore the site as it was on {date}? Content, users, settings, project files, and plugins installed after that update will be lost. Media uploads are not restored.",
         "updates_js_undo_last_update_success": "Undo completed. Reload the page if prompted.",
         "updates_js_undo_not_available": "Undo is not available for this update: {reason}",
         "updates_js_redo_undo_confirm": "Restore the site to how it was immediately before you ran Undo?",

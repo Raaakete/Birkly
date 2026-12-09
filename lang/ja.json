@@ -2826,7 +2826,7 @@
         "updates_js_checking": "アップデートをチェックしています...",
         "undo_last_update": "直前のアップデートを元に戻す",
         "redo_last_undo": "元に戻す前の状態に復元",
-        "updates_js_confirm_undo_last_update": "直近のCMSアップデートを元に戻し、{date} 時点のサイト状態に戻しますか？そのアップデート後に変更したコンテンツ、ユーザー、設定、プロジェクトファイルは失われます。メディアのアップロードは復元されません。",
+        "updates_js_confirm_undo_last_update": "直近のCMSアップデートを元に戻し、{date} 時点のサイト状態に戻しますか？そのアップデート後に変更したコンテンツ、ユーザー、設定、プロジェクトファイル、およびその後にインストールしたプラグインは失われます。メディアのアップロードは復元されません。",
         "updates_js_undo_last_update_success": "元に戻しました。案内があればページを再読み込みしてください。",
         "updates_js_undo_not_available": "このアップデートでは元に戻せません：{reason}",
         "updates_js_redo_undo_confirm": "元に戻す直前のサイト状態に復元しますか？",

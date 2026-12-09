@@ -9,20 +9,38 @@ $_SERVER['HTTPS'] = 'off';
 
 $failures = 0;
 
-function assert_redirect(string $name, string $url, bool $expected): void
+function assert_redirect(string $name, string $url, bool $expectedAllow): void
 {
     global $failures;
-    $ok = birkly_login_redirect_is_safe($url) === $expected;
+    $safe = birkly_login_redirect_is_safe($url);
+    $location = birkly_login_redirect_location($url);
+    $ok = $safe === $expectedAllow;
+    if ($expectedAllow) {
+        $ok = $ok && $location !== null && !str_starts_with($url, '//');
+    } else {
+        $ok = $ok && $location === null;
+    }
     echo $name . ': ' . ($ok ? 'PASS' : 'FAIL') . "\n";
     if (!$ok) {
         $failures++;
     }
 }
 
-assert_redirect('admin plugins tab is allowed', '/admin/index.php?page=plugins&tab=installed', true);
-assert_redirect('admin dashboard path is allowed', '/admin/index.php?page=dashboard', true);
-assert_redirect('external redirect blocked', 'https://evil.test/admin/index.php?page=dashboard', false);
-assert_redirect('open redirect blocked', 'https://cms.example.test/evil', false);
-assert_redirect('oauth authorize allowed', '/oauth/authorize?client_id=x', true);
+$cases = [
+    ['plugins tab', '/admin/index.php?page=plugins&tab=installed', true],
+    ['oauth authorize', '/oauth/authorize?x=1', true],
+    ['protocol-relative admin', '//evil.com/admin/index.php', false],
+    ['protocol-relative oauth', '//evil.com/oauth/authorize', false],
+    ['slash-backslash path', '/\evil.com/admin/', false],
+    ['admin in query only', '/x?/admin/index.php', false],
+    ['admin in foreign query param', '/api/x.php?r=/admin/index.php', false],
+    ['admin path traversal', '/admin/../../evil', false],
+    ['https foreign admin', 'https://evil.com/admin/', false],
+    ['http foreign oauth', 'http://evil.com/oauth/authorize', false],
+];
+
+foreach ($cases as [$label, $url, $allow]) {
+    assert_redirect($label, $url, $allow);
+}
 
 exit($failures === 0 ? 0 : 1);
