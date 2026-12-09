@@ -861,14 +861,8 @@ function saveEntry() {
         );
     }
 
-    // Built-in status must stay at the entry root even when a legacy schema field used the same name.
-    if (array_key_exists('status', $entryData)) {
-        $canonicalStatus = (string) $entryData['status'];
-        if ($canonicalStatus === 'draft') {
-            $canonicalStatus = 'unpublished';
-        }
-        $entryOutput['status'] = $canonicalStatus;
-    }
+    require_once __DIR__ . '/../core/entry_legacy_status.php';
+    $entryOutput = birkly_entry_backfill_root_status_from_post($entryOutput, $entryData);
 
     $entryOutput = birkly_strip_non_persisting_entry_fields(
         $entryOutput,

@@ -543,9 +543,14 @@ function birkly_admin_entry_public_permalink_template(string $collectionSlug): ?
     if (stripos($html, 'collection=') === false) {
         return null;
     }
-    $prefix = birkly_public_site_url_prefix();
+    $query = '/post.html?collection=' . rawurlencode($collectionSlug) . '&slug={slug}';
+    require_once __DIR__ . '/../core/hosting.php';
+    $hosting = function_exists('birkly_hosting_load') ? birkly_hosting_load() : [];
+    if (($hosting['public_site_mode'] ?? '') === 'project') {
+        return $query;
+    }
 
-    return $prefix . '/post.html?collection=' . rawurlencode($collectionSlug) . '&slug={slug}';
+    return birkly_public_site_url_prefix() . $query;
 }
 
 function birkly_admin_entry_sidebar_context(array $collection, ?string $entryId = null, bool $isSubEntry = false): array
@@ -3710,6 +3715,8 @@ function getPluginsData() {
             'enter_license_key' => __('admin.enter_license_key'),
             'confirm_free_install' => __('admin.confirm_free_install'),
             'install_success' => __('admin.install_plugin_success'),
+            'marketplace_install_success_named' => __('admin.marketplace_install_success_named'),
+            'activate_plugin' => __('admin.activate_plugin'),
             'manual_install_unavailable' => __('admin.manual_install_unavailable'),
             'loading_marketplace' => __('admin.loading_marketplace'),
             'marketplace_type_plugin' => __('admin.marketplace_type_plugin'),

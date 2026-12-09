@@ -183,7 +183,9 @@ function birkly_hosting_dispatch(string $uri): bool
             $clean = birkly_hosting_clean_public_url($uri);
             $publicBase = birkly_hosting_public_base_url();
             if ($clean !== $uri && $publicBase !== '') {
-                header('Location: ' . rtrim($publicBase, '/') . ($clean === '/' ? '/' : $clean), true, 301);
+                require_once __DIR__ . '/hosting_urls.php';
+                $target = rtrim($publicBase, '/') . ($clean === '/' ? '/' : $clean);
+                header('Location: ' . birkly_hosting_redirect_with_request_query($target), true, 301);
                 exit;
             }
         }

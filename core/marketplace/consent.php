@@ -321,6 +321,8 @@ function birkly_marketplace_install_permissions(string $slug, string $version = 
     }
 
     $permissionsManifest = birkly_marketplace_normalize_permissions_manifest($manifest);
+    $pluginJson = birkly_marketplace_fetch_plugin_json_for_permissions($slug, $targetVersion, $releases);
+    $permissionsManifest = birkly_marketplace_attach_capability_summaries($permissionsManifest, $pluginJson);
 
     return [
         'ok' => true,
@@ -342,6 +344,97 @@ function birkly_marketplace_permissions_manifest_from_plugin_json(array $pluginJ
         'hooks' => $pluginJson['hooks'] ?? [],
         'data_access' => $pluginJson['data_access'] ?? [],
     ]);
+}
+
+/**
+ * Load plugin.json from a release artifact for install summaries (best effort).
+ */
+function birkly_marketplace_fetch_plugin_json_for_permissions(
+    string $slug,
+    string $version,
+    array $releases
+): ?array {
+    $slug = trim($slug);
+    $version = trim($version);
+    if ($slug === '' || $version === '') {
+        return null;
+    }
+
+    require_once __DIR__ . '/../marketplace.php';
+
+    $releaseInfo = birkly_marketplace_release_download($slug, $version);
+    if (empty($releaseInfo['ok']) || empty($releaseInfo['download_url'])) {
+        return null;
+    }
+
+    $download = birkly_marketplace_download_artifact(
+        (string) $releaseInfo['download_url'],
+        $releaseInfo['checksum_sha256'] ?? null
+    );
+    if (empty($download['ok']) || empty($download['path'])) {
+        return null;
+    }
+
+    $preview = birkly_marketplace_preview_zip_capabilities((string) $download['path']);
+    @unlink((string) $download['path']);
+    if (empty($preview['ok']) || !is_array($preview['plugin_json'] ?? null)) {
+        return null;
+    }
+
+    return $preview['plugin_json'];
+}
+
+/**
+ * @param array{permissions?:array,hooks?:array,data_access?:array,capability_summaries?:array} $manifest
+ * @return array{permissions:array,hooks:array,data_access:array,capability_summaries?:array}
+ */
+function birkly_marketplace_attach_capability_summaries(array $manifest, ?array $pluginJson): array
+{
+    if (!is_array($pluginJson)) {
+        return $manifest;
+    }
+
+    $capabilities = is_array($pluginJson['capabilities'] ?? null) ? $pluginJson['capabilities'] : [];
+    $optionalServices = [];
+    $services = $pluginJson['dependencies']['services'] ?? [];
+    if (is_array($services)) {
+        foreach ($services as $service) {
+            if (!is_array($service)) {
+                continue;
+            }
+            if (($service['required'] ?? true) === false) {
+                $id = (string) ($service['id'] ?? '');
+                if ($id !== '') {
+                    $optionalServices[$id] = (string) ($service['provided_by'] ?? '');
+                }
+            }
+        }
+    }
+
+    $lines = [];
+    foreach ($manifest['permissions'] ?? [] as $permission) {
+        if (!is_string($permission) || $permission === '') {
+            continue;
+        }
+        $description = '';
+        if (isset($capabilities[$permission]) && is_array($capabilities[$permission])) {
+            $description = trim((string) ($capabilities[$permission]['description'] ?? ''));
+        }
+        if ($description === '') {
+            continue;
+        }
+        if (isset($optionalServices['commerce_shelf'])
+            && ($permission === 'access_commerce_shelf' || $permission === 'access_payment_shelf')) {
+            $description .= ' (only if Commerce is installed)';
+        }
+        $lines[] = $description;
+    }
+
+    if ($lines !== []) {
+        $manifest['capability_summaries'] = array_values(array_unique($lines));
+    }
+
+    return $manifest;
 }
 
 /**

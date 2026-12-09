@@ -87,5 +87,8 @@ php tests/entry_multilang_status_persist_test.php
 php tests/plugin_user_management_activate_test.php
 php tests/marsk_starter_schema_test.php
 php tests/marsk_starter_blog_list_ssr_test.php
+php tests/entry_scheduled_status_persist_test.php
+php tests/entry_legacy_status_repair_test.php
+php tests/hosting_project_redirect_query_test.php
 
 echo "ci-check: PASS"

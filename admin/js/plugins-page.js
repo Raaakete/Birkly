@@ -265,7 +265,8 @@
                     action === 'accept-prerelease-ack' ||
                     action === 'open-settings' ||
                     action === 'close-settings-modal' ||
-                    action === 'save-settings'
+                    action === 'save-settings' ||
+                    action === 'activate-after-install'
                 ) {
                     handlePluginAction(el);
                 }
@@ -728,6 +729,63 @@
             installBtn.hidden = false;
             installBtn.disabled = false;
         }
+        var errPanel = document.getElementById('marketplace-install-error-panel');
+        if (errPanel) {
+            errPanel.hidden = true;
+        }
+    }
+
+    function clearInstallErrorInModal() {
+        var errPanel = document.getElementById('marketplace-install-error-panel');
+        if (errPanel) {
+            errPanel.hidden = true;
+        }
+    }
+
+    function showInstallErrorInModal(message) {
+        var errPanel = document.getElementById('marketplace-install-error-panel');
+        var errMsg = document.getElementById('marketplace-install-error-message');
+        var success = document.getElementById('marketplace-install-success-panel');
+        if (success) {
+            success.hidden = true;
+        }
+        if (errPanel && errMsg) {
+            errMsg.textContent = message || t('install_failed', 'Install failed');
+            errPanel.hidden = false;
+        }
+        var installBtn = document.getElementById('marketplace-install-btn');
+        if (installBtn) {
+            installBtn.disabled = false;
+        }
+        marketplaceInstallBusy = false;
+    }
+
+    function markOfferInstalledInDiscovery(slug, pluginId, version) {
+        if (!slug) {
+            return;
+        }
+        var resolvedVersion = version || '';
+        marketplaceOffersCache.forEach(function (offer) {
+            if ((offer.slug || '') === slug) {
+                offer.install_state = {
+                    installed: true,
+                    plugin_id: pluginId || null,
+                    installed_version: resolvedVersion,
+                    latest_version: offer.latest_version || resolvedVersion,
+                    update_available: false,
+                };
+            }
+        });
+        var offer = findCachedOffer(slug);
+        document.querySelectorAll('.marketplace-offer-card[data-offer-slug]').forEach(function (card) {
+            if (card.getAttribute('data-offer-slug') !== slug) {
+                return;
+            }
+            var actions = card.querySelector('.marketplace-offer-actions');
+            if (actions && offer) {
+                actions.innerHTML = renderOfferActionButtons(offer, true);
+            }
+        });
     }
 
     function plainCapabilityLines(manifest) {
@@ -743,10 +801,10 @@
         }
         var perms = manifest.permissions || [];
         perms.forEach(function (perm) {
-            if (typeof perm === 'string') {
-                lines.push(humanizeCapabilitySlug(perm));
-            } else if (perm && (perm.description || perm.label)) {
+            if (perm && typeof perm === 'object' && (perm.description || perm.label)) {
                 lines.push(String(perm.description || perm.label));
+            } else if (typeof perm === 'string') {
+                lines.push(humanizeCapabilitySlug(perm));
             }
         });
         return lines;
@@ -820,7 +878,13 @@
         var messageEl = document.getElementById('marketplace-install-success-message');
         var activateBtn = document.getElementById('marketplace-install-activate-btn');
         var offer = findCachedOffer(slug) || {};
-        var displayName = title || offer.name || offer.title || slug || pluginId;
+        var flowName = marketplaceInstallFlow && marketplaceInstallFlow.displayName
+            ? marketplaceInstallFlow.displayName
+            : '';
+        var displayName = flowName || title || offer.title || offer.name || slug || pluginId;
+        var installedVersion = (result && result.data && result.data.version) || '';
+        markOfferInstalledInDiscovery(slug, pluginId, installedVersion);
+        clearInstallErrorInModal();
         if (extras) {
             extras.hidden = true;
         }
@@ -954,7 +1018,8 @@
                 });
                 return null;
             } else {
-                throw err;
+                showInstallErrorInModal(marketplaceErrorMessage(err));
+                return null;
             }
         } finally {
             marketplaceInstallBusy = false;
@@ -986,9 +1051,12 @@
             );
             return installResult;
         }
-        var titleEl = document.getElementById('marketplace-install-title');
-        var modalTitle = titleEl ? titleEl.textContent : '';
-        showInstallSuccessInModal(installResult, slug, modalTitle.replace(/^.*:\s*/, ''));
+        var displayTitle = (marketplaceInstallFlow && marketplaceInstallFlow.displayName) || '';
+        if (!displayTitle) {
+            var offerForTitle = findCachedOffer(slug) || {};
+            displayTitle = offerForTitle.title || offerForTitle.name || slug;
+        }
+        showInstallSuccessInModal(installResult, slug, displayTitle);
         return installResult;
     }
 
@@ -4104,7 +4172,8 @@
             offerTypeEl.value = offerType;
         }
         document.getElementById('marketplace-install-title').textContent =
-            t('install_from_marketplace', 'Install from Hub') + ': ' + title;
+            t('install_from_marketplace', 'Install from Hub') + ': ' + (title || slug);
+        clearInstallErrorInModal();
         document.getElementById('marketplace-install-summary').textContent =
             version ? 'Latest version: v' + version : 'Latest release will be installed.';
         var licenseInput = document.getElementById('marketplace-license-key');
@@ -4164,7 +4233,7 @@
             marketplaceInstallFlow = await prepareMarketplaceInstallFlow(slug, version);
             openMarketplaceInstall(
                 slug,
-                offer.name || slug,
+                offer.title || offer.name || slug,
                 marketplaceInstallFlow.version || version,
                 true,
                 ''
@@ -4183,6 +4252,7 @@
         if (btn) {
             btn.disabled = true;
         }
+        clearInstallErrorInModal();
         try {
             await ensureInstallConsentThenRun(slug, version, licenseKey);
         } catch (err) {
@@ -4226,7 +4296,12 @@
                 });
                 return;
             }
-            showMessage(marketplaceErrorMessage(err), 'error');
+            var installModal = document.getElementById('marketplace-install-modal');
+            if (installModal && installModal.classList.contains('active')) {
+                showInstallErrorInModal(marketplaceErrorMessage(err));
+            } else {
+                showMessage(marketplaceErrorMessage(err), 'error');
+            }
         } finally {
             if (btn) {
                 btn.disabled = false;

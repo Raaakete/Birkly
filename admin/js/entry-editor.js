@@ -244,6 +244,9 @@
         document.querySelectorAll('.breadcrumbs .current, #admin-topbar-breadcrumbs .current').forEach((el) => {
             el.textContent = label;
         });
+        if (window.Birkly && Birkly.BreadcrumbTruncate && typeof Birkly.BreadcrumbTruncate.refresh === 'function') {
+            Birkly.BreadcrumbTruncate.refresh();
+        }
     }
 
     function getPublishButton() {

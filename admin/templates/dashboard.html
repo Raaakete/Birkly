@@ -36,7 +36,7 @@ $isInvitedUser = !empty($onboardingData['invited_user']);
                         <a href="<?= admin_url('content') ?>" class="button is-main is-small u-self-start u-mt-auto"><?= __('admin.go_to_content') ?></a>
                     </div>
                 </div>
-                <div class="card card--sunken onboarding-welcome-ai-highlight" id="onboarding-complete-ai-card">
+                <div class="card card--sunken<?= !$isLocalDev ? ' onboarding-welcome-ai-highlight' : '' ?>" id="onboarding-complete-ai-card">
                     <div class="card-body u-stack-2">
                         <?php if (!$isLocalDev): ?>
                         <span class="badge badge-info onboarding-welcome-ai-badge"><?= __('admin.recommended') ?></span>
