@@ -807,7 +807,12 @@ function birkly_ensure_public_site_path(): void
  */
 function birkly_is_git_metadata_path(string $uri): bool
 {
-    return preg_match('#(^|/)\.git(/|$)#i', rawurldecode($uri)) === 1;
+    if (birkly_request_path_escapes_root($uri)) {
+        return true;
+    }
+    $path = birkly_normalize_request_path($uri);
+
+    return preg_match('#(^|/)\.git(/|$)#i', $path) === 1;
 }
 
 /**
@@ -819,22 +824,64 @@ function birkly_private_tree_names(): array
     return ['core', 'settings', 'users', 'content', 'data', 'private-files', 'cache', 'logs', 'scripts', 'tests'];
 }
 
-function birkly_normalize_request_path(string $uri): string
+/**
+ * @return array{path: string, escaped_root: bool}
+ */
+function birkly_resolve_request_path(string $uri): array
 {
     $path = rawurldecode(str_replace('\\', '/', $uri));
+    if (str_contains($path, "\0")) {
+        return ['path' => '/', 'escaped_root' => true];
+    }
     $path = preg_replace('#/+#', '/', $path) ?? $path;
     if ($path === '') {
-        return '/';
-    }
-    if ($path[0] !== '/') {
-        $path = '/' . $path;
+        return ['path' => '/', 'escaped_root' => false];
     }
 
-    return $path;
+    $absolute = $path[0] === '/';
+    $segments = explode('/', trim($path, '/'));
+    $stack = [];
+    $escapedRoot = false;
+    foreach ($segments as $segment) {
+        if ($segment === '' || $segment === '.') {
+            continue;
+        }
+        if ($segment === '..') {
+            if ($stack === []) {
+                $escapedRoot = true;
+                continue;
+            }
+            array_pop($stack);
+            continue;
+        }
+        $stack[] = $segment;
+    }
+
+    if ($stack === []) {
+        return ['path' => $absolute ? '/' : '', 'escaped_root' => $escapedRoot];
+    }
+
+    return [
+        'path' => ($absolute ? '/' : '') . implode('/', $stack),
+        'escaped_root' => $escapedRoot,
+    ];
+}
+
+function birkly_normalize_request_path(string $uri): string
+{
+    return birkly_resolve_request_path($uri)['path'];
+}
+
+function birkly_request_path_escapes_root(string $uri): bool
+{
+    return birkly_resolve_request_path($uri)['escaped_root'];
 }
 
 function birkly_is_private_tree_uri(string $uri): bool
 {
+    if (birkly_request_path_escapes_root($uri)) {
+        return true;
+    }
     $path = birkly_normalize_request_path($uri);
     if (preg_match('#^/scripts/commerce-import-sync\.php$#i', $path) === 1) {
         return false;

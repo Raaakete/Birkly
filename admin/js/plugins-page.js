@@ -70,6 +70,10 @@
         return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     }
 
+    function canManagePluginLifecycle() {
+        return window.PluginsPageCanManageLifecycle === true;
+    }
+
     function escapeHtml(str) {
         if (str === null || str === undefined) return '';
         return String(str)
@@ -940,6 +944,10 @@
     }
 
     async function executeMarketplaceInstall(slug, version, licenseKey, consentAccepted, packExtras) {
+        if (!canManagePluginLifecycle()) {
+            showMessage(t('plugins_request_failed', 'Forbidden'), 'error');
+            return null;
+        }
         if (marketplaceInstallBusy) {
             return null;
         }
@@ -2841,10 +2849,10 @@
                 ? '<button type="button" class="button is-small is-quiet" data-plugin-action="open-offer" data-offer-slug="' +
                     escapeHtml(offerSlug) + '">' + escapeHtml(t('marketplace', 'Marketplace')) + '</button>'
                 : '') +
-            (hasUpdate
+            (hasUpdate && canManagePluginLifecycle()
                 ? '<button type="button" class="button is-small' + (options.primaryUpdate ? ' is-main' : '') + '" data-plugin-action="upgrade" data-plugin-id="' + escapeHtml(plugin.id) + '">' + escapeHtml(t('update', 'Update')) + '</button>'
                 : '') +
-            (options.hideManage ? '' :
+            (options.hideManage || !canManagePluginLifecycle() ? '' :
                 (plugin.has_settings
                     ? '<button type="button" class="button is-small" data-plugin-action="open-settings" data-plugin-id="' +
                         escapeHtml(plugin.id) + '">' + escapeHtml(t('settings', 'Settings')) + '</button>'
@@ -3626,6 +3634,10 @@
     }
 
     async function togglePlugin(pluginId, activate) {
+        if (!canManagePluginLifecycle()) {
+            showMessage(t('plugins_request_failed', 'Forbidden'), 'error');
+            return;
+        }
         var action = activate ? 'activate' : 'deactivate';
         try {
             var result = await pluginsApi(action, { plugin_id: pluginId });
@@ -3636,6 +3648,10 @@
     }
 
     async function deletePlugin(pluginId) {
+        if (!canManagePluginLifecycle()) {
+            showMessage(t('plugins_request_failed', 'Forbidden'), 'error');
+            return;
+        }
         if (!(await BirklyFeedback.confirm(t('settings_js_confirm_delete_plugin', 'Are you sure you want to delete this plugin? This action cannot be undone.')))) {
             return;
         }
@@ -3688,6 +3704,10 @@
     }
 
     async function upgradePlugin(pluginId) {
+        if (!canManagePluginLifecycle()) {
+            showMessage(t('plugins_request_failed', 'Forbidden'), 'error');
+            return;
+        }
         if (!(await BirklyFeedback.confirm(t('confirm_plugin_update', 'Update this plugin to the latest Hub version?')))) {
             return;
         }

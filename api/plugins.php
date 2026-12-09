@@ -29,6 +29,7 @@ require_once __DIR__ . '/../core/plugins/validation.php';
 require_once __DIR__ . '/../core/plugins/health.php';
 require_once __DIR__ . '/../core/marketplace.php';
 require_once __DIR__ . '/../core/entitlement_helper.php';
+require_once __DIR__ . '/../core/plugin_lifecycle_guard.php';
 
 // Use the PluginStorage class from core/plugins.php
 $storage = new PluginStorage('../settings');
@@ -66,6 +67,10 @@ if ($action === 'admin_scripts') {
 
 // All other actions require manage_plugins permission
 requireAuth('manage_plugins');
+
+if (birkly_plugin_action_requires_manage_settings($action)) {
+    birkly_api_require_plugin_lifecycle_manage_settings();
+}
 
 // Get plugin navigation
 if ($action === 'get_navigation') {

@@ -1593,6 +1593,9 @@ function executeDeleteRole($actionData, $aiUser = null, $originalUserId = null) 
 
 // Execute activate plugin
 function executeActivatePlugin($actionData, $aiUser = null, $originalUserId = null) {
+    if (!is_array($aiUser) || !checkPermission($aiUser, 'manage_settings')) {
+        return ['success' => false, 'message' => 'Forbidden'];
+    }
     require_once __DIR__ . '/storage.php';
     $settingsStorage = new Storage('../settings');
     
@@ -1610,6 +1613,9 @@ function executeActivatePlugin($actionData, $aiUser = null, $originalUserId = nu
 
 // Execute deactivate plugin
 function executeDeactivatePlugin($actionData, $aiUser = null, $originalUserId = null) {
+    if (!is_array($aiUser) || !checkPermission($aiUser, 'manage_settings')) {
+        return ['success' => false, 'message' => 'Forbidden'];
+    }
     require_once __DIR__ . '/storage.php';
     $settingsStorage = new Storage('../settings');
     

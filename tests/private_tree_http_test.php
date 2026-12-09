@@ -158,6 +158,46 @@ if (!is_resource($server)) {
     if (!$ready) {
         private_tree_fail('built-in server did not serve birkly-client.js', $errors);
     } else {
+        $leakDir = $root . '/data/plugins/http-leak-probe';
+        if (!is_dir($leakDir)) {
+            mkdir($leakDir, 0755, true);
+        }
+        file_put_contents($leakDir . '/secret.txt', 'leak-probe-secret');
+        $denyProbe = [
+            '/data/plugins/http-leak-probe/secret.txt',
+            '/settings/plugins/probe/secret.txt',
+            '/content/api/probe/secret.txt',
+        ];
+        foreach ($denyProbe as $path) {
+            [$probeStatus, $probeBody] = private_tree_http('http://127.0.0.1:' . $port . $path);
+            if ($probeStatus !== 403 || $probeBody !== "Forbidden\n") {
+                private_tree_fail($path . ' must be forbidden on built-in server: ' . $probeStatus . ' ' . $probeBody, $errors);
+            }
+        }
+        $dotTraversalDeny = [
+            '/./settings/security.json',
+            '/admin/../settings/security.json',
+            '/%2e/settings/security.json',
+            '/admin/%2e%2e/settings/security.json',
+            '/plugins/../data/plugins/http-leak-probe/secret.txt',
+        ];
+        foreach ($dotTraversalDeny as $path) {
+            [$probeStatus, $probeBody] = private_tree_http('http://127.0.0.1:' . $port . $path);
+            if ($probeStatus !== 403 || $probeBody !== "Forbidden\n") {
+                private_tree_fail($path . ' must be forbidden after dot normalization: ' . $probeStatus . ' ' . $probeBody, $errors);
+            }
+        }
+        @unlink($leakDir . '/secret.txt');
+        @rmdir($leakDir);
+
+        $officialPluginAsset = $root . '/plugins/http-probe-public.js';
+        file_put_contents($officialPluginAsset, 'window.__birkly_plugin_probe = true;');
+        [$pluginStatus] = private_tree_http('http://127.0.0.1:' . $port . '/plugins/http-probe-public.js');
+        @unlink($officialPluginAsset);
+        if ($pluginStatus !== 200) {
+            private_tree_fail('official plugin asset must load on built-in server: ' . $pluginStatus, $errors);
+        }
+
         [$settingsStatus, $settingsBody] = private_tree_http('http://127.0.0.1:' . $port . '/settings/hosting.json');
         if ($settingsStatus !== 403 || $settingsBody !== "Forbidden\n") {
             private_tree_fail('settings JSON must be forbidden on the built-in server: ' . $settingsStatus . ' ' . $settingsBody, $errors);

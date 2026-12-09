@@ -15,15 +15,18 @@ header('Content-Type: application/json');
 haru_secure_session_start();
 requireAuth('manage_content');
 
-// Verify CSRF token
-if (!verifyCSRFToken()) {
+$input = json_decode(file_get_contents('php://input'), true);
+if (!is_array($input)) {
+    $input = [];
+}
+
+$csrf = $input['_csrf'] ?? $_POST['_csrf'] ?? '';
+if (!validate_csrf_token($csrf)) {
     http_response_code(403);
     echo json_encode(['status' => 'error', 'message' => 'CSRF token verification failed']);
     exit;
 }
 
-// Get request data
-$input = json_decode(file_get_contents('php://input'), true);
 $action = $input['action'] ?? '';
 
 if ($action === 'generate_404') {

@@ -143,16 +143,33 @@ function birkly_base_path_json(): string
     return json_encode(birkly_base_path(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
+function birkly_paths_prefix_before_web_segment(string $prefix): string
+{
+    $prefix = rtrim(str_replace('\\', '/', $prefix), '/');
+    if ($prefix === '') {
+        return '';
+    }
+
+    require_once __DIR__ . '/project_site.php';
+    if (birkly_is_private_tree_uri($prefix . '/') || birkly_is_git_metadata_path($prefix . '/')) {
+        return '';
+    }
+
+    return $prefix;
+}
+
 function birkly_paths_detect_from_script(): string
 {
     $script = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
 
     if ($script !== '' && preg_match('#^(.*)/(?:admin|api)/#', $script, $m)) {
-        return $m[1] === '' ? '' : rtrim($m[1], '/');
+        $prefix = birkly_paths_prefix_before_web_segment($m[1] === '' ? '' : rtrim($m[1], '/'));
+        return $prefix;
     }
 
     if ($script !== '' && preg_match('#^(.*)/plugins/#', $script, $m)) {
-        return $m[1] === '' ? '' : rtrim($m[1], '/');
+        $prefix = birkly_paths_prefix_before_web_segment($m[1] === '' ? '' : rtrim($m[1], '/'));
+        return $prefix;
     }
 
     $rootScripts = ['index.php', 'invite.php', 'server-router.php'];
@@ -181,7 +198,7 @@ function birkly_paths_detect_from_request_uri(): string
     }
 
     if (preg_match('#^(.*)/(?:admin|api)/#', $path, $m)) {
-        return $m[1] === '' ? '' : rtrim($m[1], '/');
+        return birkly_paths_prefix_before_web_segment($m[1] === '' ? '' : rtrim($m[1], '/'));
     }
 
     return '';
@@ -198,7 +215,7 @@ function birkly_paths_detect_from_redirect_url(): string
     }
 
     if (preg_match('#^(.*)/(?:admin|api)/#', $redirect, $m)) {
-        return $m[1] === '' ? '' : rtrim($m[1], '/');
+        return birkly_paths_prefix_before_web_segment($m[1] === '' ? '' : rtrim($m[1], '/'));
     }
 
     return '';

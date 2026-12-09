@@ -3732,6 +3732,9 @@ function getEntryDetailData() {
 
 function getPluginsData() {
     require_once __DIR__ . '/../core/build_info.php';
+    require_once __DIR__ . '/auth.php';
+    $canManagePluginLifecycle = isset($_SESSION['user'])
+        && checkPermission($_SESSION['user'], 'manage_settings');
     $tab = isset($_GET['tab']) ? (string) $_GET['tab'] : 'discover';
     if ($tab === 'marketplace') {
         $tab = 'discover';
@@ -3742,6 +3745,7 @@ function getPluginsData() {
     }
 
     return [
+        'can_manage_plugin_lifecycle' => $canManagePluginLifecycle,
         'active_tab' => $tab,
         'page_title' => __('admin.marketplace'),
         'discover_title' => __('admin.marketplace'),

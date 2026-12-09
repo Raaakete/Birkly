@@ -25,6 +25,7 @@ require_once __DIR__ . '/../core/plugins/security.php';
 require_once __DIR__ . '/../core/plugins/validation.php';
 require_once __DIR__ . '/../core/marketplace.php';
 require_once __DIR__ . '/../core/cloud_account.php';
+require_once __DIR__ . '/../core/plugin_lifecycle_guard.php';
 
 $contentType = (string) ($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '');
 $isMultipart = stripos($contentType, 'multipart/form-data') !== false;
@@ -55,6 +56,10 @@ $input = array_merge($input, sanitize_input($input));
 $action = $input['action'] ?? $_GET['action'] ?? $_POST['action'] ?? '';
 
 requireAuth('manage_plugins');
+
+if (birkly_marketplace_action_requires_manage_settings($action)) {
+    birkly_api_require_plugin_lifecycle_manage_settings();
+}
 
 if ($action === 'config') {
     echo json_encode([

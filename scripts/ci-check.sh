@@ -100,6 +100,11 @@ php tests/secret_key_rotation_test.php
 php tests/onboarding_mutation_guard_test.php
 php tests/onboarding_progress_sanitize_test.php
 
+echo "==> Built-in server private path base detection"
+php tests/birkly_paths_builtin_base_test.php
+php tests/private_tree_http_test.php
+php tests/plugins_lifecycle_permission_test.php
+
 echo "==> Upgrade / Apache / auth regression"
 php tests/htaccess_http_routes_test.php
 php tests/admin_login_redirect_test.php
