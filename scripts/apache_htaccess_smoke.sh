@@ -59,7 +59,7 @@ expect_code "/" "200"
 expect_code "/blog.html" "200"
 expect_code "/api/csrf.php" "200"
 expect_code "/media/apache-smoke.txt" "200"
-expect_code "/this-page-does-not-exist-9a00.html" "404"
+expect_code "/no-such-path-9a00" "404"
 
 for denied in /settings/ /users/ /content/ /private-files/ /backups/ /data/ /logs/; do
   expect_code "$denied" "403"
