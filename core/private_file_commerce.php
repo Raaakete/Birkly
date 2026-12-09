@@ -15,6 +15,9 @@ const BIRKLY_PRIVATE_FILE_COMMERCE_CAPABILITY = 'stream_private_files_for_orders
 /**
  * Stream a private file for an order-fulfillment context. Fails closed (404) when denied.
  *
+ * The plugin_id in $context is trusted (in-process callers only). Capability checks guard
+ * mis-wiring and mistakes between co-installed plugins, not a security boundary against hostile code.
+ *
  * @param array{plugin_id?: string, order_id?: string, line_id?: string, customer_email?: string, source?: string} $context
  */
 function birkly_private_file_stream_for_context(string $fileId, array $context = []): void

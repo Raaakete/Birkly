@@ -173,7 +173,16 @@ if (!$confirmDownload) {
     exit;
 }
 
-$resolvedShare = birkly_private_file_share_claim_download($token);
+$fileSize = filesize($previewBlob['path']);
+$fileSizeInt = is_int($fileSize) ? $fileSize : (int) $fileSize;
+$parsedRange = $fileSizeInt > 0 ? birkly_private_file_parse_range_header($fileSizeInt) : null;
+$rangeContinuation = is_array($parsedRange) && $parsedRange['start'] > 0;
+
+if ($rangeContinuation) {
+    $resolvedShare = $resolvedPreview;
+} else {
+    $resolvedShare = birkly_private_file_share_claim_download($token);
+}
 if (empty($resolvedShare['ok'])) {
     $limiter->recordFailure();
     log_security_event('private_file_share_denied', [

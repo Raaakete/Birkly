@@ -54,7 +54,20 @@ function birkly_private_file_send_download_headers(string $path, string $mime, s
         header('Cache-Control: private, no-store');
         header('Pragma: no-cache');
         header('X-Content-Type-Options: nosniff');
+        header('Accept-Ranges: bytes');
     }
+}
+
+function birkly_private_file_send_range_not_satisfiable(int $fileSize): void
+{
+    if (!headers_sent()) {
+        http_response_code(416);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Content-Range: bytes */' . (string) $fileSize);
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+    }
+    echo 'Range not satisfiable';
 }
 
 function birkly_private_file_share_send_landing(string $downloadName, string $token): void
@@ -89,56 +102,46 @@ function birkly_private_file_send_not_found(): void
     echo 'Not found';
 }
 
-function birkly_private_file_stream_response(string $path, string $mime, string $downloadName): void
-{
-    $real = realpath($path);
-    if ($real === false || !is_file($real)) {
-        birkly_private_file_send_not_found();
-
-        return;
-    }
-
-    $mime = birkly_private_file_normalize_download_mime($mime);
-    $size = filesize($real);
-
-    if (!headers_sent()) {
-        header('Content-Type: ' . $mime);
-        header('Content-Disposition: ' . birkly_media_content_disposition_attachment($downloadName));
-        if ($size !== false) {
-            header('Content-Length: ' . (string) $size);
-        }
-        header('Cache-Control: private, no-store');
-        header('Pragma: no-cache');
-        header('X-Content-Type-Options: nosniff');
-    }
-
-    $in = fopen($real, 'rb');
-    if ($in === false) {
-        return;
-    }
-    $out = fopen('php://output', 'wb');
-    if ($out === false) {
-        fclose($in);
-
-        return;
-    }
-    birkly_private_file_stream_handle_range($in, $out, $size !== false ? (int) $size : null);
-    fclose($in);
-    fclose($out);
-}
-
 /**
- * @return array{start: int, end: int}|null
+ * Parse a Range header for a file of known size.
+ *
+ * @return array{start: int, end: int}|null Full-file when no Range; null when header invalid/unparseable.
  */
 function birkly_private_file_parse_range_header(int $fileSize): ?array
 {
-    $range = (string) ($_SERVER['HTTP_RANGE'] ?? '');
+    if ($fileSize <= 0) {
+        return null;
+    }
+    $range = trim((string) ($_SERVER['HTTP_RANGE'] ?? ''));
     if ($range === '' || !preg_match('/^bytes=(\d*)-(\d*)$/', $range, $m)) {
         return null;
     }
-    $start = $m[1] !== '' ? (int) $m[1] : 0;
-    $end = $m[2] !== '' ? (int) $m[2] : $fileSize - 1;
-    if ($start < 0 || $end < $start || $start >= $fileSize) {
+
+    $startPart = $m[1];
+    $endPart = $m[2];
+    $hasStart = $startPart !== '';
+    $hasEnd = $endPart !== '';
+
+    if (!$hasStart && !$hasEnd) {
+        return null;
+    }
+
+    if (!$hasStart && $hasEnd) {
+        $suffixLen = (int) $endPart;
+        if ($suffixLen <= 0) {
+            return null;
+        }
+        $start = max(0, $fileSize - $suffixLen);
+        $end = $fileSize - 1;
+    } elseif ($hasStart && !$hasEnd) {
+        $start = (int) $startPart;
+        $end = $fileSize - 1;
+    } else {
+        $start = (int) $startPart;
+        $end = (int) $endPart;
+    }
+
+    if ($start < 0 || $start >= $fileSize || $end < $start) {
         return null;
     }
     $end = min($end, $fileSize - 1);
@@ -147,22 +150,31 @@ function birkly_private_file_parse_range_header(int $fileSize): ?array
 }
 
 /**
+ * @return array{start: int, end: int}|null|'unsatisfiable'
+ */
+function birkly_private_file_resolve_range_for_file(int $fileSize): array|string|null
+{
+    $parsed = birkly_private_file_parse_range_header($fileSize);
+    if ($parsed === null) {
+        $range = trim((string) ($_SERVER['HTTP_RANGE'] ?? ''));
+        if ($range !== '' && preg_match('/^bytes=/', $range)) {
+            return 'unsatisfiable';
+        }
+
+        return null;
+    }
+
+    return $parsed;
+}
+
+/**
  * @param resource $in
  * @param resource $out
  */
-function birkly_private_file_stream_handle_range($in, $out, ?int $fileSize): void
+function birkly_private_file_stream_handle_range($in, $out, int $start, int $end): void
 {
-    if ($fileSize === null || $fileSize <= 0) {
-        stream_copy_to_stream($in, $out);
-        return;
-    }
-    $parsed = birkly_private_file_parse_range_header($fileSize);
-    if ($parsed === null) {
-        stream_copy_to_stream($in, $out);
-        return;
-    }
-    fseek($in, $parsed['start']);
-    $remaining = $parsed['end'] - $parsed['start'] + 1;
+    fseek($in, $start);
+    $remaining = $end - $start + 1;
     $chunk = 65536;
     while ($remaining > 0 && !feof($in)) {
         $read = (int) min($chunk, $remaining);
@@ -175,7 +187,17 @@ function birkly_private_file_stream_handle_range($in, $out, ?int $fileSize): voi
     }
 }
 
+function birkly_private_file_stream_response(string $path, string $mime, string $downloadName): void
+{
+    birkly_private_file_stream_response_impl($path, $mime, $downloadName);
+}
+
 function birkly_private_file_stream_response_with_range(string $path, string $mime, string $downloadName): void
+{
+    birkly_private_file_stream_response_impl($path, $mime, $downloadName);
+}
+
+function birkly_private_file_stream_response_impl(string $path, string $mime, string $downloadName): void
 {
     $real = realpath($path);
     if ($real === false || !is_file($real)) {
@@ -192,8 +214,15 @@ function birkly_private_file_stream_response_with_range(string $path, string $mi
         return;
     }
 
-    $parsed = birkly_private_file_parse_range_header((int) $size);
-    $isPartial = $parsed !== null;
+    $fileSize = (int) $size;
+    $range = birkly_private_file_resolve_range_for_file($fileSize);
+    if ($range === 'unsatisfiable') {
+        birkly_private_file_send_range_not_satisfiable($fileSize);
+
+        return;
+    }
+
+    $isPartial = is_array($range);
 
     if (!headers_sent()) {
         http_response_code($isPartial ? 206 : 200);
@@ -201,11 +230,11 @@ function birkly_private_file_stream_response_with_range(string $path, string $mi
         header('Content-Disposition: ' . birkly_media_content_disposition_attachment($downloadName));
         header('Accept-Ranges: bytes');
         if ($isPartial) {
-            $len = $parsed['end'] - $parsed['start'] + 1;
+            $len = $range['end'] - $range['start'] + 1;
             header('Content-Length: ' . (string) $len);
-            header(sprintf('Content-Range: bytes %d-%d/%d', $parsed['start'], $parsed['end'], $size));
+            header(sprintf('Content-Range: bytes %d-%d/%d', $range['start'], $range['end'], $fileSize));
         } else {
-            header('Content-Length: ' . (string) $size);
+            header('Content-Length: ' . (string) $fileSize);
         }
         header('Cache-Control: private, no-store');
         header('Pragma: no-cache');
@@ -223,7 +252,7 @@ function birkly_private_file_stream_response_with_range(string $path, string $mi
         return;
     }
     if ($isPartial) {
-        birkly_private_file_stream_handle_range($in, $out, (int) $size);
+        birkly_private_file_stream_handle_range($in, $out, $range['start'], $range['end']);
     } else {
         stream_copy_to_stream($in, $out);
     }
