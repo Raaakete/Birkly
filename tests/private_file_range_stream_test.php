@@ -37,6 +37,10 @@ $claim1 = birkly_private_file_share_claim_download($shareToken);
 if (!($claim1['ok'] ?? false)) {
     $errors[] = 'initial share claim should succeed';
 }
+$afterClaim = birkly_private_file_share_resolve_token($shareToken);
+if (!birkly_private_file_share_download_session_allows_range($afterClaim['record'] ?? [])) {
+    $errors[] = 'counted download should open a range resume session';
+}
 
 $_SERVER['HTTP_RANGE'] = 'bytes=100000-';
 ob_start();
@@ -87,6 +91,52 @@ $_SERVER['HTTP_RANGE'] = 'bytes=500000-';
 $resolved = birkly_private_file_resolve_range_for_file(strlen($body));
 if ($resolved !== 'unsatisfiable') {
     $errors[] = 'range past EOF should be unsatisfiable';
+}
+
+$limitToken = bin2hex(random_bytes(32));
+$limitShareId = birkly_private_file_generate_id();
+birkly_private_file_share_save($limitShareId, [
+    'share_id' => $limitShareId,
+    'file_id' => $fileId,
+    'token_hash' => hash('sha256', $limitToken),
+    'expires_at' => time() + 3600,
+    'max_downloads' => 1,
+    'download_count' => 0,
+    'revoked_at' => null,
+    'created_at' => gmdate('c'),
+    'created_by' => 'test',
+    'note' => '',
+]);
+$limitClaims = 0;
+for ($i = 0; $i < 5; $i++) {
+    $_SERVER['HTTP_RANGE'] = 'bytes=1-';
+    $preview = birkly_private_file_share_lookup_token($limitToken);
+    if (empty($preview['ok'])) {
+        $errors[] = 'limit share lookup should stay valid during range abuse test';
+        break;
+    }
+    $rec = is_array($preview['record'] ?? null) ? $preview['record'] : [];
+    $parsed = birkly_private_file_parse_range_header(strlen($body));
+    $continuation = is_array($parsed)
+        && $parsed['start'] > 0
+        && birkly_private_file_share_download_session_allows_range($rec);
+    if ($continuation) {
+        continue;
+    }
+    $c = birkly_private_file_share_claim_download($limitToken);
+    if ($c['ok'] ?? false) {
+        $limitClaims++;
+    }
+}
+unset($_SERVER['HTTP_RANGE']);
+$limitLookup = birkly_private_file_share_lookup_token($limitToken);
+$limitCount = (int) (($limitLookup['record']['download_count'] ?? -1));
+if ($limitClaims !== 1 || $limitCount !== 1) {
+    $errors[] = 'limit-1 share: repeated bytes=1- without session should claim once only (claims=' . $limitClaims . ' count=' . $limitCount . ')';
+}
+$limitStrict = birkly_private_file_share_resolve_token($limitToken);
+if (!empty($limitStrict['ok'])) {
+    $errors[] = 'strict resolve should deny new downloads once limit reached';
 }
 
 if ($errors === []) {

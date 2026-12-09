@@ -131,7 +131,9 @@ if (!$limiter->isAllowed()) {
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $confirmDownload = (string) ($_GET['download'] ?? '') === '1';
 
-$resolvedPreview = birkly_private_file_share_resolve_token($token);
+$resolvedPreview = $confirmDownload
+    ? birkly_private_file_share_lookup_token($token)
+    : birkly_private_file_share_resolve_token($token);
 if (empty($resolvedPreview['ok'])) {
     $limiter->recordFailure();
     log_security_event('private_file_share_denied', [
@@ -176,7 +178,10 @@ if (!$confirmDownload) {
 $fileSize = filesize($previewBlob['path']);
 $fileSizeInt = is_int($fileSize) ? $fileSize : (int) $fileSize;
 $parsedRange = $fileSizeInt > 0 ? birkly_private_file_parse_range_header($fileSizeInt) : null;
-$rangeContinuation = is_array($parsedRange) && $parsedRange['start'] > 0;
+$shareRecord = is_array($resolvedPreview['record'] ?? null) ? $resolvedPreview['record'] : [];
+$rangeContinuation = is_array($parsedRange)
+    && $parsedRange['start'] > 0
+    && birkly_private_file_share_download_session_allows_range($shareRecord);
 
 if ($rangeContinuation) {
     $resolvedShare = $resolvedPreview;
