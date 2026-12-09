@@ -68,4 +68,25 @@ if (!$hasUsers) {
     echo "NOTE install has no users; setup-only endpoints not fully exercised\n";
 }
 
+echo "==> Viewer POST without CSRF must not mutate\n";
+foreach (glob($apiDir . '/*.php') ?: [] as $path) {
+    $basename = basename($path);
+    if (isset($skip[$basename])) {
+        continue;
+    }
+
+    $mutations = birkly_api_mutation_actions_by_file()[$basename] ?? [];
+    foreach ($mutations as $action) {
+        $label = 'viewer ' . $basename . ($action !== '' ? '?action=' . $action : '');
+        $probe = birkly_api_probe_viewer_post($root, $basename, $action);
+        if (!$probe['ok']) {
+            assert_true(false, $label . ' probe failed');
+            continue;
+        }
+        if (birkly_api_response_is_anonymous_success($probe['body'])) {
+            assert_true(false, $label . ' must not succeed: ' . substr($probe['body'], 0, 200));
+        }
+    }
+}
+
 exit($failures === 0 ? 0 : 1);

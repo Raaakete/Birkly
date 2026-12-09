@@ -116,3 +116,32 @@ function birkly_decrypt_secret(string $encoded)
 {
     return birkly_decrypt_secret_with_key($encoded, birkly_secret_encryption_key());
 }
+
+function birkly_secret_box_is_ciphertext_for_key(string $encoded, string $keyHex): bool
+{
+    if ($encoded === '' || strlen($encoded) < 24) {
+        return false;
+    }
+
+    return birkly_decrypt_secret_with_key($encoded, $keyHex) !== false;
+}
+
+/**
+ * @param-out list<array{path: string, value: string}>
+ */
+function birkly_secret_box_collect_ciphertext_values(array $node, string $prefix, string $keyHex, array &$out): void
+{
+    foreach ($node as $key => $value) {
+        $path = $prefix === '' ? (string) $key : $prefix . '.' . $key;
+        if (is_array($value)) {
+            birkly_secret_box_collect_ciphertext_values($value, $path, $keyHex, $out);
+            continue;
+        }
+        if (!is_string($value)) {
+            continue;
+        }
+        if (birkly_secret_box_is_ciphertext_for_key($value, $keyHex)) {
+            $out[] = ['path' => $path, 'value' => $value];
+        }
+    }
+}

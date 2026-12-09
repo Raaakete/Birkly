@@ -125,8 +125,14 @@ if (!$__is_internal_include) {
 
         switch ($action) {
         case 'get_page_data':
-            requireAuth('read');
+            require_once __DIR__ . '/../core/admin_page_view_permissions.php';
             $page = $_GET['page'] ?? 'dashboard';
+            $needed = birkly_admin_page_required_permission((string) $page);
+            if ($needed === null) {
+                requireAuth();
+            } else {
+                requireAuth($needed);
+            }
             try {
                 $data = getPageData($page);
                 ob_clean();

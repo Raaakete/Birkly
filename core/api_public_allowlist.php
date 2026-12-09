@@ -279,6 +279,108 @@ PHP);
     return ['ok' => true, 'body' => is_string($body) ? $body : ''];
 }
 
+/**
+ * State-changing API actions covered by the viewer-without-CSRF regression pass.
+ *
+ * @return array<string, list<string>>
+ */
+function birkly_api_mutation_actions_by_file(): array
+{
+    require_once __DIR__ . '/api_mutation_guard.php';
+
+    return [
+        'onboarding.php' => birkly_api_onboarding_write_actions(),
+        'demo.php' => ['delete', 'install_starter', 'keep'],
+        'plugin_activity.php' => ['clear_nav', 'mark_read', 'clear_hub_updates'],
+        'admin_templates.php' => ['create_template', 'save_template', 'delete_template'],
+        'settings.php' => [
+            'rotate_instance_secrets',
+            'upload_logo',
+            'save_all',
+            'update',
+            'set_language',
+            'rebuild_system',
+            'reset',
+            'test_database',
+            'migrate_storage',
+        ],
+        'hosting.php' => [
+            'apply_proposal',
+            'set_domain_role',
+            'set_alias_redirect',
+            'set_public_primary',
+            'save',
+        ],
+        'users.php' => [
+            'create_user',
+            'update_user',
+            'delete_user',
+            'update_profile',
+            'change_password',
+            'revoke_mcp_sessions',
+        ],
+    ];
+}
+
+function birkly_api_action_is_mutation(string $basename, string $action): bool
+{
+    $map = birkly_api_mutation_actions_by_file();
+
+    return isset($map[$basename]) && in_array($action, $map[$basename], true);
+}
+
+/**
+ * @return array{ok: bool, body: string}
+ */
+function birkly_api_probe_viewer_post(string $root, string $basename, string $action): array
+{
+    $script = tempnam(sys_get_temp_dir(), 'api_viewer');
+    if ($script === false) {
+        return ['ok' => false, 'body' => 'tempnam failed'];
+    }
+    $runner = $script . '.php';
+    rename($script, $runner);
+
+    $get = $action !== '' ? ['action' => $action] : [];
+    $getExport = var_export($get, true);
+    $rootExport = var_export($root, true);
+    $baseExport = var_export($basename, true);
+
+    file_put_contents($runner, <<<PHP
+<?php
+\$_GET = {$getExport};
+\$_POST = [];
+\$_SERVER['REQUEST_METHOD'] = 'POST';
+\$_SERVER['SCRIPT_NAME'] = '/api/' . {$baseExport};
+require_once {$rootExport} . '/api/session.php';
+haru_secure_session_start();
+\$_SESSION['user'] = [
+    'id' => 'viewer-probe',
+    'role' => 'viewer',
+    'permissions' => ['read', 'read_media'],
+    'email' => 'viewer-probe@test.local',
+];
+\$_SESSION['csrf_token'] = 'probe-csrf-token';
+\$_SESSION['last_activity'] = time();
+require {$rootExport} . '/api/' . {$baseExport};
+PHP);
+
+    $descriptors = [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']];
+    $proc = proc_open([PHP_BINARY, $runner], $descriptors, $pipes, $root);
+    if (!is_resource($proc)) {
+        @unlink($runner);
+        return ['ok' => false, 'body' => 'proc_open failed'];
+    }
+    fclose($pipes[0]);
+    $body = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    proc_close($proc);
+    @unlink($runner);
+
+    return ['ok' => true, 'body' => is_string($body) ? $body : ''];
+}
+
 function birkly_api_response_is_anonymous_success(string $body): bool
 {
     if ($body === '') {

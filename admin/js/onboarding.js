@@ -25,6 +25,10 @@ function escapeOnboardingHtml(value) {
     });
 }
 
+function onboardingCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+}
+
 const onboarding = {
     currentStep: 0,
     maxSteps: 3,
@@ -392,7 +396,12 @@ const onboarding = {
             const response = await fetch(Birkly.url('/api/demo.php?action=install_starter'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ template: this.starterTemplate })
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    _csrf: onboardingCsrfToken(),
+                    template: this.starterTemplate,
+                    confirm_install_starter: true
+                })
             });
             const data = await response.json();
             if (data.status === 'ok' && data.data?.template === this.starterTemplate) {
@@ -446,6 +455,7 @@ const onboarding = {
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
+                    _csrf: onboardingCsrfToken(),
                     project_name: projectName,
                     project_description: document.getElementById('project-description')?.value || ''
                 })
@@ -473,7 +483,7 @@ const onboarding = {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(update)
+                body: JSON.stringify(Object.assign({ _csrf: onboardingCsrfToken() }, update))
             });
         } catch (error) {
             console.error('Error updating progress:', error);
@@ -494,6 +504,7 @@ const onboarding = {
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+                _csrf: onboardingCsrfToken(),
                 demo_website_url: this.demoWebsiteUrl,
                 starter_template: this.starterTemplate,
                 demo_content_choice: this.starterTemplate && this.starterTemplate !== 'blank' ? 'keep' : 'delete'
@@ -526,7 +537,9 @@ const onboarding = {
         try {
             const response = await fetch(Birkly.url('/api/onboarding.php?action=skip'), {
                 method: 'POST',
-                credentials: 'same-origin'
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ _csrf: onboardingCsrfToken() })
             });
             const data = await response.json();
             if (data.status === 'ok') {

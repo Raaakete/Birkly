@@ -18,7 +18,7 @@ function assert_true(bool $cond, string $label): void
     $failures++;
 }
 
-function run_admin_templates(string $root, array $query, string $method = 'GET', string $body = ''): string
+function run_admin_templates(string $root, array $query, string $method = 'GET', string $body = '', ?array $sessionUser = null): string
 {
     $script = tempnam(sys_get_temp_dir(), 'adm_tpl');
     if ($script === false) {
@@ -30,6 +30,7 @@ function run_admin_templates(string $root, array $query, string $method = 'GET',
     $rootExport = var_export($root, true);
     $methodExport = var_export($method, true);
     $bodyExport = var_export($body, true);
+    $sessionExport = var_export($sessionUser, true);
     file_put_contents($runner, <<<PHP
 <?php
 \$_GET = {$queryExport};
@@ -37,6 +38,12 @@ function run_admin_templates(string $root, array $query, string $method = 'GET',
 \$_SERVER['REQUEST_METHOD'] = {$methodExport};
 \$_SERVER['SCRIPT_NAME'] = '/api/admin_templates.php';
 \$GLOBALS['__admin_templates_test_body'] = {$bodyExport};
+require_once {$rootExport} . '/api/session.php';
+haru_secure_session_start();
+if (is_array({$sessionExport})) {
+    \$_SESSION['user'] = {$sessionExport};
+    \$_SESSION['last_activity'] = time();
+}
 require {$rootExport} . '/api/admin_templates.php';
 PHP);
     $descriptors = [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']];
@@ -62,10 +69,14 @@ $redacted = birkly_redact_settings_for_response([
     'security' => ['encryption_key' => 'abc', 'session_timeout' => 3600],
     'platform' => ['feedback_relay_secret' => 'secret', 'name' => 'x'],
     'git' => ['github_token' => 'ghp_test'],
+    'commerce' => ['stripe' => ['license_key' => 'lic-123', 'publishable_key' => 'pk_test', 'private_key' => 'priv']],
 ]);
 assert_true(($redacted['security']['encryption_key'] ?? '') === '[redacted]', 'encryption_key redacted');
 assert_true(($redacted['security']['session_timeout'] ?? 0) === 3600, 'non-secret setting preserved');
 assert_true(($redacted['git']['github_token'] ?? '') === '[redacted]', 'github_token redacted');
+assert_true(($redacted['commerce']['stripe']['license_key'] ?? '') === '[redacted]', 'nested license_key redacted');
+assert_true(($redacted['commerce']['stripe']['publishable_key'] ?? '') === 'pk_test', 'nested publishable_key preserved');
+assert_true(($redacted['commerce']['stripe']['private_key'] ?? '') === '[redacted]', 'nested private_key redacted');
 
 $user = birkly_redact_user_for_admin_response([
     'email' => 'a@b.c',
@@ -95,6 +106,17 @@ if (birkly_api_has_admin_users()) {
 } else {
     echo "NOTE dev tree has no user files; running anonymous admin_templates probes anyway\n";
     admin_templates_anonymous_probe($root);
+}
+
+$viewer = [
+    'id' => 'viewer-test',
+    'role' => 'viewer',
+    'permissions' => ['read', 'read_media'],
+    'email' => 'viewer@test.local',
+];
+foreach (['settings', 'users', 'roles', 'webhooks'] as $page) {
+    $out = run_admin_templates($root, ['action' => 'get_page_data', 'page' => $page], 'GET', '', $viewer);
+    assert_true(str_contains($out, 'Forbidden'), "viewer blocked for page=$page");
 }
 
 exit($failures === 0 ? 0 : 1);

@@ -207,14 +207,38 @@ if (!isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
     
     header('Content-Type: application/json');
     
-    $action = $_GET['action'] ?? $_POST['action'] ?? '';
-    $input = json_decode(file_get_contents('php://input'), true) ?? [];
-    
-    // Allow 'status' and 'create_first_user' actions without authentication
-    $allowedWithoutAuth = ['status', 'create_first_user'];
-    
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $rawBody = file_get_contents('php://input');
+    $input = json_decode(is_string($rawBody) && $rawBody !== '' ? $rawBody : 'null', true);
+    if (!is_array($input)) {
+        $input = [];
+    }
+    $action = $_GET['action'] ?? $_POST['action'] ?? ($input['action'] ?? '');
+
+    require_once __DIR__ . '/../core/api_mutation_guard.php';
+    $readActions = birkly_api_onboarding_read_actions();
+    $writeActions = birkly_api_onboarding_write_actions();
+
+    if (in_array($action, $writeActions, true)) {
+        birkly_api_require_post_method($method);
+        birkly_api_require_csrf_from_input(array_merge($input, $_POST));
+    }
+
+    if ($action === 'create_first_user') {
+        birkly_api_require_post_method($method);
+    }
+
+    if (in_array($action, birkly_api_onboarding_manage_settings_actions(), true)) {
+        if (!isset($_SESSION['user'])) {
+            http_response_code(401);
+            echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+            exit;
+        }
+        birkly_api_require_manage_settings();
+    }
+
     // Check authentication (unless action is allowed without auth)
-    if (!in_array($action, $allowedWithoutAuth) && !isset($_SESSION['user'])) {
+    if (!in_array($action, $readActions, true) && $action !== 'create_first_user' && !isset($_SESSION['user'])) {
         http_response_code(401);
         echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
         exit;
@@ -227,10 +251,8 @@ if (!isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
         $userId = isset($_SESSION['user']) ? ($_SESSION['user']['email'] ?? $_SESSION['user']['id'] ?? 'unknown') : null;
         $status = getOnboardingStatus($userId, true);
         
-        // Persist install path from query param when wizard loads
         $installParam = $_GET['install'] ?? '';
         if (in_array($installParam, ['local', 'cloud'], true)) {
-            saveSiteOnboardingSettings(['install_path' => $installParam]);
             $status['install_path'] = $installParam;
         }
         
@@ -412,18 +434,19 @@ if (!isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
         exit;
 
     case 'install_starter':
-        require_once __DIR__ . '/../core/demo_starter_templates.php';
         require_once __DIR__ . '/../core/site_domain.php';
+        require_once __DIR__ . '/../core/site_tree_backup.php';
         $templateId = strtolower(trim((string) ($input['template'] ?? $input['starter_template'] ?? '')));
         if ($templateId === '') {
             $templateId = 'blank';
         }
-        $result = birkly_demo_install_starter_template($templateId, birkly_project_root());
-        if (!$result['success']) {
+        $result = birkly_guarded_install_starter_template($templateId, $input);
+        if (empty($result['success'])) {
             http_response_code(400);
             echo json_encode([
                 'status' => 'error',
                 'message' => $result['message'] ?? 'Install failed',
+                'requires_confirmation' => !empty($result['requires_confirmation']),
                 'diagnostics' => $result['diagnostics'] ?? null,
             ]);
             exit;

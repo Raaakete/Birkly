@@ -16,7 +16,27 @@ function birkly_settings_secret_exact_keys(): array
         'smtp_password',
         'mcp_api_key',
         'api_key_encrypted',
+        'license_key',
+        'private_key',
     ];
+}
+
+function birkly_settings_key_is_allowlisted(string $key): bool
+{
+    $lower = strtolower($key);
+
+    return in_array($lower, [
+        'sort_key',
+        'storage_key',
+        'translation_key',
+        'field_key',
+        'route_key',
+        'widget_key',
+        'meta_key',
+        'session_key',
+        'publishable_key',
+        'public_key',
+    ], true);
 }
 
 function birkly_settings_key_is_secret(string $key): bool
@@ -28,13 +48,50 @@ function birkly_settings_key_is_secret(string $key): bool
         }
     }
 
+    if (birkly_settings_key_is_allowlisted($key)) {
+        return false;
+    }
+
     foreach (['secret', 'token', 'password', 'api_key'] as $needle) {
         if (str_contains($lower, $needle)) {
             return true;
         }
     }
 
-    return str_ends_with($lower, '_encrypted');
+    if (str_ends_with($lower, '_encrypted')) {
+        return true;
+    }
+
+    if (str_ends_with($lower, '_key')) {
+        return true;
+    }
+
+    return false;
+}
+
+/**
+ * @param array<string, mixed> $node
+ * @return array<string, mixed>
+ */
+function birkly_redact_settings_node_recursive(array $node, ?string $parentKey = null): array
+{
+    foreach ($node as $key => $value) {
+        if (!is_string($key)) {
+            continue;
+        }
+        if (is_array($value)) {
+            $node[$key] = birkly_redact_settings_node_recursive($value, $key);
+            continue;
+        }
+        if (!birkly_settings_key_is_secret($key)) {
+            continue;
+        }
+        if ($value !== '' && $value !== null) {
+            $node[$key] = '[redacted]';
+        }
+    }
+
+    return $node;
 }
 
 /**
@@ -43,22 +100,7 @@ function birkly_settings_key_is_secret(string $key): bool
  */
 function birkly_redact_settings_for_response(array $settings): array
 {
-    foreach ($settings as $category => &$fields) {
-        if (!is_array($fields)) {
-            continue;
-        }
-        foreach (array_keys($fields) as $key) {
-            if (!is_string($key) || !birkly_settings_key_is_secret($key)) {
-                continue;
-            }
-            if (($fields[$key] ?? '') !== '' && ($fields[$key] ?? null) !== null) {
-                $fields[$key] = '[redacted]';
-            }
-        }
-    }
-    unset($fields);
-
-    return $settings;
+    return birkly_redact_settings_node_recursive($settings);
 }
 
 /**

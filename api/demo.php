@@ -172,6 +172,22 @@ function listDemoContent() {
 // Debug: Log before switch
 error_log("Demo API - About to switch on action: [" . $action . "], type: " . gettype($action) . ", length: " . strlen($action));
 
+$demoWriteActions = ['delete', 'install_starter', 'keep'];
+if (in_array($action, $demoWriteActions, true)) {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['status' => 'error', 'message' => 'Method not allowed']);
+        exit;
+    }
+    require_once __DIR__ . '/../core/csrf.php';
+    $csrf = (string) ($input['_csrf'] ?? $_POST['_csrf'] ?? '');
+    if (!validate_csrf_token($csrf)) {
+        http_response_code(403);
+        echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
+        exit;
+    }
+}
+
 switch ($action) {
     case 'list':
         // List available demo content (for info)
@@ -231,18 +247,23 @@ switch ($action) {
         exit;
 
     case 'install_starter':
-        require_once __DIR__ . '/../core/demo_starter_templates.php';
+        if (!checkPermission($_SESSION['user'], 'manage_settings')) {
+            http_response_code(403);
+            echo json_encode(['status' => 'error', 'message' => 'Forbidden']);
+            exit;
+        }
+        require_once __DIR__ . '/../core/site_tree_backup.php';
         $templateId = strtolower(trim((string) ($input['template'] ?? $input['starter_template'] ?? '')));
         if ($templateId === '') {
             $templateId = 'blank';
         }
-        $projectRoot = birkly_project_root();
-        $result = birkly_demo_install_starter_template($templateId, $projectRoot);
-        if (!$result['success']) {
+        $result = birkly_guarded_install_starter_template($templateId, $input);
+        if (empty($result['success'])) {
             http_response_code(400);
             echo json_encode([
                 'status' => 'error',
                 'message' => $result['message'] ?? 'Install failed',
+                'requires_confirmation' => !empty($result['requires_confirmation']),
                 'diagnostics' => $result['diagnostics'] ?? null,
             ]);
             exit;
