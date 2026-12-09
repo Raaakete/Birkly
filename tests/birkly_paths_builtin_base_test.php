@@ -3,9 +3,26 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
+require_once $root . '/core/project_site.php';
 require_once $root . '/core/birkly_paths.php';
 
 $errors = [];
+
+paths_assert(
+    birkly_normalize_request_path('/./settings/security.json') === '/settings/security.json',
+    'dot segment collapses to settings path',
+    $errors
+);
+paths_assert(
+    birkly_normalize_request_path('/admin/../settings/security.json') === '/settings/security.json',
+    'parent segment resolves before private check',
+    $errors
+);
+paths_assert(
+    birkly_is_private_tree_uri('/plugins/../data/plugins/x/file.txt'),
+    'dot traversal into data tree is private',
+    $errors
+);
 
 function paths_assert(bool $cond, string $label, array &$errors): void
 {

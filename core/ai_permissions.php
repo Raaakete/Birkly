@@ -82,8 +82,8 @@ function birkly_ai_action_permission_map(): array
         'delete_role' => ['manage_settings'],
 
         // Plugins writes
-        'activate_plugin' => ['manage_plugins'],
-        'deactivate_plugin' => ['manage_plugins'],
+        'activate_plugin' => ['manage_settings'],
+        'deactivate_plugin' => ['manage_settings'],
 
         // MCP tool aliases
         'get_collection' => ['read'],

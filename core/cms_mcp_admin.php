@@ -141,12 +141,12 @@ function cms_mcp_admin_action_catalog(): array
             'actions' => [
                 ['action' => 'marketplace.browse', 'description' => 'Browse Hub offers', 'permission' => 'manage_plugins'],
                 ['action' => 'marketplace.offer', 'description' => 'Get offer detail', 'permission' => 'manage_plugins'],
-                ['action' => 'marketplace.install', 'description' => 'Install offer from Hub', 'write' => true, 'permission' => 'manage_plugins'],
+                ['action' => 'marketplace.install', 'description' => 'Install offer from Hub', 'write' => true, 'permission' => 'manage_settings'],
                 ['action' => 'marketplace.list_hub_licenses', 'description' => 'List Hub licenses', 'permission' => 'manage_plugins'],
                 ['action' => 'marketplace.activate_license', 'description' => 'Activate license key', 'write' => true, 'permission' => 'manage_plugins'],
                 ['action' => 'marketplace.deactivate_license', 'description' => 'Deactivate Hub license', 'write' => true, 'permission' => 'manage_plugins'],
                 ['action' => 'marketplace.check_updates', 'description' => 'Check Hub update for installed plugin', 'permission' => 'manage_plugins'],
-                ['action' => 'marketplace.upgrade', 'description' => 'Upgrade installed plugin from Hub', 'write' => true, 'permission' => 'manage_plugins'],
+                ['action' => 'marketplace.upgrade', 'description' => 'Upgrade installed plugin from Hub', 'write' => true, 'permission' => 'manage_settings'],
                 ['action' => 'marketplace.list_installed_template_packs', 'description' => 'List installed template packs', 'permission' => 'manage_plugins'],
                 ['action' => 'marketplace.preflight_template_pack', 'description' => 'Preflight template pack install by slug', 'permission' => 'manage_plugins'],
                 ['action' => 'marketplace.template_pack_status', 'description' => 'Template pack update / touched-file status', 'permission' => 'manage_plugins'],
@@ -194,8 +194,8 @@ function cms_mcp_admin_action_catalog(): array
             'actions' => [
                 ['action' => 'plugins.get_settings', 'description' => 'Get plugin settings', 'permission' => 'manage_plugins'],
                 ['action' => 'plugins.save_settings', 'description' => 'Save plugin settings', 'write' => true, 'permission' => 'manage_plugins'],
-                ['action' => 'plugins.update', 'description' => 'Update plugin from Hub', 'write' => true, 'permission' => 'manage_plugins'],
-                ['action' => 'plugins.delete', 'description' => 'Deactivate plugin', 'write' => true, 'permission' => 'manage_plugins'],
+                ['action' => 'plugins.update', 'description' => 'Update plugin from Hub', 'write' => true, 'permission' => 'manage_settings'],
+                ['action' => 'plugins.delete', 'description' => 'Deactivate plugin', 'write' => true, 'permission' => 'manage_settings'],
             ],
         ],
         [

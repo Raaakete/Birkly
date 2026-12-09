@@ -174,6 +174,19 @@ if (!is_resource($server)) {
                 private_tree_fail($path . ' must be forbidden on built-in server: ' . $probeStatus . ' ' . $probeBody, $errors);
             }
         }
+        $dotTraversalDeny = [
+            '/./settings/security.json',
+            '/admin/../settings/security.json',
+            '/%2e/settings/security.json',
+            '/admin/%2e%2e/settings/security.json',
+            '/plugins/../data/plugins/http-leak-probe/secret.txt',
+        ];
+        foreach ($dotTraversalDeny as $path) {
+            [$probeStatus, $probeBody] = private_tree_http('http://127.0.0.1:' . $port . $path);
+            if ($probeStatus !== 403 || $probeBody !== "Forbidden\n") {
+                private_tree_fail($path . ' must be forbidden after dot normalization: ' . $probeStatus . ' ' . $probeBody, $errors);
+            }
+        }
         @unlink($leakDir . '/secret.txt');
         @rmdir($leakDir);
 
