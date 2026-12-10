@@ -2606,6 +2606,12 @@
             document.querySelectorAll('[data-birkly-user-email]').forEach((el) => {
                 el.textContent = user.email || '';
             });
+            const tierLabel = user.tier || user.tier_id || '';
+            if (tierLabel) {
+                document.querySelectorAll('[data-birkly-user-tier]').forEach((el) => {
+                    el.textContent = tierLabel;
+                });
+            }
             if (user.id) {
                 document.querySelectorAll('[data-birkly-user-id]').forEach((el) => {
                     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {

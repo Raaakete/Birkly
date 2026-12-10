@@ -612,7 +612,9 @@ function connT(key, fallback, params) {
             }
             if (provider === 'log') {
                 var fromInput = document.getElementById('sys-conn-email-from');
-                if (fromInput && !fromInput.value) fromInput.value = 'dev@localhost';
+                if (fromInput && !fromInput.value) {
+                    fromInput.placeholder = 'noreply@yourdomain.com';
+                }
                 fromInput.required = false;
             } else {
                 document.getElementById('sys-conn-email-from').required = true;
