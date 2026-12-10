@@ -609,6 +609,14 @@ function birkly_project_ssr_build_data(string $html, array $query = [], string $
     if ($userCurrent !== null) {
         $data['user_current'] = $userCurrent;
         $data['user_logged_in'] = true;
+        $tier = trim((string) ($userCurrent['tier'] ?? ''));
+        if ($tier === '') {
+            require_once __DIR__ . '/page_bundle_template_functions.php';
+            $tier = trim((string) birkly_page_bundle_call_template_function('user_tier', []));
+        }
+        if ($tier !== '') {
+            $data['user_tier'] = $tier;
+        }
     } else {
         require_once __DIR__ . '/page_bundle_template_functions.php';
         $loggedIn = birkly_page_bundle_call_template_function('user_logged_in', []);
