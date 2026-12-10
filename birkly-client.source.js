@@ -2629,9 +2629,12 @@
 
     async function syncSiteAuthUi() {
         const hasAuthBlocks = !!document.querySelector('[data-birkly-auth]');
+        const hasUserUiHosts = !!document.querySelector(
+            '[data-birkly-user-tier], [data-birkly-user-name], [data-birkly-user-email], [data-birkly-account-member], [data-birkly-account-guest]'
+        );
         const hasStoredSession = !!getStoredSiteSessionId();
         const requiresMember = document.documentElement.hasAttribute('data-birkly-require-member');
-        if (!hasAuthBlocks && !hasStoredSession && !requiresMember) {
+        if (!hasAuthBlocks && !hasUserUiHosts && !hasStoredSession && !requiresMember) {
             return { loggedIn: false, user: null };
         }
 
@@ -2643,9 +2646,13 @@
             Birkly.pageBundle.data = Birkly.pageBundle.data || {};
             Birkly.pageBundle.data.user_logged_in = true;
             Birkly.pageBundle.data.user_current = state.user;
+            const tierLabel = (state.user && (state.user.tier || state.user.tier_id)) || '';
+            if (tierLabel) {
+                Birkly.pageBundle.data.user_tier = tierLabel;
+            }
         }
 
-        if (hasAuthBlocks || requiresMember) {
+        if (hasAuthBlocks || hasUserUiHosts || requiresMember) {
             applySiteAuthUi(state.loggedIn, state.user);
         }
 
