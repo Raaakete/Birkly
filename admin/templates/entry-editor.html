@@ -162,7 +162,10 @@ $formAction = $isSubEntry ? '/api/sub_entries.php' : '/api/admin_entries.php?act
             <div class="editor-main">
                 <div class="editor-content">
                     <?php
-                    $collectionPathPrefix = '/' . ($collection['slug'] ?? 'collection') . '/';
+                    $hasPublicPermalink = !empty($sidebar['public_permalink_template']);
+                    $collectionPathPrefix = $hasPublicPermalink
+                        ? ('/' . ($collection['slug'] ?? 'collection') . '/')
+                        : '';
                     $renderSlugSlab = function () use ($entry, $collectionPathPrefix, $autoSlugChecked) {
                         ?>
                         <div class="field-block entry-field entry-slug-field" data-field-name="slug">
@@ -171,7 +174,9 @@ $formAction = $isSubEntry ? '/api/sub_entries.php' : '/api/admin_entries.php?act
                             </div>
                             <div class="field-control">
                                 <div class="input-group">
+                                    <?php if ($collectionPathPrefix !== ''): ?>
                                     <span class="prefix mono"><?= htmlspecialchars($collectionPathPrefix) ?></span>
+                                    <?php endif; ?>
                                     <input type="text" name="slug" id="slug" class="input is-mono" value="<?= htmlspecialchars($entry['slug'] ?? '') ?>" placeholder="<?= htmlspecialchars(__('admin.col_editor_slug_auto_ph')) ?>">
                                 </div>
                                 <input type="hidden" name="auto_slug" id="auto_slug" value="<?= !empty($autoSlugChecked) ? '1' : '0' ?>">
@@ -193,7 +198,9 @@ $formAction = $isSubEntry ? '/api/sub_entries.php' : '/api/admin_entries.php?act
                             </div>
                             <div class="field-control">
                                 <div class="input-group">
+                                    <?php if ($collectionPathPrefix !== ''): ?>
                                     <span class="prefix mono"><?= htmlspecialchars($collectionPathPrefix) ?></span>
+                                    <?php endif; ?>
                                     <span class="entry-slug-mirror mono" data-slug-mirror><?= htmlspecialchars($entry['slug'] ?? '') ?></span>
                                 </div>
                             </div>

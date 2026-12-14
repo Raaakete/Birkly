@@ -598,11 +598,11 @@
                 document.querySelectorAll('.breadcrumbs .current, #admin-topbar-breadcrumbs .current').forEach(function (el) {
                     el.textContent = editTitle;
                 });
-                var saveLabel = label('saveCollection', 'Save changes');
+                var saveLabel = label('saveCollection', 'Save collection');
                 document.querySelectorAll(
-                    '.collection-editor-sticky-save, #collection-sticky-save, button[type="submit"].btn-primary, .sticky-save-bar .btn-primary'
+                    '.main-actions-bar--sticky button[type="submit"], .collection-editor-sticky-save, #collection-sticky-save, button[type="submit"].btn-primary, .sticky-save-bar .btn-primary, .sticky-save-bar .button.is-main'
                 ).forEach(function (btn) {
-                    if (btn && /create collection/i.test((btn.textContent || '').trim())) {
+                    if (btn) {
                         btn.textContent = saveLabel;
                     }
                 });

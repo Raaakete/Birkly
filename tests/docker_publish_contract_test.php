@@ -37,6 +37,10 @@ docker_contract_assert(
 );
 $nginxDocker = (string) file_get_contents($root . '/docker/nginx-site.conf');
 docker_contract_assert(str_contains($nginxDocker, 'absolute_redirect off'), 'nginx docker config keeps request port on redirects');
+docker_contract_assert(
+    str_contains($nginxDocker, 'fastcgi_param HTTP_HOST $http_host;'),
+    'nginx docker config passes full Host header (with port) to PHP'
+);
 
 $readme = (string) file_get_contents($root . '/README.md');
 docker_contract_assert(str_contains($readme, 'ghcr.io/raaakete/birkly'), 'README documents GHCR image');

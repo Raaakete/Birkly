@@ -123,8 +123,19 @@ function birkly_entry_write_record(string $collectionSlug, string $entryId, arra
     }
     $traceId = substr($collectionSlug, 0, 24) . '/' . substr($entryId, 0, 16);
     $started = microtime(true);
+    $debugTrace = false;
+    if (is_file(__DIR__ . '/developer_mode.php')) {
+        require_once __DIR__ . '/developer_mode.php';
+        $debugTrace = function_exists('birkly_developer_mode_enabled') && birkly_developer_mode_enabled();
+    }
+    $traceLog = static function (string $message) use ($debugTrace, $traceId): void {
+        if (!$debugTrace) {
+            return;
+        }
+        error_log('birkly_entry_write_record[' . $traceId . ']: ' . $message);
+    };
 
-    error_log('birkly_entry_write_record[' . $traceId . ']: opening content storage');
+    $traceLog('opening content storage');
     try {
         $storage = birkly_entry_content_storage();
     } catch (Throwable $e) {
@@ -134,7 +145,7 @@ function birkly_entry_write_record(string $collectionSlug, string $entryId, arra
     }
 
     $driver = method_exists($storage, 'getDriverName') ? $storage->getDriverName() : 'unknown';
-    error_log('birkly_entry_write_record[' . $traceId . ']: storage ready driver=' . $driver
+    $traceLog('storage ready driver=' . $driver
         . ' dt=' . (int) round((microtime(true) - $started) * 1000) . 'ms');
 
     $writeStarted = microtime(true);
@@ -142,13 +153,13 @@ function birkly_entry_write_record(string $collectionSlug, string $entryId, arra
         birkly_entry_record_storage_key($collectionSlug, $entryId),
         $entryData
     );
-    error_log('birkly_entry_write_record[' . $traceId . ']: write dt='
+    $traceLog('write dt='
         . (int) round((microtime(true) - $writeStarted) * 1000) . 'ms ok=' . ($ok ? '1' : '0'));
 
     if ($ok) {
         $invalidateStarted = microtime(true);
         birkly_entry_invalidate_caches($collectionSlug);
-        error_log('birkly_entry_write_record[' . $traceId . ']: invalidate dt='
+        $traceLog('invalidate dt='
             . (int) round((microtime(true) - $invalidateStarted) * 1000) . 'ms');
     }
 
