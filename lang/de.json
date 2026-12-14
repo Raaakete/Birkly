@@ -988,7 +988,7 @@
         "auth_invalid_csrf": "Ungültiges Sicherheitstoken. Bitte erneut versuchen.",
         "auth_log_out": "Abmelden",
         "auth_new_password": "Neues Passwort",
-        "auth_password_reset_cli_hint": "Keine E-Mail-Verbindung eingerichtet. Passwort auf dem Server mit php {script} zurücksetzen, oder ",
+        "auth_password_reset_cli_hint": "Keine E-Mail-Verbindung eingerichtet. Passwort auf dem Server mit {command} zurücksetzen, oder ",
         "auth_password_reset_docs": "Admin-Dokumentation",
         "auth_reset_fill_fields": "Bitte alle Felder ausfüllen.",
         "auth_reset_heading": "Neues Passwort wählen",

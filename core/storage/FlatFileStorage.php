@@ -89,11 +89,19 @@ class FlatFileStorage implements StorageInterface {
     }
     
     public function list($path) {
-        $fullPath = $this->resolveFullPath((string) $path);
-        if ($fullPath === null) {
-            return [];
+        $path = (string) $path;
+        // Empty / "." means the storage root itself (not a relative child path).
+        // Path sanitize rejects "" intentionally for file reads/writes; list needs the base dir.
+        if ($path === '' || $path === '.') {
+            $baseReal = realpath($this->basePath);
+            $fullPath = $baseReal !== false ? $baseReal : $this->basePath;
+        } else {
+            $fullPath = $this->resolveFullPath($path);
+            if ($fullPath === null) {
+                return [];
+            }
         }
-        if (!file_exists($fullPath)) {
+        if (!file_exists($fullPath) || !is_dir($fullPath)) {
             return [];
         }
         $files = scandir($fullPath);

@@ -963,7 +963,7 @@
         "auth_forgot_title": "Mot de passe oublié - Admin {project}",
         "auth_invalid_csrf": "Jeton de sécurité invalide. Réessayez.",
         "auth_new_password": "Nouveau mot de passe",
-        "auth_password_reset_cli_hint": "Aucune connexion e-mail n’est configurée. Réinitialisez un mot de passe sur le serveur avec php {script}, ou consultez ",
+        "auth_password_reset_cli_hint": "Aucune connexion e-mail n’est configurée. Réinitialisez un mot de passe sur le serveur avec {command}, ou consultez ",
         "auth_password_reset_docs": "la documentation admin",
         "auth_reset_fill_fields": "Remplissez tous les champs.",
         "auth_reset_heading": "Choisir un nouveau mot de passe",

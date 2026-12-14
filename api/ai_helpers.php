@@ -2618,6 +2618,7 @@ function birkly_ai_resolve_session_user_id(?array $sessionUser = null): string
 function birkly_list_accessible_ai_connections_for_session_user(?array $sessionUser = null): array
 {
     require_once __DIR__ . '/../core/birkly_users.php';
+    require_once __DIR__ . '/../core/mcp_endpoints.php';
 
     $sessionUser = $sessionUser ?? ($_SESSION['user'] ?? []);
     $userId = birkly_ai_resolve_session_user_id($sessionUser);
@@ -2652,7 +2653,11 @@ function birkly_list_accessible_ai_connections_for_session_user(?array $sessionU
                     continue;
                 }
                 $seenIds[$id] = true;
-                unset($user['api_key_encrypted'], $user['mcp_api_key']);
+                unset($user['api_key_encrypted']);
+                if (birkly_mcp_migrate_ai_user_key_hashes($user)) {
+                    $storage->write($userFile, $user);
+                }
+                $user = birkly_mcp_scrub_ai_user_keys($user);
                 $user['id'] = $id;
                 $user['capabilities'] = birkly_ai_connection_capabilities($user);
                 $out[] = $user;

@@ -82,6 +82,18 @@ function birkly_password_reset_cli_script_name(): string
     return 'scripts/create-default-user.php';
 }
 
+/**
+ * Full CLI example shown on the login page when email reset is unavailable.
+ */
+function birkly_password_reset_cli_hint_command(): string
+{
+    if (birkly_password_reset_cli_script_name() === 'scripts/reset-admin-password.php') {
+        return "BIRKLY_RESET_PASSWORD='…' php scripts/reset-admin-password.php --email=you@example.com";
+    }
+
+    return 'php ' . birkly_password_reset_cli_script_name();
+}
+
 function birkly_password_reset_load_tokens(): array
 {
     $storage = birkly_password_reset_storage();

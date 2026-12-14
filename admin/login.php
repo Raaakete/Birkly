@@ -227,7 +227,7 @@ $logoPath = $brandingSettings['logoPath'] ?? '';
 $defaultLogo = birkly_url('/admin/assets/birkly-icon.svg');
 $logoUrl = !empty($logoPath) ? $logoPath : $defaultLogo;
 $passwordResetEmailAvailable = birkly_password_reset_email_available();
-$passwordResetCliScript = birkly_password_reset_cli_script_name();
+$passwordResetCliCommand = birkly_password_reset_cli_hint_command();
 ?>
 <!DOCTYPE html>
 <html lang="<?= htmlspecialchars(getCurrentLanguage()) ?>">
@@ -334,7 +334,7 @@ $passwordResetCliScript = birkly_password_reset_cli_script_name();
                     <p class="u-text-sm u-fg-secondary u-m-0"><?= htmlspecialchars(__('admin.auth_need_help')) ?></p>
                     <?php if (!$passwordResetEmailAvailable): ?>
                         <p class="u-text-xs u-fg-secondary u-m-0">
-                            <?= htmlspecialchars(__('admin.auth_password_reset_cli_hint', ['script' => $passwordResetCliScript])) ?>
+                            <?= htmlspecialchars(__('admin.auth_password_reset_cli_hint', ['command' => $passwordResetCliCommand])) ?>
                             <a href="https://docs.birkly.io/07-operations/self-host-install.html#locked-out-of-the-admin" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(__('admin.auth_password_reset_docs')) ?></a>
                         </p>
                     <?php endif; ?>
