@@ -327,8 +327,6 @@ $passwordResetCliCommand = birkly_password_reset_cli_hint_command();
                         <a href="<?= htmlspecialchars($termsUrl) ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(__('admin.auth_terms_link')) ?></a>
                         ·
                         <a href="<?= htmlspecialchars($privacyUrl) ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(__('admin.auth_privacy_link')) ?></a>
-                        ·
-                        <a href="https://birkly.io/#waitlist" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(__('admin.auth_request_invite')) ?></a>
                     </p>
                     <?php endif; ?>
                     <p class="u-text-sm u-fg-secondary u-m-0"><?= htmlspecialchars(__('admin.auth_need_help')) ?></p>
