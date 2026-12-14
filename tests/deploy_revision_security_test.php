@@ -40,7 +40,6 @@ $probe = birkly_probe_plugin_load('not_a_real_plugin_id_xxx');
 assert_true($probe['ok'] === false, 'invalid plugin id fails smoke load');
 
 echo "==> Legacy public ?action= gate (P88.1)\n";
-require_once __DIR__ . '/helpers/proc.php';
 $phpBin = defined('PHP_BINARY') && PHP_BINARY !== '' ? PHP_BINARY : PHP_BINDIR . DIRECTORY_SEPARATOR . 'php';
 $legacyCode = -1;
 $legacyOut = '';
@@ -54,9 +53,19 @@ $legacyProc = @proc_open(
     $root
 );
 if (is_resource($legacyProc)) {
+    if (isset($legacyPipes[0]) && is_resource($legacyPipes[0])) {
+        fclose($legacyPipes[0]);
+    }
     $stdout = isset($legacyPipes[1]) && is_resource($legacyPipes[1]) ? (string) stream_get_contents($legacyPipes[1]) : '';
     $stderr = isset($legacyPipes[2]) && is_resource($legacyPipes[2]) ? (string) stream_get_contents($legacyPipes[2]) : '';
-    $legacyCode = birkly_test_proc_stop($legacyProc, $legacyPipes);
+    if (isset($legacyPipes[1]) && is_resource($legacyPipes[1])) {
+        fclose($legacyPipes[1]);
+    }
+    if (isset($legacyPipes[2]) && is_resource($legacyPipes[2])) {
+        fclose($legacyPipes[2]);
+    }
+    // Let the short CLI script exit on its own (do not taskkill/terminate).
+    $legacyCode = proc_close($legacyProc);
     $legacyOut = trim($stdout . $stderr);
 }
 $legacy = json_decode($legacyOut, true);
