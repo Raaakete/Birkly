@@ -398,11 +398,40 @@ try {
         birkly_hosting_request_may_persist() === false
     );
 
+    // Member session that reuses the owner's email must not match by email.
+    $cmsAdmin = hosting_test_install_cms_user('admin@example.test', 'admin');
+    if (is_file($hostingFile)) {
+        unlink($hostingFile);
+    }
+    $_SESSION = [
+        'user' => [
+            'id' => 'member-spoof-' . bin2hex(random_bytes(4)),
+            'email' => 'admin@example.test',
+            'role' => 'editor',
+        ],
+    ];
+    birkly_hosting_reset_cache();
+    $_SERVER['HTTP_HOST'] = 'email-spoof.example';
+    $_SERVER['HTTPS'] = '';
+    $spoofInferred = birkly_hosting_load();
+    assert_true(
+        'email-spoof member still infers for this response',
+        str_contains((string) ($spoofInferred['cms_base_url'] ?? ''), 'email-spoof.example')
+    );
+    $hostingAfterSpoof = is_readable($hostingFile) ? (string) file_get_contents($hostingFile) : '';
+    assert_true(
+        'member with owner email does not write hosting.json',
+        $hostingAfterSpoof === '' || !str_contains($hostingAfterSpoof, 'email-spoof.example')
+    );
+    assert_true(
+        'may_persist rejects member id even when email matches CMS account',
+        birkly_hosting_request_may_persist() === false
+    );
+
     // Trusted signed-in CMS admin request with the real host saves the URL.
     if (is_file($hostingFile)) {
         unlink($hostingFile);
     }
-    $cmsAdmin = hosting_test_install_cms_user('admin@example.test', 'admin');
     $_SESSION = ['user' => $cmsAdmin];
     birkly_hosting_reset_cache();
     $_SERVER['HTTP_HOST'] = '127.0.0.1:8791';
@@ -476,6 +505,16 @@ try {
         'saved hosting.json untouched by foreign Host',
         $hostingAfterForeign === $savedSnapshot
     );
+
+    // Docker-style Host without port + X-Forwarded-Port keeps the published port.
+    $_SERVER['HTTP_HOST'] = '127.0.0.1';
+    $_SERVER['HTTP_X_FORWARDED_PORT'] = '8797';
+    $_SERVER['HTTPS'] = '';
+    assert_true(
+        'forwarded port is kept in request origin',
+        birkly_hosting_request_origin_url() === 'http://127.0.0.1:8797'
+    );
+    unset($_SERVER['HTTP_X_FORWARDED_PORT']);
 
     $_SESSION = $sessionBackupTrust;
     if ($adminBackup !== null) {

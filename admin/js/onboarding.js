@@ -36,6 +36,7 @@ const onboarding = {
     starterTemplate: null,
     demoWebsiteUrl: null,
     installPath: null,
+    isDocker: false,
     resumeHandled: false,
 
     init() {
@@ -173,6 +174,7 @@ const onboarding = {
                 if (data.data.install_path) {
                     this.installPath = data.data.install_path;
                 }
+                this.isDocker = !!data.data.is_docker;
                 if (data.data.starter_availability) {
                     this.applyStarterAvailability(data.data.starter_availability);
                 }
@@ -292,7 +294,12 @@ const onboarding = {
         const safeUrl = escapeOnboardingHtml(adminUrl);
         const login = '<p><strong>' + escapeOnboardingHtml(obT('onboarding_js_admin_login', 'Admin login:')) + '</strong> <a href="' + safeUrl + '">' + safeUrl + '</a></p>';
         const next = '<p class="form-help">' + escapeOnboardingHtml(obT('onboarding_js_next_step', 'On the next step, name your project and optionally pick a starter template.')) + '</p>';
-        if (this.installPath === 'local') {
+        if (this.isDocker) {
+            body.innerHTML = '<p><strong>' + escapeOnboardingHtml(obT('onboarding_js_docker_title', 'You are running Birkly in Docker.')) + '</strong></p>'
+                + login
+                + '<p>' + escapeOnboardingHtml(obT('onboarding_js_docker_restart', 'To open Birkly again later, use this site address in your browser. Keep the container running.')) + '</p>'
+                + next;
+        } else if (this.installPath === 'local') {
             const command = this.localRestartCommand();
             body.innerHTML = '<p><strong>' + escapeOnboardingHtml(obT('onboarding_js_local_title', 'You are running Birkly locally.')) + '</strong></p>'
                 + login
@@ -316,10 +323,12 @@ const onboarding = {
         const slot = document.getElementById('onboarding-return-reminder');
         if (!slot) return;
         const adminUrl = Birkly.url('/admin/index.php');
-        const command = this.installPath === 'cloud' ? '' : this.localRestartCommand();
         let html = '<p><strong>' + escapeOnboardingHtml(obT('onboarding_js_return_title', 'How to open Birkly again')) + '</strong></p>'
             + '<p>' + escapeOnboardingHtml(obT('onboarding_js_admin_login', 'Admin login:')) + ' <a href="' + escapeOnboardingHtml(adminUrl) + '">' + escapeOnboardingHtml(adminUrl) + '</a></p>';
-        if (this.installPath !== 'cloud') {
+        if (this.isDocker) {
+            html += '<p>' + escapeOnboardingHtml(obT('onboarding_js_docker_restart', 'To open Birkly again later, use this site address in your browser. Keep the container running.')) + '</p>';
+        } else if (this.installPath !== 'cloud') {
+            const command = this.localRestartCommand();
             html += '<p>' + escapeOnboardingHtml(obT('onboarding_js_local_restart', 'To start again later, open a terminal in your Birkly folder and run {command}. Leave that window open, then open the admin login above.', { command: command })).replace(escapeOnboardingHtml(command), '<code>' + escapeOnboardingHtml(command) + '</code>') + '</p>';
         }
         slot.innerHTML = html;

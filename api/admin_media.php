@@ -559,7 +559,9 @@ function uploadMedia() {
         'type'       => $fileType,
         'size'       => $fileSize,
         'created_at' => date('Y-m-d H:i:s'),
-        'uploaded_by'=> 'Admin',
+        'uploaded_by'=> (isset($_SESSION['user']['name']) && trim((string)$_SESSION['user']['name']) !== '')
+            ? trim((string)$_SESSION['user']['name'])
+            : (isset($_SESSION['user']['email']) ? (string)$_SESSION['user']['email'] : (isset($_SESSION['user']['id']) ? (string)$_SESSION['user']['id'] : 'Admin')),
         'folder'     => $folder,
         'alt_text'   => '',
         'focal_point'=> normalizeFocalPoint(null),

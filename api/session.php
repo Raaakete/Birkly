@@ -187,9 +187,13 @@ function birkly_cms_session_save_path(): ?string
 }
 
 function haru_secure_session_start() {
-    if (session_status() === PHP_SESSION_NONE) {
-        session_name(BIRKLY_CMS_SESSION_NAME);
+    // Must return before session_name()/session_save_path() when a session is
+    // already active (Docker/nginx warns otherwise on every nested include).
+    if (session_status() !== PHP_SESSION_NONE) {
+        return;
     }
+
+    session_name(BIRKLY_CMS_SESSION_NAME);
 
     $sessionDir = birkly_cms_session_save_path();
     if ($sessionDir !== null) {
@@ -211,9 +215,7 @@ function haru_secure_session_start() {
         'httponly' => true,
         'samesite' => 'Lax'
     ]);
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
+    session_start();
 }
 
 /**

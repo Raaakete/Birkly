@@ -189,28 +189,29 @@ function birkly_resolve_user_account_path(string $userId, ?string $email = null)
 function birkly_load_user_account_for_session(array $sessionUser): ?array
 {
     $email = strtolower(trim((string) ($sessionUser['email'] ?? '')));
-    if ($email !== '') {
-        $user = birkly_load_user_account($email);
-        if ($user !== null) {
-            return $user;
+    $userId = trim((string) ($sessionUser['id'] ?? ''));
+
+    // Prefer CMS account id so a site member cannot spoof by using the owner's email.
+    if ($userId !== '') {
+        $path = birkly_resolve_user_account_path($userId, null);
+        if ($path !== null) {
+            $user = json_decode((string) file_get_contents($path), true);
+            if (is_array($user)) {
+                $accountEmail = strtolower(trim((string) ($user['email'] ?? '')));
+                if ($email !== '' && $accountEmail !== '' && $email !== $accountEmail) {
+                    return null;
+                }
+                return $user;
+            }
         }
     }
 
-    $userId = trim((string) ($sessionUser['id'] ?? ''));
+    // Legacy sessions without a stable id: email fallback only when id is empty.
     if ($userId === '' && $email !== '') {
-        $userId = birkly_user_id_from_email($email);
-    }
-    if ($userId === '') {
-        return null;
+        return birkly_load_user_account($email);
     }
 
-    $path = birkly_resolve_user_account_path($userId, $email !== '' ? $email : null);
-    if ($path === null) {
-        return null;
-    }
-
-    $user = json_decode((string) file_get_contents($path), true);
-    return is_array($user) ? $user : null;
+    return null;
 }
 
 /** Per-user session version used to end other sessions after a password change. */

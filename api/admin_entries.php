@@ -116,10 +116,6 @@ if ($action === 'save') {
 }
 
 // Debug: Log the parsed action
-error_log("admin_entries.php: Parsed action = '$action' (type: " . gettype($action) . ")");
-error_log("admin_entries.php: REQUEST_URI = " . ($_SERVER['REQUEST_URI'] ?? 'not set'));
-error_log("admin_entries.php: _GET['action'] = " . ($_GET['action'] ?? 'not set'));
-error_log("admin_entries.php: _POST['action'] = " . ($_POST['action'] ?? 'not set'));
 
 // Normalize: 'create' and 'update' both map to 'save'
 // Only normalize if action is empty, create, or update - don't override valid actions like 'bulk'
@@ -476,12 +472,9 @@ function saveEntry() {
     if ($action === 'update' && !empty($entryId)) {
         $entry = birkly_entry_read_record($collectionSlug, $entryId);
         if ($entry !== null) {
-            error_log("DEBUG REVIEWER: Loaded existing entry, reviewer=" . ($entry['reviewer'] ?? 'none') . ", entryId=" . $entryId);
         } else {
-            error_log("DEBUG REVIEWER: Entry not found in storage: collection=" . $collectionSlug . ", entryId=" . $entryId);
         }
     } else {
-        error_log("DEBUG REVIEWER: Not loading entry - action=" . ($action ?? 'none') . ", entryId=" . ($entryId ?? 'none'));
     }
     
     // Generate entry ID if not provided (for new entries)
@@ -569,7 +562,6 @@ function saveEntry() {
         }
     }
     
-    error_log("DEBUG REVIEWER: submitted=" . ($reviewerSubmitted ? 'yes' : 'no') . ", value=" . ($reviewerValue ?? 'null') . ", status=" . $status . ", existing=" . ($entry['reviewer'] ?? 'none'));
     
     if ($reviewerSubmitted) {
         // Reviewer field was submitted (either visible or hidden)
@@ -584,33 +576,27 @@ function saveEntry() {
                     $userData = json_decode(file_get_contents($userFile), true);
                     if ($userData && strtolower(trim($userData['email'] ?? '')) === strtolower(trim($reviewerValue))) {
                         $normalizedReviewer = $userData['id'] ?? $reviewerValue;
-                        error_log("DEBUG REVIEWER: Converted email to user ID: " . $reviewerValue . " -> " . $normalizedReviewer);
                         break;
                     }
                 }
             }
             $entryOutput['reviewer'] = $normalizedReviewer;
-            error_log("DEBUG REVIEWER: Setting reviewer to: " . $normalizedReviewer);
         } else {
             // Reviewer field is explicitly empty
             if ($status === 'pending_review') {
                 // Status is pending_review and reviewer is empty - user explicitly cleared it
                 unset($entryOutput['reviewer']);
-                error_log("DEBUG REVIEWER: Clearing reviewer (status is pending_review)");
             } elseif (isset($entry['reviewer']) && !empty($entry['reviewer'])) {
                 // Status is not pending_review and reviewer was empty (field was hidden) - preserve existing reviewer
                 $entryOutput['reviewer'] = $entry['reviewer'];
-                error_log("DEBUG REVIEWER: Preserving existing reviewer: " . $entry['reviewer']);
             } else {
                 // No existing reviewer to preserve - remove it
                 unset($entryOutput['reviewer']);
-                error_log("DEBUG REVIEWER: No reviewer to preserve");
             }
         }
     } elseif (isset($entry['reviewer']) && !empty($entry['reviewer'])) {
         // Reviewer field not in POST at all, but exists in existing entry - preserve it
         $entryOutput['reviewer'] = $entry['reviewer'];
-        error_log("DEBUG REVIEWER: Preserving reviewer from existing entry: " . $entry['reviewer']);
     }
     
     // Don't save reviewer_hidden to the entry - it's only a form helper
@@ -1008,7 +994,6 @@ function saveEntry() {
         $entryStatus = $entryOutput['status'] ?? '';
         $reviewerId = $entryOutput['reviewer'] ?? '';
         
-        error_log("DEBUG: Checking notification - status=" . $entryStatus . ", reviewer=" . $reviewerId);
         
         if ($entryStatus === 'pending_review' && !empty($reviewerId)) {
             // Get reviewer's email
@@ -1017,7 +1002,6 @@ function saveEntry() {
             
             // Try to get reviewer info from user files
             $userFiles = glob(__DIR__ . '/../users/*.json');
-            error_log("DEBUG: Looking for reviewer with ID=" . $reviewerId . ", found " . count($userFiles) . " user files");
             
             foreach ($userFiles as $userFile) {
                 $userData = json_decode(file_get_contents($userFile), true);
@@ -1028,14 +1012,12 @@ function saveEntry() {
                     if ($userId === $reviewerId || $userEmail === $reviewerId) {
                         $reviewerEmail = $userEmail ?: $userId; // Use email if available, otherwise use ID
                         $reviewerName = $userData['name'] ?? $reviewerEmail;
-                        error_log("DEBUG: Found reviewer - email=" . $reviewerEmail . ", name=" . $reviewerName);
                         break;
                     }
                 }
             }
             
             if (!$reviewerEmail) {
-                error_log("DEBUG: Reviewer not found for ID=" . $reviewerId);
             }
             
             // If we found the reviewer, create a notification log entry for them
@@ -1075,9 +1057,7 @@ function saveEntry() {
                 }
                 
                 // Log for debugging
-                error_log("Review notification: reviewer=" . $reviewerEmail . " (normalized: " . strtolower(trim($reviewerEmail)) . "), entry=" . $entryId . ", result=" . ($result !== false ? 'success (' . $result . ' bytes)' : 'failed') . ", logFile=" . $logFile);
             } else {
-                error_log("Review notification NOT created: reviewer not found for ID=" . $reviewerId);
             }
         }
         
@@ -1525,7 +1505,6 @@ function performBulkOperation() {
         $input = readJsonRequestBody();
         
         if (!$input) {
-            error_log("performBulkOperation: Failed to decode JSON input");
             return ['status' => 'error', 'message' => 'Invalid request data'];
         }
         
@@ -1533,9 +1512,7 @@ function performBulkOperation() {
         $action = $input['action'] ?? '';
         $entryIds = $input['entry_ids'] ?? $input['ids'] ?? $input['entryIds'] ?? [];
         
-        error_log("performBulkOperation: collection=$collectionSlug, action=$action, entryIds=" . count($entryIds));
     } catch (Exception $e) {
-        error_log("performBulkOperation: Exception at start: " . $e->getMessage());
         return ['status' => 'error', 'message' => 'Error reading request: ' . $e->getMessage()];
     }
     
@@ -1559,36 +1536,25 @@ function performBulkOperation() {
     }
     
     // Validate CSRF token
-    error_log("performBulkOperation: Validating CSRF token");
     $csrf = $input['_csrf'] ?? '';
     if (!validateStateChangeCsrfToken($csrf, 'bulk_operation')) {
-        error_log("performBulkOperation: CSRF token validation failed");
         log_security_event('permission_denied', ['action' => 'bulk_operation', 'reason' => 'invalid CSRF']);
         return ['status' => 'error', 'message' => 'Invalid CSRF token'];
     }
-    error_log("performBulkOperation: CSRF token validated");
     
     // Validate collection exists
-    error_log("performBulkOperation: Validating collection");
     if (!birkly_entry_collection_exists($collectionSlug)) {
-        error_log("performBulkOperation: Collection not found: $collectionSlug");
         return ['status' => 'error', 'message' => 'Invalid collection'];
     }
-    error_log("performBulkOperation: Collection validated");
     
     // Initialize cache for invalidation
-    error_log("performBulkOperation: Initializing cache");
     $cache = new Cache();
-    error_log("performBulkOperation: Cache initialized");
     
-    error_log("performBulkOperation: Starting to process entries");
     $successCount = 0;
     $errorCount = 0;
     $errors = [];
     
-    error_log("performBulkOperation: Processing " . count($entryIds) . " entries");
     foreach ($entryIds as $entryId) {
-        error_log("performBulkOperation: Processing entry $entryId");
         
         $entryData = loadEntryRecord($collectionSlug, $entryId);
         if ($entryData === null) {
@@ -1598,10 +1564,8 @@ function performBulkOperation() {
         }
         
         try {
-            error_log("performBulkOperation: Processing action '$action' for entry $entryId");
             switch ($action) {
                 case 'publish':
-                    error_log("performBulkOperation: Setting status to published");
                     saveVersionHistory($collectionSlug, $entryId, $entryData);
                     $entryData['status'] = 'published';
                     $entryData['version'] = intval($entryData['version'] ?? 1) + 1;
@@ -1609,7 +1573,6 @@ function performBulkOperation() {
                     break;
                     
                 case 'unpublish':
-                    error_log("performBulkOperation: Setting status to unpublished");
                     saveVersionHistory($collectionSlug, $entryId, $entryData);
                     $entryData['status'] = 'unpublished';
                     $entryData['version'] = intval($entryData['version'] ?? 1) + 1;
@@ -1617,7 +1580,6 @@ function performBulkOperation() {
                     break;
                     
                 case 'delete':
-                    error_log("performBulkOperation: Moving entry to trash");
                     saveVersionHistory($collectionSlug, $entryId, $entryData);
                     $entryData['status'] = 'trashed';
                     $entryData['version'] = intval($entryData['version'] ?? 1) + 1;
@@ -1625,7 +1587,6 @@ function performBulkOperation() {
                     $entryData['updated_at'] = date('Y-m-d H:i:s');
                     break;
                 case 'restore':
-                    error_log("performBulkOperation: Restoring entry from trash");
                     saveVersionHistory($collectionSlug, $entryId, $entryData);
                     $entryData['status'] = 'unpublished';
                     $entryData['version'] = intval($entryData['version'] ?? 1) + 1;
@@ -1636,11 +1597,9 @@ function performBulkOperation() {
                 default:
                     $errorCount++;
                     $errors[] = "Unknown action: $action";
-                    error_log("performBulkOperation: Unknown action '$action' for entry $entryId");
                     continue 2;
             }
             
-            error_log("performBulkOperation: Saving entry file");
             if (persistEntryRecord($collectionSlug, $entryId, $entryData)) {
                 $successCount++;
             } else {

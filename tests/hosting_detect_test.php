@@ -70,11 +70,47 @@ try {
     assert_true('detect sees project dir', !empty($detect['has_project_dir']));
 
     $proposal = birkly_hosting_propose_config();
-    assert_true('proposal includes changes when cms empty', count($proposal['changes'] ?? []) > 0);
     assert_true(
         'proposal fills cms_base_url from request',
         str_contains((string) ($proposal['proposal']['cms_base_url'] ?? ''), 'localhost:8080')
     );
+    $localAliases = array_merge(
+        (array) ($proposal['proposal']['cms_host_aliases'] ?? []),
+        (array) ($proposal['proposal']['public_host_aliases'] ?? [])
+    );
+    assert_true(
+        'proposal skips www alias for localhost',
+        !in_array('www.localhost', $localAliases, true)
+    );
+
+    // Non-local host: propose should suggest a www counterpart (and report a change).
+    $_SERVER['HTTP_HOST'] = 'setup.example.com:8080';
+    $_SERVER['SERVER_NAME'] = 'setup.example.com';
+    detect_test_write([
+        'cms_base_url' => '',
+        'public_site_mode' => 'none',
+        'public_site_url' => '',
+        'cms_host_aliases' => [],
+        'public_host_aliases' => [],
+        'same_host_landing' => 'admin',
+        'strict_admin_host' => true,
+    ]);
+    $publicProposal = birkly_hosting_propose_config();
+    $publicAliases = array_merge(
+        (array) ($publicProposal['proposal']['cms_host_aliases'] ?? []),
+        (array) ($publicProposal['proposal']['public_host_aliases'] ?? [])
+    );
+    assert_true(
+        'proposal suggests www alias for public hostname',
+        in_array('www.setup.example.com', $publicAliases, true)
+    );
+    assert_true(
+        'proposal includes changes when www alias is new',
+        count($publicProposal['changes'] ?? []) > 0
+    );
+
+    $_SERVER['HTTP_HOST'] = 'localhost:8080';
+    $_SERVER['SERVER_NAME'] = 'localhost';
 
     putenv('BIRKLY_CMS_BASE_URL=https://env.example.com');
     birkly_hosting_reset_cache();

@@ -41,6 +41,14 @@ if (birkly_deny_git_metadata_request($routedUri) || birkly_deny_private_tree_req
     return true;
 }
 
+// Deny dotfiles under /media (e.g. .metadata.json) on the built-in server.
+if (preg_match('#^/media/(?:.*/)?\.[^/]+$#i', $routedUri) === 1) {
+    http_response_code(404);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'Not Found';
+    return true;
+}
+
 // Fast path for static assets on PHP's built-in server: do not boot routes/plugins.
 // Admin CSS uses many @import files; without this, every .css/.js hit pays full bootstrap
 // and serializes behind the single worker — making local admin feel unusable.

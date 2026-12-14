@@ -808,13 +808,11 @@
         initAnalytics();
     }
 
-    // Enable verbose debug logs when URL contains ?__dbg=1 or when on localhost (dev server)
+    // Verbose debug only when the page opts in (?__dbg). Never auto-enable on
+    // localhost/127.0.0.1 — Docker and local installs are real visitor traffic.
     Birkly.debug = (function() {
         try {
-            if (new URLSearchParams(window.location.search).has('__dbg')) return true;
-            const host = window.location.hostname || '';
-            if (host === 'localhost' || host === '127.0.0.1') return true;
-            return false;
+            return new URLSearchParams(window.location.search).has('__dbg');
         } catch (_) { return false; }
     })();
 

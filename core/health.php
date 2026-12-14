@@ -65,9 +65,10 @@ function birkly_health_checks_catalog(array $writable, array $disk, array $marke
         'disk' => ['status' => $diskStatus],
         'marketplace' => ['status' => $marketplaceStatus],
     ];
-    if (is_array($studio)) {
+    // Studio is optional — a missing/inactive plugin must not mark the site degraded.
+    if (is_array($studio) && !empty($studio['plugin_active'])) {
         $checks['studio'] = [
-            'status' => !empty($studio['route_ready']) ? 'ok' : (!empty($studio['public_entry']) ? 'degraded' : 'error'),
+            'status' => !empty($studio['route_ready']) ? 'ok' : 'degraded',
         ];
     }
 

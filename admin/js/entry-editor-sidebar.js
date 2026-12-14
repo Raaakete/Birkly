@@ -68,16 +68,18 @@
         if (config.public_permalink_template) {
             return String(config.public_permalink_template).replace('{slug}', slug);
         }
-        const collection = config.collection_slug || 'collection';
-        const siteUrl = (config.site_url || '').replace(/\/$/, '');
-        const path = '/' + collection + '/' + slug;
-        return siteUrl ? siteUrl + path : path;
+        // No matching public page template — do not invent a /{collection}/{slug} URL.
+        return '';
     }
 
     function updatePermalinkPreview() {
         const code = $('permalink-preview-url');
-        if (code) {
-            code.textContent = buildPermalink();
+        if (!code) return;
+        const url = buildPermalink();
+        code.textContent = url || '—';
+        const wrap = code.closest('.permalink-preview, .entry-permalink, [data-permalink-preview]');
+        if (wrap) {
+            wrap.hidden = !url;
         }
     }
 

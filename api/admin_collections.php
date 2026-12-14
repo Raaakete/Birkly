@@ -20,11 +20,7 @@ if (!headers_sent() && !isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
 }
 
 // Debug: Log the request (this will always run now, even if there are errors later)
-error_log("=== admin_collections.php called ===");
-error_log("Method: " . $_SERVER['REQUEST_METHOD']);
-error_log("POST keys: " . implode(', ', array_keys($_POST ?? [])));
 if (!empty($_POST['sub_collections'])) {
-    error_log("Sub-collections present in POST: " . (is_array($_POST['sub_collections']) ? count($_POST['sub_collections']) : 'not array'));
 }
 
 // Only allow POST requests
@@ -423,13 +419,6 @@ try {
     $multilanguageLanguages = $_POST['multilanguage_languages'] ?? [];
     $subCollections = $_POST['sub_collections'] ?? [];
     
-    error_log("Processing form data:");
-    error_log("name: " . $name);
-    error_log("slug: " . $slug);
-    error_log("description: " . $description);
-    error_log("template: " . $template);
-    error_log("sort: " . $sort);
-    error_log("fields: " . print_r($fields, true));
     
     require_once __DIR__ . '/../core/entry_slug.php';
 
@@ -454,31 +443,20 @@ try {
         throw new Exception('Collection slug is required');
     }
     
-    error_log("Generated slug: " . $slug);
     
     // Validate slug format
-    error_log("Validating slug format: " . $slug);
     if (!preg_match('/^[a-z0-9-]+$/', $slug)) {
-        error_log("Slug validation failed for: " . $slug);
         throw new Exception('Slug can only contain lowercase letters, numbers, and hyphens');
     }
     
-    error_log("Slug validation passed");
     
     $collectionDir = $collectionsPath . '/' . $slug;
     
-    error_log("Collection path: " . $collectionsPath);
-    error_log("Collection dir: " . $collectionDir);
-    error_log("Collections path exists: " . (is_dir($collectionsPath) ? 'yes' : 'no'));
-    error_log("Collection dir exists: " . (is_dir($collectionDir) ? 'yes' : 'no'));
     
     if (!$existingCollection && is_dir($collectionDir)) {
         $collectionFile = $collectionDir . '/collection.json';
-        error_log("Collection file: " . $collectionFile);
-        error_log("Collection file exists: " . (file_exists($collectionFile) ? 'yes' : 'no'));
         if (file_exists($collectionFile)) {
             $existingCollection = json_decode(file_get_contents($collectionFile), true);
-            error_log("Existing collection found: " . print_r($existingCollection, true));
         }
     }
 
@@ -510,15 +488,11 @@ try {
 
     // Create collection directory if it doesn't exist
     if (!is_dir($collectionsPath)) {
-        error_log("Creating collections directory: " . $collectionsPath);
         $result = mkdir($collectionsPath, 0755, true);
-        error_log("mkdir result: " . ($result ? 'success' : 'failed'));
     }
     
     if (!is_dir($collectionDir)) {
-        error_log("Creating collection directory: " . $collectionDir);
         $result = mkdir($collectionDir, 0755, true);
-        error_log("mkdir result: " . ($result ? 'success' : 'failed'));
     }
     
     // Generate API key if Public API is selected and no key exists
@@ -595,17 +569,13 @@ try {
     }
     
     // Process and save sub-collections
-    error_log("Raw sub_collections POST data: " . print_r($subCollections, true));
     
     if (!empty($_POST['sub_collections_replace'])) {
         $processedSubCollections = [];
         if (is_array($subCollections) && count($subCollections) > 0) {
         foreach ($subCollections as $subCollectionIndex => $subCollectionData) {
-            error_log("Processing sub-collection index: $subCollectionIndex");
-            error_log("Sub-collection data keys: " . implode(', ', array_keys($subCollectionData)));
             
             if (empty($subCollectionData['slug']) || empty($subCollectionData['name'])) {
-                error_log("Skipping sub-collection: missing slug or name");
                 continue; // Skip invalid sub-collections
             }
             
@@ -616,30 +586,24 @@ try {
             // Check for schema[fields] structure (form sends: sub_collections[index][schema][fields][fieldIndex][type])
             if (isset($subCollectionData['schema']['fields']) && is_array($subCollectionData['schema']['fields'])) {
                 $subCollectionFields = $subCollectionData['schema']['fields'];
-                error_log("Found fields in schema[fields] structure: " . count($subCollectionFields));
             } 
             // Check for direct fields structure (backward compatibility)
             elseif (isset($subCollectionData['fields']) && is_array($subCollectionData['fields'])) {
                 $subCollectionFields = $subCollectionData['fields'];
-                error_log("Found fields in direct fields structure: " . count($subCollectionFields));
             } else {
-                error_log("No fields found in sub-collection data. Available keys: " . implode(', ', array_keys($subCollectionData)));
                 if (isset($subCollectionData['schema'])) {
-                    error_log("Schema structure: " . print_r($subCollectionData['schema'], true));
                 }
             }
             
             // Debug logging
             error_log("Sub-collection '" . ($subCollectionData['name'] ?? 'unnamed') . "': Found " . count($subCollectionFields) . " fields");
             if (count($subCollectionFields) > 0) {
-                error_log("First field sample: " . json_encode(array_slice($subCollectionFields, 0, 1, true)));
             }
             
             // Process sub-collection fields similar to main collection fields
             $processedSubFields = [];
             if (is_array($subCollectionFields) && count($subCollectionFields) > 0) {
                 foreach ($subCollectionFields as $fieldId => $fieldData) {
-                    error_log("Processing field ID: $fieldId, data: " . print_r($fieldData, true));
                     
                     // Check if field has required data - be more lenient with name (can be auto-generated from label)
                     $fieldName = $fieldData['name'] ?? '';
@@ -653,7 +617,6 @@ try {
                     
                     // Skip if still no name or no type
                     if (empty($fieldName) || empty($fieldType)) {
-                        error_log("Skipping field: missing name or type (name: '$fieldName', type: '$fieldType')");
                         continue; // Skip invalid fields
                     }
                     
@@ -709,11 +672,9 @@ try {
                         }
                     }
 
-                    error_log("Processed field: " . json_encode($field));
                     $processedSubFields[] = $field;
                 }
             } else {
-                error_log("No fields to process for sub-collection '" . ($subCollectionData['name'] ?? 'unnamed') . "'");
             }
             
             $subCollection = [
@@ -739,18 +700,14 @@ try {
             $parentFieldName = $slug . '_id';
             $subCollection['parent_field'] = $parentFieldName;
             
-            error_log("Final sub-collection structure: " . json_encode($subCollection, JSON_PRETTY_PRINT));
             $processedSubCollections[] = $subCollection;
         }
         }
         $collectionData['sub_collections'] = $processedSubCollections;
-        error_log("Total processed sub-collections: " . count($processedSubCollections));
     } else {
-        error_log("No sub-collections replace flag or empty replace payload");
         // Preserve existing sub_collections when replace marker absent (API-only updates)
         if ($existingCollection && isset($existingCollection['sub_collections'])) {
             $collectionData['sub_collections'] = $existingCollection['sub_collections'];
-            error_log("Preserving existing sub-collections: " . count($existingCollection['sub_collections']));
         } else {
             $collectionData['sub_collections'] = [];
         }
@@ -771,7 +728,6 @@ try {
             }
             
             // Debug: Log field data
-            error_log("Processing field ID: $fieldId, type: " . ($fieldData['type'] ?? 'missing') . ", keys: " . implode(', ', array_keys($fieldData)));
             
             $fieldName = strtolower(trim(preg_replace('/[^A-Za-z0-9_]+/', '_', $fieldData['name'])));
 
@@ -941,9 +897,7 @@ try {
             if ($fieldType === 'content-editor' || $fieldType === 'contenteditor') {
                 if (isset($fieldData['css_url']) && !empty(trim($fieldData['css_url']))) {
                     $field['css_url'] = trim($fieldData['css_url']);
-                    error_log("ContentEditor: Saved css_url: " . $field['css_url']);
                 } else {
-                    error_log("ContentEditor: css_url not set or empty. fieldType: " . $fieldType . ", fieldData keys: " . implode(', ', array_keys($fieldData)));
                 }
             }
             
