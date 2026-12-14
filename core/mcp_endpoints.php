@@ -76,7 +76,19 @@ function birkly_mcp_key_suffix(string $apiKey): string
 
 function birkly_mcp_hash_api_key(string $plainKey): string
 {
-    return password_hash($plainKey, PASSWORD_DEFAULT);
+    return hash('sha256', $plainKey);
+}
+
+function birkly_mcp_is_bcrypt_key_hash(string $hash): bool
+{
+    return str_starts_with($hash, '$2y$')
+        || str_starts_with($hash, '$2a$')
+        || str_starts_with($hash, '$2b$');
+}
+
+function birkly_mcp_is_sha256_key_hash(string $hash): bool
+{
+    return (bool) preg_match('/^[a-f0-9]{64}$/i', $hash);
 }
 
 function birkly_mcp_apply_hashed_key(array &$endpoint, string $fieldPrefix, string $plainKey): void
@@ -121,22 +133,45 @@ function birkly_mcp_migrate_store_key_hashes(array &$store): bool
     return $changed;
 }
 
-function birkly_mcp_stored_key_matches(string $apiKey, array $endpoint, string $fieldPrefix): bool
+/**
+ * @return array{matched: bool, needs_upgrade: bool}
+ */
+function birkly_mcp_stored_key_match_info(string $apiKey, array $endpoint, string $fieldPrefix): array
 {
     $hashKey = $fieldPrefix . '_hash';
     $plainField = $fieldPrefix;
 
     $hash = $endpoint[$hashKey] ?? null;
     if (is_string($hash) && $hash !== '') {
-        return password_verify($apiKey, $hash);
+        if (birkly_mcp_is_sha256_key_hash($hash)) {
+            return [
+                'matched' => hash_equals(strtolower($hash), birkly_mcp_hash_api_key($apiKey)),
+                'needs_upgrade' => false,
+            ];
+        }
+        if (birkly_mcp_is_bcrypt_key_hash($hash)) {
+            $ok = password_verify($apiKey, $hash);
+            return ['matched' => $ok, 'needs_upgrade' => $ok];
+        }
+        // Unknown hash format — treat as opaque compare of sha256 digest if length matches.
+        return [
+            'matched' => hash_equals($hash, birkly_mcp_hash_api_key($apiKey)),
+            'needs_upgrade' => false,
+        ];
     }
 
     $plain = $endpoint[$plainField] ?? null;
     if (is_string($plain) && $plain !== '') {
-        return hash_equals($plain, $apiKey);
+        $ok = hash_equals($plain, $apiKey);
+        return ['matched' => $ok, 'needs_upgrade' => $ok];
     }
 
-    return false;
+    return ['matched' => false, 'needs_upgrade' => false];
+}
+
+function birkly_mcp_stored_key_matches(string $apiKey, array $endpoint, string $fieldPrefix): bool
+{
+    return birkly_mcp_stored_key_match_info($apiKey, $endpoint, $fieldPrefix)['matched'];
 }
 
 function birkly_mcp_normalize_auth_mode(string $mode): string
@@ -339,35 +374,63 @@ function birkly_mcp_revoke_endpoint(string $id): bool
     return birkly_mcp_save_store($store);
 }
 
-function birkly_mcp_key_matches_endpoint(array $endpoint, string $apiKey): bool
+/**
+ * @return array{matched: bool, upgrade_field: ?string}
+ */
+function birkly_mcp_key_match_detail(array $endpoint, string $apiKey): array
 {
     if (($endpoint['status'] ?? 'active') !== 'active') {
-        return false;
+        return ['matched' => false, 'upgrade_field' => null];
     }
 
     if (!empty($endpoint['locked_until']) && strtotime($endpoint['locked_until']) > time()) {
-        return false;
+        return ['matched' => false, 'upgrade_field' => null];
     }
 
-    if (birkly_mcp_stored_key_matches($apiKey, $endpoint, 'mcp_api_key')) {
-        return true;
+    $current = birkly_mcp_stored_key_match_info($apiKey, $endpoint, 'mcp_api_key');
+    if ($current['matched']) {
+        return [
+            'matched' => true,
+            'upgrade_field' => $current['needs_upgrade'] ? 'mcp_api_key' : null,
+        ];
     }
 
     if (!empty($endpoint['previous_key_expires_at']) && strtotime($endpoint['previous_key_expires_at']) >= time()) {
-        if (birkly_mcp_stored_key_matches($apiKey, $endpoint, 'previous_mcp_api_key')) {
-            return true;
+        $previous = birkly_mcp_stored_key_match_info($apiKey, $endpoint, 'previous_mcp_api_key');
+        if ($previous['matched']) {
+            return [
+                'matched' => true,
+                'upgrade_field' => $previous['needs_upgrade'] ? 'previous_mcp_api_key' : null,
+            ];
         }
     }
 
-    return false;
+    return ['matched' => false, 'upgrade_field' => null];
+}
+
+function birkly_mcp_key_matches_endpoint(array $endpoint, string $apiKey): bool
+{
+    return birkly_mcp_key_match_detail($endpoint, $apiKey)['matched'];
 }
 
 function birkly_mcp_resolve_endpoint_by_key(string $apiKey): ?array
 {
-    foreach (birkly_mcp_load_store()['endpoints'] as $endpoint) {
-        if (birkly_mcp_key_matches_endpoint($endpoint, $apiKey)) {
-            return $endpoint;
+    $store = birkly_mcp_load_store();
+    foreach ($store['endpoints'] as $index => $endpoint) {
+        if (!is_array($endpoint)) {
+            continue;
         }
+        $detail = birkly_mcp_key_match_detail($endpoint, $apiKey);
+        if (!$detail['matched']) {
+            continue;
+        }
+        if ($detail['upgrade_field'] !== null) {
+            birkly_mcp_apply_hashed_key($store['endpoints'][$index], $detail['upgrade_field'], $apiKey);
+            birkly_mcp_save_store($store);
+            $endpoint = $store['endpoints'][$index];
+        }
+
+        return $endpoint;
     }
     return null;
 }

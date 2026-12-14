@@ -32,7 +32,7 @@ function pwd_reset_assert(string $name, bool $ok, string $detail = ''): void
     }
 }
 
-$email = 'admin@example.com';
+$email = 'admin-' . bin2hex(random_bytes(4)) . '@example.com';
 $userId = md5($email);
 $storage = new Storage($testRoot . '/users');
 $storage->write($userId . '.json', [
@@ -40,6 +40,7 @@ $storage->write($userId . '.json', [
     'email' => $email,
     'role' => 'admin',
     'password' => password_hash('OldPassword123!', PASSWORD_DEFAULT),
+    'session_version' => 1,
     '2fa' => ['enabled' => true, 'secret' => 'TESTSECRET'],
 ]);
 
@@ -59,6 +60,26 @@ file_put_contents($testRoot . '/settings/connections.json', json_encode([
 ], JSON_THROW_ON_ERROR));
 
 $neutral = birkly_password_reset_neutral_message();
+
+// Without a saved CMS URL, email reset must not be offered / must not send.
+pwd_reset_assert('email unavailable without cms_base_url', birkly_password_reset_email_available() === false);
+$rNoUrl = birkly_password_reset_request($email, '203.0.113.9');
+pwd_reset_assert('request without cms url stays neutral', ($rNoUrl['message'] ?? '') === $neutral);
+pwd_reset_assert('no token without cms url', count(birkly_password_reset_load_tokens()['tokens'] ?? []) === 0);
+
+file_put_contents($testRoot . '/settings/hosting.json', json_encode([
+    'schema_version' => 2,
+    'cms_base_url' => 'https://cms.example.test',
+    'public_site_mode' => 'none',
+    'public_site_url' => '',
+], JSON_THROW_ON_ERROR));
+
+pwd_reset_assert('email available with cms_base_url', birkly_password_reset_email_available() === true);
+pwd_reset_assert(
+    'reset url is absolute to saved cms host',
+    (bool) preg_match('#^https://cms\.example\.test/admin/reset-password\.php\?token=#', birkly_password_reset_url('abc'))
+);
+
 $r1 = birkly_password_reset_request($email, '203.0.113.10');
 pwd_reset_assert('request returns neutral message', ($r1['message'] ?? '') === $neutral);
 
@@ -67,6 +88,17 @@ pwd_reset_assert('unknown email same neutral message', ($rUnknown['message'] ?? 
 
 $tokenStore = birkly_password_reset_load_tokens();
 pwd_reset_assert('token created for known user', count($tokenStore['tokens'] ?? []) === 1);
+
+$mailLog = $testRoot . '/logs/mail.jsonl';
+pwd_reset_assert('mail log written', is_file($mailLog));
+$mailLine = is_file($mailLog) ? trim((string) file_get_contents($mailLog)) : '';
+$mailEntry = $mailLine !== '' ? json_decode($mailLine, true) : null;
+$mailBody = is_array($mailEntry) ? (string) ($mailEntry['body_preview'] ?? '') : '';
+pwd_reset_assert(
+    'email contains absolute https link to saved address',
+    (bool) preg_match('#https://cms\.example\.test/admin/reset-password\.php\?token=[a-f0-9]{64}#i', $mailBody),
+    substr($mailBody, 0, 240)
+);
 
 $token = null;
 foreach (array_keys($tokenStore['tokens']) as $hash) {
@@ -97,6 +129,7 @@ pwd_reset_assert('complete succeeds', ($done['ok'] ?? false) === true);
 $user = json_decode((string) file_get_contents($testRoot . '/users/' . $userId . '.json'), true);
 pwd_reset_assert('password updated', password_verify($newPassword, $user['password'] ?? ''));
 pwd_reset_assert('2fa still enabled', !empty($user['2fa']['enabled']));
+pwd_reset_assert('session_version bumped', (int) ($user['session_version'] ?? 0) === 2);
 
 $afterStore = birkly_password_reset_load_tokens();
 pwd_reset_assert('token consumed', count($afterStore['tokens'] ?? []) === 0);

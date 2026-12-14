@@ -574,6 +574,9 @@ function cms_mcp_handler_users(string $subAction, array $input, array $aiUser): 
                     return cms_mcp_error($strength['message'] ?? 'Weak password');
                 }
                 $user['password'] = password_hash((string) $updates['password'], PASSWORD_DEFAULT);
+                if (function_exists('birkly_bump_user_session_version')) {
+                    birkly_bump_user_session_version($user);
+                }
             }
             $user = birkly_save_user_with_2fa_policy($user);
             $user['updated_at'] = date('c');

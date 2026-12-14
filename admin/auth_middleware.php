@@ -43,6 +43,13 @@ function requireAdminAuth() {
         header('Location: ' . birkly_url('/admin/login.php?timeout=1'));
         exit;
     }
+
+    if (function_exists('birkly_enforce_session_version') && !birkly_enforce_session_version()) {
+        session_unset();
+        session_destroy();
+        header('Location: ' . birkly_url('/admin/login.php?timeout=1'));
+        exit;
+    }
     
     // Update last activity
     $_SESSION['last_activity'] = $now;

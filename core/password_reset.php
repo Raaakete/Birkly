@@ -30,9 +30,40 @@ function birkly_password_reset_is_local_dev(): bool
     return function_exists('birkly_is_local_dev_request') && birkly_is_local_dev_request();
 }
 
-/** Whether outbound email can deliver reset messages. */
+/**
+ * Saved CMS base URL from settings/hosting.json only (never request Host).
+ */
+function birkly_password_reset_saved_cms_base_url(): string
+{
+    $path = birkly_project_root() . '/settings/hosting.json';
+    if (!is_readable($path)) {
+        return '';
+    }
+
+    $decoded = json_decode((string) file_get_contents($path), true);
+    if (!is_array($decoded)) {
+        return '';
+    }
+
+    $url = trim((string) ($decoded['cms_base_url'] ?? ''));
+    if ($url === '') {
+        return '';
+    }
+
+    if (!preg_match('#^https?://#i', $url)) {
+        return '';
+    }
+
+    return rtrim($url, '/');
+}
+
+/** Whether outbound email can deliver reset messages (connection + saved CMS URL). */
 function birkly_password_reset_email_available(): bool
 {
+    if (birkly_password_reset_saved_cms_base_url() === '') {
+        return false;
+    }
+
     if (birkly_password_reset_is_local_dev()) {
         return true;
     }
@@ -93,9 +124,17 @@ function birkly_password_reset_invalidate_for_user(array &$store, string $userId
     }
 }
 
+/**
+ * Absolute reset URL from saved CMS address, or empty if none is saved.
+ */
 function birkly_password_reset_url(string $token): string
 {
-    return birkly_url('/admin/reset-password.php?token=' . rawurlencode($token));
+    $base = birkly_password_reset_saved_cms_base_url();
+    if ($base === '') {
+        return '';
+    }
+
+    return $base . '/admin/reset-password.php?token=' . rawurlencode($token);
 }
 
 function birkly_password_reset_neutral_message(): string
@@ -141,6 +180,11 @@ function birkly_password_reset_request(string $email, string $ip): array
         return ['ok' => true, 'message' => $message];
     }
 
+    if (birkly_password_reset_saved_cms_base_url() === '') {
+        // No saved CMS URL — never send a relative or Host-derived link.
+        return ['ok' => true, 'message' => $message];
+    }
+
     $token = bin2hex(random_bytes(32));
     $tokenHash = hash('sha256', $token);
     $userId = (string) ($user['id'] ?? birkly_user_id_from_email($email));
@@ -158,10 +202,11 @@ function birkly_password_reset_request(string $email, string $ip): array
 
     $resetUrl = birkly_password_reset_url($token);
     $subject = 'Reset your admin password';
-    $html = '<p>You requested a password reset for your admin account.</p>'
-        . '<p><a href="' . htmlspecialchars($resetUrl) . '">Reset your password</a></p>'
-        . '<p>This link expires in one hour. If you did not request this, you can ignore this email.</p>'
-        . '<p style="font-size:12px;color:#666;">' . htmlspecialchars($resetUrl) . '</p>';
+    $safeUrl = htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8');
+    $html = '<p>Reset link: ' . $safeUrl . '</p>'
+        . '<p>You requested a password reset for your admin account.</p>'
+        . '<p><a href="' . $safeUrl . '">Reset your password</a></p>'
+        . '<p>This link expires in one hour. If you did not request this, you can ignore this email.</p>';
 
     $sendResult = birkly_send_mail([
         'to' => $email,
@@ -231,6 +276,11 @@ function birkly_password_reset_complete(string $token, string $newPassword): arr
 
     $user['password'] = password_hash($newPassword, PASSWORD_DEFAULT);
     $user['password_reset_at'] = date('c');
+    if (function_exists('birkly_bump_user_session_version')) {
+        birkly_bump_user_session_version($user);
+    } else {
+        $user['session_version'] = (int) ($user['session_version'] ?? 0) + 1;
+    }
     file_put_contents($path, json_encode($user, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
     $store = birkly_password_reset_load_tokens();

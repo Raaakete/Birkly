@@ -116,6 +116,9 @@ if ($action === 'login') {
     session_regenerate_id(true);
     
     $_SESSION['user'] = $user;
+    $_SESSION['session_version'] = function_exists('birkly_user_session_version')
+        ? birkly_user_session_version($user)
+        : (int) ($user['session_version'] ?? 0);
     
     // Set language from user profile if available
     if (!empty($user['language'])) {
@@ -313,6 +316,9 @@ if ($action === 'update_user') {
     // Update password if provided
     if (!empty($updates['password'])) {
         $user['password'] = hashPassword($updates['password']);
+        if (function_exists('birkly_bump_user_session_version')) {
+            birkly_bump_user_session_version($user);
+        }
     }
 
     $user = birkly_save_user_with_2fa_policy($user);
@@ -773,10 +779,16 @@ if ($action === 'change_password') {
         exit;
     }
     
-    // Update password
+    // Update password and end other sessions for this account.
     $user['password'] = hashPassword($newPassword);
+    if (function_exists('birkly_bump_user_session_version')) {
+        birkly_bump_user_session_version($user);
+    }
     $user['updated_at'] = date('c');
     $result = birkly_save_user_account($user);
+    if ($result && isset($user['session_version'])) {
+        $_SESSION['session_version'] = (int) $user['session_version'];
+    }
     
     log_security_event('password_changed', ['user' => $_SESSION['user']['email'] ?? 'unknown']);
     

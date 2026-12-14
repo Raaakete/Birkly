@@ -200,6 +200,9 @@ function attemptLogin($email, $password) {
     unset($user['password']); // Don't store password in session
     session_regenerate_id(true);
     $_SESSION['user'] = $user;
+    $_SESSION['session_version'] = function_exists('birkly_user_session_version')
+        ? birkly_user_session_version($user)
+        : (int) ($user['session_version'] ?? 0);
     $_SESSION['last_activity'] = time();
     
     return ['success' => true, 'message' => 'Login successful.'];
@@ -332,7 +335,7 @@ $passwordResetCliScript = birkly_password_reset_cli_script_name();
                     <?php if (!$passwordResetEmailAvailable): ?>
                         <p class="u-text-xs u-fg-secondary u-m-0">
                             <?= htmlspecialchars(__('admin.auth_password_reset_cli_hint', ['script' => $passwordResetCliScript])) ?>
-                            <a href="https://docs.birkly.com/admin/users" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(__('admin.auth_password_reset_docs')) ?></a>
+                            <a href="https://docs.birkly.io/07-operations/self-host-install.html#locked-out-of-the-admin" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(__('admin.auth_password_reset_docs')) ?></a>
                         </p>
                     <?php endif; ?>
                 </div>

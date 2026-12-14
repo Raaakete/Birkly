@@ -82,7 +82,42 @@ foreach ($onDisk['endpoints'] as $row) {
     }
 }
 mcp_key_assert('disk stores hash not plain', $onDiskEp !== null && !empty($onDiskEp['mcp_api_key_hash']) && empty($onDiskEp['mcp_api_key']));
+mcp_key_assert(
+    'disk stores sha256 hash',
+    $onDiskEp !== null && preg_match('/^[a-f0-9]{64}$/i', (string) ($onDiskEp['mcp_api_key_hash'] ?? '')) === 1
+);
 mcp_key_assert('auth works after hash', birkly_mcp_resolve_endpoint_by_key($plainCreated) !== null);
+
+$bcryptPlain = bin2hex(random_bytes(32));
+$bcryptHash = password_hash($bcryptPlain, PASSWORD_BCRYPT, ['cost' => 12]);
+$onDisk = json_decode((string) file_get_contents($testRoot . '/settings/mcp_endpoints.json'), true);
+$onDisk['endpoints'][] = [
+    'id' => 'mcp_ep_bcrypt',
+    'name' => 'Bcrypt legacy',
+    'role' => 'viewer',
+    'status' => 'active',
+    'mcp_api_key_hash' => $bcryptHash,
+    'mcp_api_key_suffix' => substr($bcryptPlain, -4),
+    'previous_key_expires_at' => null,
+    'failed_auth_count' => 0,
+    'locked_until' => null,
+];
+file_put_contents($testRoot . '/settings/mcp_endpoints.json', json_encode($onDisk, JSON_THROW_ON_ERROR));
+mcp_key_assert('bcrypt key still authenticates', birkly_mcp_resolve_endpoint_by_key($bcryptPlain) !== null);
+$afterBcrypt = json_decode((string) file_get_contents($testRoot . '/settings/mcp_endpoints.json'), true);
+$bcryptEp = null;
+foreach (($afterBcrypt['endpoints'] ?? []) as $row) {
+    if (($row['id'] ?? '') === 'mcp_ep_bcrypt') {
+        $bcryptEp = $row;
+        break;
+    }
+}
+mcp_key_assert(
+    'bcrypt upgraded to sha256 on success',
+    $bcryptEp !== null
+        && preg_match('/^[a-f0-9]{64}$/i', (string) ($bcryptEp['mcp_api_key_hash'] ?? '')) === 1
+        && !str_starts_with((string) ($bcryptEp['mcp_api_key_hash'] ?? ''), '$2')
+);
 
 $rotated = birkly_mcp_rotate_endpoint_key((string) $created['id']);
 $newPlain = (string) ($rotated['mcp_api_key'] ?? '');

@@ -219,6 +219,20 @@ function birkly_load_user_account_for_session(array $sessionUser): ?array
  *
  * @param array<string, mixed> $user
  */
+/** Per-user session version used to end other sessions after a password change. */
+function birkly_user_session_version(array $user): int
+{
+    return max(0, (int) ($user['session_version'] ?? 0));
+}
+
+/**
+ * @param array<string, mixed> $user
+ */
+function birkly_bump_user_session_version(array &$user): void
+{
+    $user['session_version'] = birkly_user_session_version($user) + 1;
+}
+
 function birkly_save_user_account(array $user): bool
 {
     $email = strtolower(trim((string) ($user['email'] ?? '')));
