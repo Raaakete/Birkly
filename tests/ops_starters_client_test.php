@@ -5,6 +5,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/helpers/proc.php';
+
 require_once __DIR__ . '/../core/birkly_paths.php';
 require_once __DIR__ . '/../core/ops_starters_client.php';
 require_once __DIR__ . '/../core/demo_starter_templates.php';
@@ -187,14 +189,7 @@ if (is_file($tmp)) {
 exec('rm -rf ' . escapeshellarg($root) . ' ' . escapeshellarg($dockerRoot) . ' ' . escapeshellarg($restrictedRoot));
 
 if (is_resource($server)) {
-    proc_terminate($server);
-    if (isset($pipes[1])) {
-        fclose($pipes[1]);
-    }
-    if (isset($pipes[2])) {
-        fclose($pipes[2]);
-    }
-    proc_close($server);
+    birkly_test_proc_stop($server, $pipes ?? []);
 }
 if ($stubZip !== '' && is_file($stubZip)) {
     @unlink($stubZip);

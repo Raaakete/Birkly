@@ -35,7 +35,12 @@ touch($root . '/.birkly-docker');
 
 try {
     assert_true('detects docker deployment', birkly_is_docker_deployment($root) === true);
-    assert_true('core not writable in fixture', birkly_hub_update_program_dirs_writable($root) === false);
+    // chmod(0555) is not enforced on Windows NTFS the way it is on Unix.
+    if (DIRECTORY_SEPARATOR === '\\') {
+        echo "core not writable in fixture: skipped on Windows\n";
+    } else {
+        assert_true('core not writable in fixture', birkly_hub_update_program_dirs_writable($root) === false);
+    }
     assert_true(
         'install mode is docker_redeploy',
         birkly_hub_update_install_mode($root) === 'docker_redeploy',

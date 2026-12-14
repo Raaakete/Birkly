@@ -4,6 +4,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/helpers/proc.php';
+
 $root = dirname(__DIR__);
 $pluginUser = getenv('BIRKLY_PLUGIN_USER_ROOT');
 if (!is_string($pluginUser) || $pluginUser === '') {
@@ -282,16 +284,12 @@ try {
         pfgh_assert(is_array($firstAtt) && isset($firstAtt['url']), 'list_entries hydrates attachment');
         pfgh_assert(!is_string($firstAtt) || !preg_match('/^[a-f0-9]{32}$/', (string) $firstAtt), 'list_entries does not expose raw id');
 
-        proc_terminate($server);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        proc_close($server);
+        birkly_test_proc_stop($server, $pipes ?? []);
         $server = null;
     }
 } finally {
     if (is_resource($server ?? null)) {
-        proc_terminate($server);
-        proc_close($server);
+        birkly_test_proc_stop($server, $pipes ?? []);
     }
     pfgh_recursive_remove($collectionDir);
     foreach ([$ownerUserId, $otherUserId] as $siteUserId) {

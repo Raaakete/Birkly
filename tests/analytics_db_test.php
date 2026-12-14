@@ -13,6 +13,11 @@ function adb_assert(bool $condition, string $message): void
     }
 }
 
+if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+    fwrite(STDOUT, "analytics_db_test: skipped (pdo_sqlite driver missing)\n");
+    exit(0);
+}
+
 $dbPath = sys_get_temp_dir() . '/birkly-analytics-db-' . bin2hex(random_bytes(4)) . '.sqlite';
 putenv('BIRKLY_ANALYTICS_DB_PATH=' . $dbPath);
 

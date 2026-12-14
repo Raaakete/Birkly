@@ -5,6 +5,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/helpers/proc.php';
+
 $root = dirname(__DIR__);
 require_once $root . '/core/marketplace.php';
 require_once $root . '/core/marketplace/install.php';
@@ -103,14 +105,7 @@ try {
     }
 } finally {
     if (is_resource($server)) {
-        proc_terminate($server);
-        if (isset($pipes[1])) {
-            fclose($pipes[1]);
-        }
-        if (isset($pipes[2])) {
-            fclose($pipes[2]);
-        }
-        proc_close($server);
+        birkly_test_proc_stop($server, $pipes ?? []);
     }
     putenv('BIRKLY_MARKETPLACE_URL');
     putenv('BIRKLY_TEST_ARTIFACT_ZIP');

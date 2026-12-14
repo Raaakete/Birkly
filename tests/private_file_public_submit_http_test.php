@@ -4,6 +4,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/helpers/proc.php';
+
 $root = dirname(__DIR__);
 $errors = [];
 
@@ -149,13 +151,11 @@ try {
     $grantUrl = is_array($guestAttachment) ? (string) ($guestAttachment['url'] ?? '') : '';
     pfps_assert($grantUrl === '', 'guest sees no private-file grant URL');
 
-    proc_terminate($server);
-    proc_close($server);
+    birkly_test_proc_stop($server, $pipes ?? []);
     $server = null;
 } finally {
     if (is_resource($server ?? null)) {
-        proc_terminate($server);
-        proc_close($server);
+        birkly_test_proc_stop($server, $pipes ?? []);
     }
     pfps_recursive_remove($collectionDir);
     $meta = birkly_private_file_load_metadata();

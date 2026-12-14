@@ -126,62 +126,31 @@ try {
  */
 function ssr_settings_http_probe(string $root): ?array
 {
-    if (!function_exists('proc_open')) {
+    require_once __DIR__ . '/helpers/proc.php';
+
+    $server = birkly_test_php_server_start($root);
+    if ($server === null) {
         return null;
     }
 
-    $phpBin = PHP_BINARY ?: 'php';
-    $host = '127.0.0.1';
-    $port = 8100 + random_int(0, 400);
-    $cmd = escapeshellarg($phpBin) . ' -S ' . $host . ':' . $port . ' ' . escapeshellarg('server-router.php');
-
-    $descriptors = [
-        0 => ['pipe', 'r'],
-        1 => ['pipe', 'w'],
-        2 => ['pipe', 'w'],
-    ];
-    $proc = @proc_open($cmd, $descriptors, $pipes, $root);
-    if (!is_resource($proc)) {
-        return null;
-    }
-
-    $base = 'http://' . $host . ':' . $port;
-    $up = false;
-    for ($i = 0; $i < 40; $i++) {
-        usleep(100000); // 100ms
-        $conn = @fsockopen($host, $port, $errno, $errstr, 0.2);
-        if ($conn) {
-            fclose($conn);
-            $up = true;
-            break;
-        }
-    }
-
+    $base = 'http://' . $server['host'] . ':' . $server['port'];
     $result = null;
-    if ($up) {
-        $save = ssr_settings_http_post($base . '/api/project_site.php?action=save_settings', [
-            'action' => 'save_settings',
-            'render_mode' => 'server',
-        ]);
-        $invalidate = ssr_settings_http_post($base . '/api/project_site.php?action=invalidate_ssr_cache', [
-            'action' => 'invalidate_ssr_cache',
-        ]);
-        if ($save !== null && $invalidate !== null) {
-            $result = [
-                'save_status' => $save['status'],
-                'save_body' => $save['body'],
-                'invalidate_status' => $invalidate['status'],
-            ];
-        }
+    $save = ssr_settings_http_post($base . '/api/project_site.php?action=save_settings', [
+        'action' => 'save_settings',
+        'render_mode' => 'server',
+    ]);
+    $invalidate = ssr_settings_http_post($base . '/api/project_site.php?action=invalidate_ssr_cache', [
+        'action' => 'invalidate_ssr_cache',
+    ]);
+    if ($save !== null && $invalidate !== null) {
+        $result = [
+            'save_status' => $save['status'],
+            'save_body' => $save['body'],
+            'invalidate_status' => $invalidate['status'],
+        ];
     }
 
-    foreach ($pipes as $pipe) {
-        if (is_resource($pipe)) {
-            fclose($pipe);
-        }
-    }
-    proc_terminate($proc);
-    proc_close($proc);
+    birkly_test_proc_stop($server['proc'], $server['pipes']);
 
     return $result;
 }

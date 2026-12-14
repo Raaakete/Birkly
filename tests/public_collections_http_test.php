@@ -4,6 +4,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/helpers/proc.php';
+
 $root = dirname(__DIR__);
 $errors = [];
 
@@ -176,13 +178,11 @@ try {
     $autoStored = json_decode((string) file_get_contents($autoPath), true);
     pc_http_assert(($autoStored['status'] ?? '') === 'published', 'auto_publish stores published status');
 
-    proc_terminate($server);
-    proc_close($server);
+    birkly_test_proc_stop($server, $pipes ?? []);
     $server = null;
 } finally {
     if (is_resource($server ?? null)) {
-        proc_terminate($server);
-        proc_close($server);
+        birkly_test_proc_stop($server, $pipes ?? []);
     }
     pc_recursive_remove($collectionDir);
     pc_recursive_remove($autoDir);

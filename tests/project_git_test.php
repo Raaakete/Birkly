@@ -618,50 +618,24 @@ if ($probe === null) {
  */
 function project_git_http_probe(string $root): ?array
 {
-    if (!function_exists('proc_open')) {
+    require_once __DIR__ . '/helpers/proc.php';
+
+    $server = birkly_test_php_server_start($root, 'server-router.php', 8600 + random_int(0, 300));
+    if ($server === null) {
         return null;
     }
 
-    $host = '127.0.0.1';
-    $port = 8600 + random_int(0, 300);
-    $cmd = escapeshellarg(PHP_BINARY ?: 'php') . ' -S ' . $host . ':' . $port . ' ' . escapeshellarg('server-router.php');
-    $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-    $proc = @proc_open($cmd, $descriptors, $pipes, $root);
-    if (!is_resource($proc)) {
-        return null;
-    }
+    $base = 'http://' . $server['host'] . ':' . $server['port'];
+    $result = [
+        'status' => project_git_http_code($base . '/api/project_git.php?action=status', null),
+        'connect' => project_git_http_code($base . '/api/project_git.php?action=connect', ['action' => 'connect']),
+        'push' => project_git_http_code($base . '/api/project_git.php?action=push', ['action' => 'push']),
+        'pull_apply' => project_git_http_code($base . '/api/project_git.php?action=pull_apply', ['action' => 'pull_apply']),
+        'resolve' => project_git_http_code($base . '/api/project_git.php?action=resolve_conflict', ['action' => 'resolve_conflict']),
+        'git_dir' => project_git_http_code($base . '/project/.git/config', null),
+    ];
 
-    $up = false;
-    for ($i = 0; $i < 40; $i++) {
-        usleep(100000);
-        $conn = @fsockopen($host, $port, $errno, $errstr, 0.2);
-        if ($conn) {
-            fclose($conn);
-            $up = true;
-            break;
-        }
-    }
-
-    $result = null;
-    if ($up) {
-        $base = 'http://' . $host . ':' . $port;
-        $result = [
-            'status' => project_git_http_code($base . '/api/project_git.php?action=status', null),
-            'connect' => project_git_http_code($base . '/api/project_git.php?action=connect', ['action' => 'connect']),
-            'push' => project_git_http_code($base . '/api/project_git.php?action=push', ['action' => 'push']),
-            'pull_apply' => project_git_http_code($base . '/api/project_git.php?action=pull_apply', ['action' => 'pull_apply']),
-            'resolve' => project_git_http_code($base . '/api/project_git.php?action=resolve_conflict', ['action' => 'resolve_conflict']),
-            'git_dir' => project_git_http_code($base . '/project/.git/config', null),
-        ];
-    }
-
-    foreach ($pipes as $pipe) {
-        if (is_resource($pipe)) {
-            fclose($pipe);
-        }
-    }
-    proc_terminate($proc);
-    proc_close($proc);
+    birkly_test_proc_stop($server['proc'], $server['pipes']);
 
     return $result;
 }
