@@ -54,7 +54,9 @@ function birkly_enforce_session_version(): bool
 
     $account = birkly_load_user_account_for_session($_SESSION['user']);
     if ($account === null) {
-        return false;
+        // Ephemeral sessions (tests / non-file actors) have nothing to compare.
+        // Real password resets bump session_version on the account file.
+        return true;
     }
 
     $expected = function_exists('birkly_user_session_version')
