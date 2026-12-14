@@ -6,6 +6,8 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/core/version.php';
+require_once dirname(__DIR__) . '/core/update_staging.php';
+require_once __DIR__ . '/helpers/proc.php';
 
 $failures = 0;
 
@@ -73,6 +75,10 @@ try {
     $move->setAccessible(true);
     $ok = $move->invoke(null, $sourceDir, $targetDir, $excludeFiles);
     assert_true('moveUpdateFiles succeeds', $ok === true);
+
+    if (birkly_test_is_windows()) {
+        birkly_apply_staged_update_files($targetDir, true);
+    }
 
     $projectHtml = (string) file_get_contents($targetDir . '/project/index.html');
     assert_true(

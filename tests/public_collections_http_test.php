@@ -123,29 +123,20 @@ file_put_contents($autoDir . '/schema.json', json_encode([
 ], JSON_PRETTY_PRINT));
 
 $port = 8820 + random_int(0, 30);
-$docRoot = str_replace('\\', '/', $root);
-$server = proc_open(
-    [PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $docRoot, $docRoot . '/server-router.php'],
-    [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-    $pipes,
+$serverInfo = birkly_test_php_server_start(
     $root,
-    ['BIRKLY_HEALTH_SKIP_MARKETPLACE' => '1']
+    'server-router.php',
+    $port,
+    ['BIRKLY_HEALTH_SKIP_MARKETPLACE' => '1'],
 );
-$base = 'http://127.0.0.1:' . $port;
+$base = $serverInfo !== null
+    ? 'http://' . $serverInfo['host'] . ':' . $serverInfo['port']
+    : '';
+$server = $serverInfo['proc'] ?? null;
+$pipes = $serverInfo['pipes'] ?? [];
 
 try {
-    pc_http_assert(is_resource($server), 'built-in server started');
-    $ready = false;
-    for ($i = 0; $i < 50; $i++) {
-        $conn = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.2);
-        if ($conn) {
-            fclose($conn);
-            $ready = true;
-            break;
-        }
-        usleep(100000);
-    }
-    pc_http_assert($ready, 'server ready');
+    pc_http_assert($serverInfo !== null && is_resource($server), 'built-in server started');
 
     $submitUrl = $base . '/api/public/collections.php?collection=' . rawurlencode($slug);
 

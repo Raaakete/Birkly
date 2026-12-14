@@ -66,8 +66,12 @@ function birkly_test_proc_stop($proc, array $pipes = []): int
  *
  * @return array{proc: resource, pipes: array<int, resource>, host: string, port: int}|null
  */
-function birkly_test_php_server_start(string $root, ?string $routerRel = 'server-router.php', ?int $port = null): ?array
-{
+function birkly_test_php_server_start(
+    string $root,
+    ?string $routerRel = 'server-router.php',
+    ?int $port = null,
+    array $env = [],
+): ?array {
     if (!function_exists('proc_open')) {
         return null;
     }
@@ -89,7 +93,11 @@ function birkly_test_php_server_start(string $root, ?string $routerRel = 'server
         2 => ['pipe', 'w'],
     ];
     $pipes = [];
-    $proc = @proc_open($cmd, $descriptors, $pipes, $root);
+    $inherit = getenv();
+    $procEnv = $env !== []
+        ? array_merge(is_array($inherit) ? $inherit : [], $env)
+        : null;
+    $proc = @proc_open($cmd, $descriptors, $pipes, $root, $procEnv);
     if (!is_resource($proc)) {
         return null;
     }
