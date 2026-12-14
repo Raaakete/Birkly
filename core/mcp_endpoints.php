@@ -451,21 +451,78 @@ function birkly_mcp_set_legacy_dual_resolve_until(string $isoDate): void
     birkly_mcp_save_store($store);
 }
 
+/**
+ * Hash a legacy AI connection MCP key in place (same shape as endpoint keys).
+ * Returns true when the user record was changed.
+ */
+function birkly_mcp_migrate_ai_user_key_hashes(array &$user): bool
+{
+    if (($user['type'] ?? '') !== 'ai') {
+        return false;
+    }
+    if (!empty($user['mcp_api_key']) && empty($user['mcp_api_key_hash'])) {
+        birkly_mcp_apply_hashed_key($user, 'mcp_api_key', (string) $user['mcp_api_key']);
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Persist hashed MCP key fields for every legacy AI user that still has a plain key.
+ */
+function birkly_mcp_migrate_all_legacy_ai_user_keys(): int
+{
+    $usersStorage = new Storage(birkly_project_root() . '/users');
+    $changed = 0;
+    foreach ($usersStorage->list('') as $userFile) {
+        $user = $usersStorage->read($userFile);
+        if (!is_array($user) || ($user['type'] ?? '') !== 'ai') {
+            continue;
+        }
+        if (birkly_mcp_migrate_ai_user_key_hashes($user)) {
+            $usersStorage->write($userFile, $user);
+            $changed++;
+        }
+    }
+    return $changed;
+}
+
+/** Strip MCP secret fields from an AI connection before API responses. */
+function birkly_mcp_scrub_ai_user_keys(array $user): array
+{
+    unset($user['mcp_api_key'], $user['mcp_api_key_hash'], $user['previous_mcp_api_key'], $user['previous_mcp_api_key_hash']);
+    return $user;
+}
+
 function birkly_mcp_find_legacy_ai_user_by_key(string $apiKey): ?array
 {
     if (!birkly_mcp_legacy_dual_resolve_active()) {
         return null;
     }
 
-    $usersStorage = new Storage(__DIR__ . '/../users');
+    $usersStorage = new Storage(birkly_project_root() . '/users');
     foreach ($usersStorage->list('') as $userFile) {
         $user = $usersStorage->read($userFile);
-        if ($user
-            && ($user['type'] ?? '') === 'ai'
-            && isset($user['mcp_api_key'])
-            && hash_equals($user['mcp_api_key'], $apiKey)) {
-            return $user;
+        if (!is_array($user) || ($user['type'] ?? '') !== 'ai') {
+            continue;
         }
+
+        // Convert plain keys as soon as the legacy path loads them.
+        if (birkly_mcp_migrate_ai_user_key_hashes($user)) {
+            $usersStorage->write($userFile, $user);
+        }
+
+        $info = birkly_mcp_stored_key_match_info($apiKey, $user, 'mcp_api_key');
+        if (!$info['matched']) {
+            continue;
+        }
+
+        if ($info['needs_upgrade']) {
+            birkly_mcp_apply_hashed_key($user, 'mcp_api_key', $apiKey);
+            $usersStorage->write($userFile, $user);
+        }
+
+        return $user;
     }
     return null;
 }

@@ -424,9 +424,12 @@ if ($action === 'get') {
     }
     
     unset($aiUser['api_key_encrypted']);
-    if (!birkly_ai_user_can_manage_connection($aiUser, $currentUserId, $_SESSION['user'] ?? [])) {
-        unset($aiUser['mcp_api_key']);
+    // MCP keys are one-time reveal only (create/rotate). Never return plain or hash on read.
+    require_once __DIR__ . '/../core/mcp_endpoints.php';
+    if (birkly_mcp_migrate_ai_user_key_hashes($aiUser)) {
+        $storage->write($aiId . '.json', $aiUser);
     }
+    $aiUser = birkly_mcp_scrub_ai_user_keys($aiUser);
     $aiUser['capabilities'] = birkly_ai_connection_capabilities($aiUser);
     if (!headers_sent()) {
         header('Content-Type: application/json');
@@ -619,8 +622,9 @@ if ($action === 'rotate_mcp_key') {
         exit;
     }
 
-    $newKey = bin2hex(random_bytes(32));
-    $aiUser['mcp_api_key'] = $newKey;
+    require_once __DIR__ . '/../core/mcp_endpoints.php';
+    $newKey = birkly_mcp_generate_key();
+    birkly_mcp_apply_hashed_key($aiUser, 'mcp_api_key', $newKey);
     $aiUser['mcp_url'] = $aiUser['mcp_url'] ?? birkly_ai_mcp_server_url();
     $aiUser['updated_at'] = date('c');
     $aiUser['updated_by'] = $currentUserId;
@@ -633,6 +637,7 @@ if ($action === 'rotate_mcp_key') {
     ]);
 
     unset($aiUser['api_key_encrypted']);
+    $aiUser = birkly_mcp_scrub_ai_user_keys($aiUser);
     echo json_encode([
         'status' => $result ? 'ok' : 'error',
         'message' => $result ? 'MCP API key rotated' : 'Failed to rotate MCP key',
