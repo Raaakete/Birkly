@@ -78,3 +78,46 @@ jobs:
       - name: Test launcher
         working-directory: tools/birkly-launch
         run: go test ./...
+
+  windows-portable-php:
+    name: windows-portable-php
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install portable PHP and verify sodium + sqlite
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File .\install-php.ps1
+          $php = ".\runtime\php\php.exe"
+          if (-not (Test-Path -LiteralPath $php)) { throw "php.exe missing after install" }
+          $mods = & $php -m
+          foreach ($need in @('sodium', 'pdo_sqlite', 'sqlite3')) {
+            if ($mods -notcontains $need) {
+              throw "Missing extension after install: $need`n$($mods -join "`n")"
+            }
+          }
+          Write-Host "Fresh install modules OK"
+
+      - name: Re-run install-php.ps1 repairs existing runtime\php
+        shell: pwsh
+        run: |
+          $ini = ".\runtime\php\php.ini"
+          $raw = Get-Content -LiteralPath $ini -Raw
+          $raw = $raw -replace '(?m)^\s*extension\s*=\s*sodium\s*\r?\n', ''
+          $raw = $raw -replace '(?m)^\s*extension\s*=\s*pdo_sqlite\s*\r?\n', ''
+          $raw = $raw -replace '(?m)^\s*extension\s*=\s*sqlite3\s*\r?\n', ''
+          Set-Content -LiteralPath $ini -Value $raw -Encoding UTF8
+          powershell -ExecutionPolicy Bypass -File .\install-php.ps1
+          $php = ".\runtime\php\php.exe"
+          $mods = & $php -m
+          foreach ($need in @('sodium', 'pdo_sqlite', 'sqlite3')) {
+            if ($mods -notcontains $need) {
+              throw "Missing extension after repair: $need"
+            }
+          }
+          Write-Host "Repair path modules OK"
+
+      - name: check-php.ps1 ready
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File .\check-php.ps1

@@ -1,7 +1,10 @@
 # Shared helpers for Birkly Windows PowerShell scripts (dot-source from repo root .ps1 files).
 $ErrorActionPreference = 'Stop'
 
-$BirklyPhpRequiredExtensions = @('json', 'mbstring', 'curl', 'openssl', 'zip', 'fileinfo', 'gd')
+# Built-in or ext/*.dll that every Birkly Windows install must load.
+$BirklyPhpRequiredExtensions = @('json', 'mbstring', 'curl', 'openssl', 'zip', 'fileinfo', 'gd', 'sodium', 'pdo_sqlite', 'sqlite3')
+# Lines written into php.ini (json is usually compiled in and needs no extension= line).
+$BirklyPhpIniExtensions = @('curl', 'mbstring', 'openssl', 'fileinfo', 'zip', 'gd', 'sodium', 'pdo_sqlite', 'sqlite3')
 
 function Test-BirklyPathExists {
     param([string]$Path)
@@ -109,6 +112,12 @@ function Test-BirklyPhpExtensions {
             if ($ext -eq 'gd') {
                 Write-Host '[Birkly] Image uploads/thumbnails need gd. Re-run install-php.ps1'
             }
+            if ($ext -eq 'sodium') {
+                Write-Host '[Birkly] Licence tokens need sodium (Ed25519). Re-run install-php.ps1'
+            }
+            if ($ext -eq 'pdo_sqlite' -or $ext -eq 'sqlite3') {
+                Write-Host '[Birkly] Analytics SQLite needs pdo_sqlite and sqlite3. Re-run install-php.ps1'
+            }
             return $false
         }
     }
@@ -138,17 +147,13 @@ function Ensure-BirklyCaBundle {
 }
 
 function Get-BirklyPhpIniExtensionBlock {
+    $extLines = ($BirklyPhpIniExtensions | ForEach-Object { "extension=$_" }) -join "`r`n"
     return @"
 
 ; --- Birkly local server ---
 extension_dir = "ext"
 allow_url_fopen = On
-extension=curl
-extension=mbstring
-extension=openssl
-extension=fileinfo
-extension=zip
-extension=gd
+$extLines
 openssl.cafile = "extras/ssl/cacert.pem"
 curl.cainfo = "extras/ssl/cacert.pem"
 upload_max_filesize = 128M
@@ -194,7 +199,7 @@ function Repair-BirklyPhpIni {
         return
     }
     $toAdd = @()
-    foreach ($ext in @('fileinfo', 'zip', 'gd')) {
+    foreach ($ext in $BirklyPhpIniExtensions) {
         if ($content -notmatch "(?m)^\s*extension\s*=\s*$ext\s*$") {
             $toAdd += "extension=$ext"
         }

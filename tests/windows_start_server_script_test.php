@@ -59,5 +59,15 @@ $assert(
     str_contains($commonPs1, 'opcache.enable_cli = 1'),
     'windows-php-common.ps1 enables OPcache on CLI for built-in server'
 );
+$assert(
+    str_contains($commonPs1, "'sodium'")
+        && str_contains($commonPs1, "'pdo_sqlite'")
+        && str_contains($commonPs1, "'sqlite3'"),
+    'windows-php-common.ps1 requires sodium, pdo_sqlite, and sqlite3'
+);
+$assert(
+    (bool) preg_match("/BirklyPhpIniExtensions\s*=\s*@\([^)]*'sodium'[^)]*'pdo_sqlite'[^)]*'sqlite3'[^)]*\)/s", $commonPs1),
+    'windows-php-common.ps1 writes sodium, pdo_sqlite, and sqlite3 into php.ini'
+);
 
 exit($failures === 0 ? 0 : 1);

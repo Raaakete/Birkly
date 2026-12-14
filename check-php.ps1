@@ -34,7 +34,7 @@ if ($LASTEXITCODE -ne 0) { exit 1 }
 
 if (-not (Test-BirklyPhpExtensions -PhpExe $phpExe)) {
     Write-Host "[Birkly] Re-run: powershell -ExecutionPolicy Bypass -File .\install-php.ps1"
-    Write-Host "[Birkly] Required: json, mbstring, curl, openssl, zip, fileinfo, gd (+ HTTPS CA bundle for Hub)."
+    Write-Host "[Birkly] Required: json, mbstring, curl, openssl, zip, fileinfo, gd, sodium, pdo_sqlite, sqlite3 (+ HTTPS CA bundle for Hub)."
     exit 1
 }
 
