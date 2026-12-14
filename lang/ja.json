@@ -963,7 +963,7 @@
         "auth_forgot_title": "パスワードを忘れた場合 - {project} 管理画面",
         "auth_invalid_csrf": "セキュリティトークンが無効です。もう一度お試しください。",
         "auth_new_password": "新しいパスワード",
-        "auth_password_reset_cli_hint": "メール接続が設定されていません。サーバーで php {script} を実行するか、",
+        "auth_password_reset_cli_hint": "メール接続が設定されていません。サーバーで {command} を実行するか、",
         "auth_password_reset_docs": "管理者向けドキュメント",
         "auth_reset_fill_fields": "すべての項目を入力してください。",
         "auth_reset_heading": "新しいパスワードを設定",

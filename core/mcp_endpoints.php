@@ -628,24 +628,59 @@ function birkly_mcp_audit_log(string $endpointId, string $method, string $toolNa
     file_put_contents($file, json_encode($entry) . "\n", FILE_APPEND | LOCK_EX);
 }
 
+/**
+ * Whether an endpoint already stores the same MCP key hash (or matches a plain key).
+ */
+function birkly_mcp_endpoint_has_key_hash(array $endpoint, string $hash, ?string $plainKey = null): bool
+{
+    $epHash = $endpoint['mcp_api_key_hash'] ?? null;
+    if (is_string($epHash) && $epHash !== '' && hash_equals(strtolower($epHash), strtolower($hash))) {
+        return true;
+    }
+    if ($plainKey !== null && $plainKey !== '' && birkly_mcp_stored_key_matches($plainKey, $endpoint, 'mcp_api_key')) {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Migrate legacy AI-user MCP credentials into endpoint profiles.
+ * Supports plain mcp_api_key and already-hashed mcp_api_key_hash (+ suffix).
+ */
 function birkly_mcp_migrate_from_ai_connections(): array
 {
     require_once __DIR__ . '/../api/ai_helpers.php';
 
-    $usersStorage = new Storage(__DIR__ . '/../users');
+    $usersStorage = new Storage(birkly_project_root() . '/users');
     $store = birkly_mcp_load_store();
     $migrated = 0;
     $skipped = 0;
 
     foreach ($usersStorage->list('') as $userFile) {
         $user = $usersStorage->read($userFile);
-        if (!$user || ($user['type'] ?? '') !== 'ai' || empty($user['mcp_api_key'])) {
+        if (!$user || ($user['type'] ?? '') !== 'ai') {
             continue;
         }
-        $legacyKey = (string) $user['mcp_api_key'];
+
+        $plainKey = !empty($user['mcp_api_key']) ? (string) $user['mcp_api_key'] : null;
+        $hash = !empty($user['mcp_api_key_hash']) ? (string) $user['mcp_api_key_hash'] : null;
+        $suffix = isset($user['mcp_api_key_suffix']) ? (string) $user['mcp_api_key_suffix'] : null;
+
+        if ($plainKey === null && ($hash === null || $hash === '')) {
+            continue;
+        }
+
+        if ($plainKey !== null && ($hash === null || $hash === '')) {
+            $hash = birkly_mcp_hash_api_key($plainKey);
+            $suffix = birkly_mcp_key_suffix($plainKey);
+        }
+
         $already = false;
         foreach ($store['endpoints'] as $ep) {
-            if (birkly_mcp_stored_key_matches($legacyKey, $ep, 'mcp_api_key')) {
+            if (!is_array($ep)) {
+                continue;
+            }
+            if (birkly_mcp_endpoint_has_key_hash($ep, (string) $hash, $plainKey)) {
                 $already = true;
                 break;
             }
@@ -655,8 +690,9 @@ function birkly_mcp_migrate_from_ai_connections(): array
             continue;
         }
 
+        $userId = (string) ($user['id'] ?? pathinfo((string) $userFile, PATHINFO_FILENAME));
         $migratedEndpoint = [
-            'id' => 'mcp_ep_mig_' . substr($user['id'], 0, 16),
+            'id' => 'mcp_ep_mig_' . substr($userId !== '' ? $userId : bin2hex(random_bytes(8)), 0, 16),
             'name' => ($user['name'] ?? 'Migrated MCP') . ' (migrated)',
             'role' => $user['role'] ?? 'viewer',
             'require_approval' => $user['require_approval'] ?? true,
@@ -664,10 +700,18 @@ function birkly_mcp_migrate_from_ai_connections(): array
             'status' => ($user['status'] ?? 'active') === 'active' ? 'active' : 'revoked',
             'created_at' => $user['created_at'] ?? date('c'),
             'created_by' => $user['created_by'] ?? 'migration',
-            'migrated_from_ai_connection' => $user['id'],
+            'migrated_from_ai_connection' => $userId,
             'mcp_url' => birkly_ai_mcp_server_url(),
+            'failed_auth_count' => 0,
+            'locked_until' => null,
         ];
-        birkly_mcp_apply_hashed_key($migratedEndpoint, 'mcp_api_key', $legacyKey);
+        if ($plainKey !== null) {
+            birkly_mcp_apply_hashed_key($migratedEndpoint, 'mcp_api_key', $plainKey);
+        } else {
+            $migratedEndpoint['mcp_api_key_hash'] = $hash;
+            $migratedEndpoint['mcp_api_key_suffix'] = ($suffix !== null && $suffix !== '') ? $suffix : '****';
+            unset($migratedEndpoint['mcp_api_key']);
+        }
         $store['endpoints'][] = $migratedEndpoint;
         $migrated++;
     }

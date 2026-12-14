@@ -13,6 +13,9 @@ $testRoot = sys_get_temp_dir() . '/birkly-login-reset-hint-' . uniqid();
 mkdir($testRoot . '/settings', 0755, true);
 mkdir($testRoot . '/users', 0755, true);
 mkdir($testRoot . '/logs', 0755, true);
+mkdir($testRoot . '/scripts', 0755, true);
+// Ship the recovery script in the sandbox so the login hint prefers it over create-default-user.
+file_put_contents($testRoot . '/scripts/reset-admin-password.php', "<?php\n// stub\n");
 $GLOBALS['__birkly_project_root'] = $testRoot;
 
 require_once $root . '/core/password_reset.php';
@@ -51,6 +54,19 @@ login_hint_assert(
         && str_contains($loginSrc, 'auth_password_reset_cli_hint')
         && str_contains($loginSrc, 'docs.birkly.io/07-operations/self-host-install.html#locked-out-of-the-admin')
         && str_contains($loginSrc, 'auth_password_reset_docs')
+);
+login_hint_assert(
+    'CLI hint uses full reset-admin-password command',
+    str_contains(
+        birkly_password_reset_cli_hint_command(),
+        "BIRKLY_RESET_PASSWORD='…' php scripts/reset-admin-password.php --email=you@example.com"
+    )
+);
+$enHint = json_decode((string) file_get_contents($root . '/lang/en.json'), true);
+login_hint_assert(
+    'en hint uses {command} placeholder',
+    str_contains((string) ($enHint['admin']['auth_password_reset_cli_hint'] ?? ''), '{command}')
+        && !str_contains((string) ($enHint['admin']['auth_password_reset_cli_hint'] ?? ''), '{script}')
 );
 
 // With saved cms_base_url on a local-looking host, email path is available (local-dev bypass).

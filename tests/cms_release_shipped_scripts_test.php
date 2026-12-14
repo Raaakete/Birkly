@@ -14,6 +14,8 @@ $required = [
     'scripts/build-cms-release.sh',
     'scripts/build-plugin-zip.sh',
     'scripts/create-default-user.php',
+    'scripts/reset-admin-password.php',
+    'scripts/migrate-mcp-endpoints.php',
     'scripts/fixtures/demo-page-snapshots.json',
     'scripts/fixtures/kekaba-embed-excludes.txt',
     'scripts/windows-php-common.ps1',

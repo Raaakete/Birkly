@@ -13,16 +13,23 @@ echo "MCP endpoint migration\n";
 echo $dryRun ? "(dry run — no writes)\n\n" : "\n";
 
 if ($dryRun) {
-    $usersStorage = new Storage(__DIR__ . '/../users');
+    $usersStorage = new Storage(birkly_project_root() . '/users');
     $count = 0;
     foreach ($usersStorage->list('') as $userFile) {
         $user = $usersStorage->read($userFile);
-        if ($user && ($user['type'] ?? '') === 'ai' && !empty($user['mcp_api_key'])) {
-            $count++;
-            echo "  Would migrate: {$user['id']} ({$user['name']})\n";
+        if (!$user || ($user['type'] ?? '') !== 'ai') {
+            continue;
         }
+        $hasPlain = !empty($user['mcp_api_key']);
+        $hasHash = !empty($user['mcp_api_key_hash']);
+        if (!$hasPlain && !$hasHash) {
+            continue;
+        }
+        $count++;
+        $kind = $hasPlain ? 'plain' : 'hashed';
+        echo "  Would migrate ({$kind}): {$user['id']} ({$user['name']})\n";
     }
-    echo "\nTotal: $count connection(s) with mcp_api_key\n";
+    echo "\nTotal: $count connection(s) with mcp_api_key or mcp_api_key_hash\n";
     exit(0);
 }
 

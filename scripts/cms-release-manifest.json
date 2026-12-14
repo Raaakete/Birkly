@@ -108,6 +108,8 @@
         "!scripts/build-cms-release.sh",
         "!scripts/build-plugin-zip.sh",
         "!scripts/create-default-user.php",
+        "!scripts/reset-admin-password.php",
+        "!scripts/migrate-mcp-endpoints.php",
         "!scripts/windows-php-common.ps1",
         "!scripts/birkly-mcp-desktop-install.php",
         "!scripts/birkly-mcp-desktop.php",

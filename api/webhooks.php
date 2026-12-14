@@ -231,7 +231,11 @@ function triggerWebhook($event, $data = []) {
     
     $triggered = [];
     
-    foreach ($webhooks as $webhook) {
+    foreach ($webhookFiles as $webhookFile) {
+        if (!is_string($webhookFile) || !str_ends_with($webhookFile, '.json')) {
+            continue;
+        }
+        $webhook = $storage->read($webhookFile);
         if (!$webhook || !isset($webhook['active']) || !$webhook['active']) {
             continue;
         }
@@ -257,7 +261,7 @@ function triggerWebhook($event, $data = []) {
             'data' => $data
         ];
         
-        // Trigger webhook
+        // Short timeouts so a slow/unreachable URL cannot hang entry saves.
         $ch = curl_init($webhook['url']);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
@@ -269,8 +273,8 @@ function triggerWebhook($event, $data = []) {
                 'X-Birkly-Event: ' . $event,
                 'X-Birkly-Signature: ' . generateWebhookSignature($webhook['secret'] ?? '', $payload)
             ],
-            CURLOPT_TIMEOUT => 10,
-            CURLOPT_CONNECTTIMEOUT => 5
+            CURLOPT_TIMEOUT => 3,
+            CURLOPT_CONNECTTIMEOUT => 2
         ]);
         
         $response = curl_exec($ch);
