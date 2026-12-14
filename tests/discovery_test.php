@@ -26,6 +26,9 @@ $discoveryPath = birkly_discovery_settings_path();
 $seoPath = birkly_site_seo_settings_path();
 $discoveryBackup = is_file($discoveryPath) ? file_get_contents($discoveryPath) : null;
 $seoBackup = is_file($seoPath) ? file_get_contents($seoPath) : null;
+require_once $root . '/core/hosting_urls.php';
+$hostingPath = birkly_hosting_settings_path();
+$hostingBackup = is_file($hostingPath) ? file_get_contents($hostingPath) : null;
 @unlink($discoveryPath);
 @unlink($seoPath);
 birkly_discovery_reset_cache();
@@ -121,6 +124,13 @@ assert_true(
 
 echo "==> Discovery verify + url map\n";
 require_once $root . '/core/ai_presence.php';
+birkly_hosting_reset_cache();
+birkly_hosting_persist([
+    'cms_base_url' => 'https://cms.discovery.test',
+    'public_site_mode' => 'project',
+    'public_site_url' => 'https://discovery.test',
+], false);
+birkly_hosting_reset_cache();
 $draft = birkly_ai_presence_default_draft();
 $draft['identity']['official_name'] = 'Verify Co';
 $draft['publication_settings']['enabled'] = true;
@@ -342,5 +352,11 @@ if ($seoBackup !== null) {
 }
 birkly_discovery_reset_cache();
 birkly_site_seo_reset_cache();
+if ($hostingBackup !== null) {
+    file_put_contents($hostingPath, $hostingBackup);
+} elseif (is_file($hostingPath)) {
+    @unlink($hostingPath);
+}
+birkly_hosting_reset_cache();
 
 exit($failures > 0 ? 1 : 0);

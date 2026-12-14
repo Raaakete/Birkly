@@ -790,6 +790,59 @@ function birkly_hosting_trust_request_host(): bool
 }
 
 /**
+ * Whether this request may persist inferred hosting URLs to disk.
+ *
+ * Unauthenticated traffic may still *use* the request Host for the current
+ * response (fresh installs keep working), but must not write hosting.json /
+ * admin.json. Persist only when the session maps to a real CMS account in the
+ * admin user store (not a site-member login that happens to reuse role names).
+ */
+function birkly_hosting_request_may_persist(): bool
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        return false;
+    }
+    if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
+        return false;
+    }
+
+    require_once __DIR__ . '/birkly_users.php';
+    $account = birkly_load_user_account_for_session($_SESSION['user']);
+    if ($account === null) {
+        return false;
+    }
+
+    $role = (string) ($account['role'] ?? '');
+    return in_array($role, ['admin', 'editor', 'viewer'], true);
+}
+
+/**
+ * If hosting URLs are still empty on disk and this request is trusted, infer
+ * and persist them (used after the admin session is known to be active).
+ */
+function birkly_hosting_ensure_captured_from_trusted_request(): void
+{
+    if (!birkly_hosting_request_may_persist()) {
+        return;
+    }
+
+    $path = birkly_hosting_settings_path();
+    $saved = '';
+    if (is_readable($path)) {
+        $decoded = json_decode((string) file_get_contents($path), true);
+        if (is_array($decoded)) {
+            $saved = trim((string) ($decoded['cms_base_url'] ?? ''));
+        }
+    }
+    if ($saved !== '') {
+        return;
+    }
+
+    birkly_hosting_reset_cache();
+    birkly_hosting_load();
+}
+
+/**
  * Optional Docker/staging overrides (do not set on production unless intentional).
  *
  * @return array{cms_base_url?:string,public_site_url?:string,public_site_mode?:string}
@@ -1260,14 +1313,21 @@ function birkly_hosting_migrate_legacy(array $partial = []): array
     if ($hasProject && $requestHost !== '' && $cmsHost !== '' && $requestHost !== $cmsHost) {
         $config['public_site_mode'] = 'project';
         $config['public_site_url'] = birkly_hosting_build_url_from_request();
-    } elseif ($hasProject && $requestHost !== '' && $cmsHost === $requestHost && $config['public_site_mode'] === 'none') {
-        // Legacy single-host + project folder — keep admin landing unless configured later.
-        $config['public_site_mode'] = 'project';
-        $config['public_site_url'] = $config['cms_base_url'];
-        $config['same_host_landing'] = 'admin';
+    } elseif ($hasProject && $requestHost !== '' && $cmsHost === $requestHost) {
+        $publicUrl = trim((string) ($config['public_site_url'] ?? ''));
+        if ($config['public_site_mode'] === 'none') {
+            // Legacy single-host + project folder — keep admin landing unless configured later.
+            $config['public_site_mode'] = 'project';
+            $config['public_site_url'] = $config['cms_base_url'];
+            $config['same_host_landing'] = 'admin';
+        } elseif ($config['public_site_mode'] === 'project' && $publicUrl === '') {
+            // Cleared public URL while mode stayed project — refill so persist can succeed.
+            $config['public_site_url'] = $config['cms_base_url'];
+        }
     }
 
-    if ($config['cms_base_url'] !== '') {
+    // Infer for this response always; only write settings from a trusted request.
+    if ($config['cms_base_url'] !== '' && birkly_hosting_request_may_persist()) {
         birkly_hosting_persist($config, false);
         birkly_hosting_sync_admin_cms_url((string) $config['cms_base_url']);
     }

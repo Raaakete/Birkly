@@ -35,10 +35,12 @@ function with_server_env(array $env, callable $fn): mixed
     birkly_paths_reset_cache();
     unset($GLOBALS['__birkly_hosting_config']);
     $hostingPath = dirname(__DIR__) . '/settings/hosting.json';
+    $hostingBackup = is_file($hostingPath) ? (string) file_get_contents($hostingPath) : null;
     if (is_file($hostingPath)) {
         @unlink($hostingPath);
     }
     $adminPath = dirname(__DIR__) . '/settings/admin.json';
+    $adminBackup = is_file($adminPath) ? (string) file_get_contents($adminPath) : null;
     if (is_file($adminPath)) {
         @unlink($adminPath);
     }
@@ -58,6 +60,19 @@ function with_server_env(array $env, callable $fn): mixed
         }
         birkly_paths_reset_cache();
         unset($GLOBALS['__birkly_hosting_config']);
+        if ($hostingBackup !== null) {
+            file_put_contents($hostingPath, $hostingBackup);
+        } elseif (is_file($hostingPath)) {
+            @unlink($hostingPath);
+        }
+        if ($adminBackup !== null) {
+            file_put_contents($adminPath, $adminBackup);
+        } elseif (is_file($adminPath)) {
+            @unlink($adminPath);
+        }
+        if (function_exists('birkly_hosting_reset_cache')) {
+            birkly_hosting_reset_cache();
+        }
     }
 }
 
