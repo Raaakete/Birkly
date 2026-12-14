@@ -147,6 +147,13 @@ if (session_status() === PHP_SESSION_NONE) {
     haru_secure_session_start();
 }
 
+// Hosting load above may run before this point sees a trusted CMS session in
+// some entry paths; capture empty site URL once the signed-in admin is known.
+if (isset($_SESSION['user'])) {
+    require_once __DIR__ . '/../core/hosting_urls.php';
+    birkly_hosting_ensure_captured_from_trusted_request();
+}
+
 // Get onboarding status (only if user is logged in)
 $onboardingStatus = [
     'is_first_time' => false,

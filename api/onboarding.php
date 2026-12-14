@@ -397,8 +397,7 @@ if (!isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
         // Persist site URL from this trusted first-admin setup request (not from
         // earlier unauthenticated Host headers).
         require_once __DIR__ . '/../core/hosting_urls.php';
-        birkly_hosting_reset_cache();
-        birkly_hosting_load();
+        birkly_hosting_ensure_captured_from_trusted_request();
         
         echo json_encode([
             'status' => 'ok',

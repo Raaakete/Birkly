@@ -14,8 +14,11 @@ require_once dirname(__DIR__) . '/core/hosting_urls.php';
 require_once dirname(__DIR__) . '/core/hosting_redirects.php';
 require_once dirname(__DIR__) . '/core/project_site.php';
 require_once dirname(__DIR__) . '/core/project_settings.php';
+require_once dirname(__DIR__) . '/core/birkly_users.php';
 
 $failures = 0;
+/** @var list<string> */
+$hostingTestUserFiles = [];
 $hostingFile = birkly_hosting_settings_path();
 $backup = is_readable($hostingFile) ? file_get_contents($hostingFile) : null;
 $projectFile = birkly_project_root() . '/settings/project.json';
@@ -36,6 +39,31 @@ function assert_true(string $name, bool $ok, string $detail = ''): void
             echo '  ' . $detail . "\n";
         }
     }
+}
+
+/**
+ * Install a real CMS account file so may_persist can verify the session.
+ *
+ * @return array{id: string, email: string, role: string, name: string}
+ */
+function hosting_test_install_cms_user(string $email, string $role = 'admin'): array
+{
+    global $hostingTestUserFiles;
+    $id = md5(strtolower(trim($email)));
+    $user = [
+        'id' => $id,
+        'email' => strtolower(trim($email)),
+        'role' => $role,
+        'name' => 'Hosting Test',
+    ];
+    $dir = birkly_users_write_dir();
+    if (!is_dir($dir)) {
+        mkdir($dir, 0755, true);
+    }
+    $path = $dir . '/' . $id . '.json';
+    file_put_contents($path, json_encode($user, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    $hostingTestUserFiles[] = $path;
+    return $user;
 }
 
 function hosting_test_write(array $config): void
@@ -341,17 +369,41 @@ try {
         empty($adminAfterEvil['cms_url']) || !str_contains((string) $adminAfterEvil['cms_url'], 'evil.example')
     );
 
-    // Trusted signed-in admin request with the real host saves the URL.
+    // Role name alone is not enough — session must map to a CMS account file.
     if (is_file($hostingFile)) {
         unlink($hostingFile);
     }
     $_SESSION = [
         'user' => [
-            'id' => 'test-admin',
-            'email' => 'admin@example.test',
-            'role' => 'admin',
+            'id' => 'site-member-editor',
+            'email' => 'member-editor@example.test',
+            'role' => 'editor',
         ],
     ];
+    birkly_hosting_reset_cache();
+    $_SERVER['HTTP_HOST'] = 'member-poison.example';
+    $_SERVER['HTTPS'] = '';
+    $memberInferred = birkly_hosting_load();
+    assert_true(
+        'site member with editor role still infers for this response',
+        str_contains((string) ($memberInferred['cms_base_url'] ?? ''), 'member-poison.example')
+    );
+    $hostingAfterMember = is_readable($hostingFile) ? (string) file_get_contents($hostingFile) : '';
+    assert_true(
+        'site member with editor role does not write hosting.json',
+        $hostingAfterMember === '' || !str_contains($hostingAfterMember, 'member-poison.example')
+    );
+    assert_true(
+        'may_persist rejects member session without CMS account',
+        birkly_hosting_request_may_persist() === false
+    );
+
+    // Trusted signed-in CMS admin request with the real host saves the URL.
+    if (is_file($hostingFile)) {
+        unlink($hostingFile);
+    }
+    $cmsAdmin = hosting_test_install_cms_user('admin@example.test', 'admin');
+    $_SESSION = ['user' => $cmsAdmin];
     birkly_hosting_reset_cache();
     $_SERVER['HTTP_HOST'] = '127.0.0.1:8791';
     $_SERVER['HTTPS'] = '';
@@ -373,15 +425,50 @@ try {
         str_contains((string) ($adminAfterTrusted['cms_url'] ?? ''), '127.0.0.1:8791')
     );
 
+    // Cleared address + signed-in CMS admin (ensure_captured) saves again.
+    // Keep public_site_mode=project with empty URLs (the cleared-settings case).
+    file_put_contents($hostingFile, json_encode([
+        'schema_version' => 2,
+        'cms_base_url' => '',
+        'public_site_mode' => 'project',
+        'public_site_url' => '',
+        'same_host_landing' => 'admin',
+        'strict_admin_host' => true,
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    if (is_readable($adminFile)) {
+        $adminData = json_decode((string) file_get_contents($adminFile), true);
+        if (is_array($adminData)) {
+            unset($adminData['cms_url']);
+            file_put_contents($adminFile, json_encode($adminData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+        }
+    }
+    $_SESSION = ['user' => $cmsAdmin];
+    $_SERVER['HTTP_HOST'] = '127.0.0.1:8792';
+    $_SERVER['HTTPS'] = '';
+    birkly_hosting_reset_cache();
+    birkly_hosting_ensure_captured_from_trusted_request();
+    $clearedCapture = is_readable($hostingFile) ? (string) file_get_contents($hostingFile) : '';
+    assert_true(
+        'empty address + signed-in admin capture writes hosting.json',
+        str_contains($clearedCapture, '127.0.0.1:8792')
+    );
+    $adminAfterCapture = is_readable($adminFile)
+        ? (json_decode((string) file_get_contents($adminFile), true) ?: [])
+        : [];
+    assert_true(
+        'empty address + signed-in admin capture syncs admin cms_url',
+        str_contains((string) ($adminAfterCapture['cms_url'] ?? ''), '127.0.0.1:8792')
+    );
+
     // Existing saved URL must stay untouched by a later foreign Host.
-    $savedSnapshot = $hostingAfterTrusted;
+    $savedSnapshot = $clearedCapture;
     $_SESSION = [];
     birkly_hosting_reset_cache();
     $_SERVER['HTTP_HOST'] = 'evil.example';
     $unchanged = birkly_hosting_load();
     assert_true(
         'saved install ignores foreign Host for cms_base_url',
-        str_contains((string) ($unchanged['cms_base_url'] ?? ''), '127.0.0.1:8791')
+        str_contains((string) ($unchanged['cms_base_url'] ?? ''), '127.0.0.1:8792')
         && !str_contains((string) ($unchanged['cms_base_url'] ?? ''), 'evil.example')
     );
     $hostingAfterForeign = is_readable($hostingFile) ? (string) file_get_contents($hostingFile) : '';
@@ -551,6 +638,11 @@ try {
     unset($_SERVER['QUERY_STRING']);
 } finally {
     birkly_hosting_reset_cache();
+    foreach ($hostingTestUserFiles as $userFile) {
+        if (is_file($userFile)) {
+            @unlink($userFile);
+        }
+    }
     if ($backup !== null) {
         file_put_contents($hostingFile, $backup);
     } elseif (is_file($hostingFile)) {
