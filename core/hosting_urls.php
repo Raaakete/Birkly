@@ -790,6 +790,27 @@ function birkly_hosting_trust_request_host(): bool
 }
 
 /**
+ * Whether this request may persist inferred hosting URLs to disk.
+ *
+ * Unauthenticated traffic may still *use* the request Host for the current
+ * response (fresh installs keep working), but must not write hosting.json /
+ * admin.json. Persist only for a signed-in CMS session (first admin page load
+ * after login, first-admin create once the session is set, Settings save, etc.).
+ */
+function birkly_hosting_request_may_persist(): bool
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        return false;
+    }
+    if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
+        return false;
+    }
+
+    $role = (string) ($_SESSION['user']['role'] ?? '');
+    return in_array($role, ['admin', 'editor', 'viewer'], true);
+}
+
+/**
  * Optional Docker/staging overrides (do not set on production unless intentional).
  *
  * @return array{cms_base_url?:string,public_site_url?:string,public_site_mode?:string}
@@ -1267,7 +1288,8 @@ function birkly_hosting_migrate_legacy(array $partial = []): array
         $config['same_host_landing'] = 'admin';
     }
 
-    if ($config['cms_base_url'] !== '') {
+    // Infer for this response always; only write settings from a trusted request.
+    if ($config['cms_base_url'] !== '' && birkly_hosting_request_may_persist()) {
         birkly_hosting_persist($config, false);
         birkly_hosting_sync_admin_cms_url((string) $config['cms_base_url']);
     }

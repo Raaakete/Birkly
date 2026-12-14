@@ -5,6 +5,11 @@
 
 declare(strict_types=1);
 
+// Session must start before any assert output (trusted-persist checks use $_SESSION).
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 require_once dirname(__DIR__) . '/core/hosting_urls.php';
 require_once dirname(__DIR__) . '/core/hosting_redirects.php';
 require_once dirname(__DIR__) . '/core/project_site.php';
@@ -286,8 +291,106 @@ try {
             file_put_contents($adminFile, json_encode($adminData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
         }
     }
+    $sessionBackupTrust = $_SESSION;
+    $_SESSION = [];
     $migrated = birkly_hosting_migrate_legacy();
     assert_true('legacy cms.* migration infers cms url', str_contains((string) ($migrated['cms_base_url'] ?? ''), 'cms.legacy.test'));
+    assert_true(
+        'legacy cms.* inference does not persist without trusted session',
+        !is_file($hostingFile)
+    );
+    $adminAfterUntrusted = is_readable($adminFile)
+        ? (json_decode((string) file_get_contents($adminFile), true) ?: [])
+        : [];
+    assert_true(
+        'legacy cms.* inference does not write admin cms_url without trusted session',
+        empty($adminAfterUntrusted['cms_url'])
+    );
+
+    echo "\n[host header persist trust]\n";
+    // Empty settings + foreign Host must not write hosting.json / admin.json.
+    if (is_file($hostingFile)) {
+        unlink($hostingFile);
+    }
+    if (is_readable($adminFile)) {
+        $adminData = json_decode((string) file_get_contents($adminFile), true);
+        if (is_array($adminData)) {
+            unset($adminData['cms_url']);
+            file_put_contents($adminFile, json_encode($adminData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+        }
+    }
+    $_SESSION = [];
+    birkly_hosting_reset_cache();
+    $_SERVER['HTTP_HOST'] = 'evil.example';
+    $_SERVER['HTTPS'] = '';
+    $inferred = birkly_hosting_load();
+    assert_true(
+        'untrusted request still infers host for this response',
+        str_contains((string) ($inferred['cms_base_url'] ?? ''), 'evil.example')
+    );
+    $hostingAfterEvil = is_readable($hostingFile) ? (string) file_get_contents($hostingFile) : '';
+    assert_true(
+        'untrusted foreign Host does not write hosting.json',
+        $hostingAfterEvil === '' || !str_contains($hostingAfterEvil, 'evil.example')
+    );
+    $adminAfterEvil = is_readable($adminFile)
+        ? (json_decode((string) file_get_contents($adminFile), true) ?: [])
+        : [];
+    assert_true(
+        'untrusted foreign Host does not write admin cms_url',
+        empty($adminAfterEvil['cms_url']) || !str_contains((string) $adminAfterEvil['cms_url'], 'evil.example')
+    );
+
+    // Trusted signed-in admin request with the real host saves the URL.
+    if (is_file($hostingFile)) {
+        unlink($hostingFile);
+    }
+    $_SESSION = [
+        'user' => [
+            'id' => 'test-admin',
+            'email' => 'admin@example.test',
+            'role' => 'admin',
+        ],
+    ];
+    birkly_hosting_reset_cache();
+    $_SERVER['HTTP_HOST'] = '127.0.0.1:8791';
+    $_SERVER['HTTPS'] = '';
+    $trusted = birkly_hosting_load();
+    assert_true(
+        'trusted admin request saves cms_base_url',
+        str_contains((string) ($trusted['cms_base_url'] ?? ''), '127.0.0.1:8791')
+    );
+    $hostingAfterTrusted = is_readable($hostingFile) ? (string) file_get_contents($hostingFile) : '';
+    assert_true(
+        'trusted admin request writes hosting.json',
+        str_contains($hostingAfterTrusted, '127.0.0.1:8791')
+    );
+    $adminAfterTrusted = is_readable($adminFile)
+        ? (json_decode((string) file_get_contents($adminFile), true) ?: [])
+        : [];
+    assert_true(
+        'trusted admin request syncs admin cms_url',
+        str_contains((string) ($adminAfterTrusted['cms_url'] ?? ''), '127.0.0.1:8791')
+    );
+
+    // Existing saved URL must stay untouched by a later foreign Host.
+    $savedSnapshot = $hostingAfterTrusted;
+    $_SESSION = [];
+    birkly_hosting_reset_cache();
+    $_SERVER['HTTP_HOST'] = 'evil.example';
+    $unchanged = birkly_hosting_load();
+    assert_true(
+        'saved install ignores foreign Host for cms_base_url',
+        str_contains((string) ($unchanged['cms_base_url'] ?? ''), '127.0.0.1:8791')
+        && !str_contains((string) ($unchanged['cms_base_url'] ?? ''), 'evil.example')
+    );
+    $hostingAfterForeign = is_readable($hostingFile) ? (string) file_get_contents($hostingFile) : '';
+    assert_true(
+        'saved hosting.json untouched by foreign Host',
+        $hostingAfterForeign === $savedSnapshot
+    );
+
+    $_SESSION = $sessionBackupTrust;
     if ($adminBackup !== null) {
         file_put_contents($adminFile, $adminBackup);
     }

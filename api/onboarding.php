@@ -393,6 +393,12 @@ if (!isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
         require_once __DIR__ . '/../core/csrf.php';
         generate_csrf_token();
         I18n::setLanguage($language);
+
+        // Persist site URL from this trusted first-admin setup request (not from
+        // earlier unauthenticated Host headers).
+        require_once __DIR__ . '/../core/hosting_urls.php';
+        birkly_hosting_reset_cache();
+        birkly_hosting_load();
         
         echo json_encode([
             'status' => 'ok',
