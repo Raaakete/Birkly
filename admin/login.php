@@ -233,7 +233,7 @@ $passwordResetCliScript = birkly_password_reset_cli_script_name();
 <html lang="<?= htmlspecialchars(getCurrentLanguage()) ?>">
 <head>
     <meta charset="UTF-8">
-    <?php $__birklyScriptNonceAttr = ''; require __DIR__ . '/partials/theme_early_init.php'; ?>
+    <?php $__birklyScriptNonceAttr = $__birklyLoginNonceAttr; require __DIR__ . '/partials/theme_early_init.php'; ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?php echo get_csrf_token(); ?>">
     <title><?= htmlspecialchars(__('admin.auth_login_title', ['project' => $projectName])) ?></title>
@@ -328,7 +328,7 @@ $passwordResetCliScript = birkly_password_reset_cli_script_name();
                         ·
                         <a href="<?= htmlspecialchars($privacyUrl) ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(__('admin.auth_privacy_link')) ?></a>
                         ·
-                        <a href="https://birkly.com/#waitlist" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(__('admin.auth_request_invite')) ?></a>
+                        <a href="https://birkly.io/#waitlist" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(__('admin.auth_request_invite')) ?></a>
                     </p>
                     <?php endif; ?>
                     <p class="u-text-sm u-fg-secondary u-m-0"><?= htmlspecialchars(__('admin.auth_need_help')) ?></p>

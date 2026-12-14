@@ -93,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="<?= htmlspecialchars(getCurrentLanguage()) ?>">
 <head>
     <meta charset="UTF-8">
-    <?php $__birklyScriptNonceAttr = ''; require __DIR__ . '/partials/theme_early_init.php'; ?>
+    <?php $__birklyScriptNonceAttr = $__birklyVerifyNonceAttr; require __DIR__ . '/partials/theme_early_init.php'; ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?php echo get_csrf_token(); ?>">
     <title><?= htmlspecialchars(__('admin.auth_2fa_title')) ?> - Birkly</title>
