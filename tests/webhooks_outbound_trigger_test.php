@@ -6,6 +6,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/helpers/proc.php';
+
 $root = dirname(__DIR__);
 require_once $root . '/core/birkly_paths.php';
 require_once $root . '/api/storage.php';
@@ -176,11 +178,7 @@ wh_out_assert('unreachable webhook timed out quickly', $elapsed < 6.0, 'elapsed=
 @unlink($webhookPath);
 @unlink($slowPath);
 if (is_resource($serverProc)) {
-    $status = proc_get_status($serverProc);
-    if (!empty($status['pid'])) {
-        posix_kill((int) $status['pid'], 15);
-    }
-    proc_close($serverProc);
+    birkly_test_proc_stop($serverProc, $pipes ?? []);
 }
 $it = new RecursiveIteratorIterator(
     new RecursiveDirectoryIterator($receiverDir, RecursiveDirectoryIterator::SKIP_DOTS),

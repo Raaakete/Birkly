@@ -5,6 +5,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/helpers/proc.php';
+
 $root = dirname(__DIR__);
 $errors = [];
 
@@ -276,10 +278,7 @@ if (!is_resource($server)) {
         }
         @unlink($probePath);
     }
-    proc_terminate($server);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    proc_close($server);
+    birkly_test_proc_stop($server, $pipes ?? []);
 }
 
 if ($errors !== []) {

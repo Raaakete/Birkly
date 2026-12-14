@@ -24,7 +24,9 @@ if (!preg_match('/^[a-z][a-z0-9_-]*$/', $pluginId)) {
 
 $root = dirname(__DIR__);
 $outRoot = isset($options['out']) ? (string) $options['out'] : 'plugins';
-$baseDir = ($outRoot !== '' && $outRoot[0] === '/') ? $outRoot : rtrim($root . '/' . ltrim($outRoot, '/'), '/');
+$outRoot = str_replace('\\', '/', $outRoot);
+$isAbsolute = $outRoot !== '' && ($outRoot[0] === '/' || preg_match('#^[A-Za-z]:/#', $outRoot) === 1);
+$baseDir = $isAbsolute ? rtrim($outRoot, '/') : rtrim($root . '/' . ltrim($outRoot, '/'), '/');
 $target = $baseDir . '/' . $pluginId;
 
 if (is_dir($target)) {

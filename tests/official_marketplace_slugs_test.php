@@ -58,7 +58,9 @@ if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
 }
 
 $releaseScript = $root . '/scripts/build-cms-release.sh';
-if (is_file($releaseScript) && is_executable($releaseScript)) {
+if (DIRECTORY_SEPARATOR === '\\') {
+    echo "official_marketplace_slugs release-zip check: skipped on Windows (needs bash + git)\n";
+} elseif (is_file($releaseScript) && is_executable($releaseScript)) {
     $outZip = sys_get_temp_dir() . '/birkly-release-slug-test-' . uniqid() . '.zip';
     $cmd = 'cd ' . escapeshellarg($root) . ' && OUT=' . escapeshellarg($outZip) . ' bash scripts/build-cms-release.sh 2>&1';
     exec($cmd, $buildOut, $buildCode);

@@ -319,26 +319,42 @@ try {
     assert_true('runtime status reason is null (never node_missing)', array_key_exists('reason', $status) && $status['reason'] === null);
 
     echo "\n[V-CUT-02/08] render + runtime status in Node-absent subprocess (PATH without node)\n";
-    $probeCode = 'require $argv[1] . "/core/project_ssr.php";'
-        . '$out = birkly_project_ssr_render("<p>{title}</p>", ["title" => "Hi"]);'
-        . 'echo (($out === "<p>Hi</p>") ? "RENDER_OK" : "RENDER_FAIL");'
-        . '$st = birkly_project_ssr_runtime_status();'
-        . 'echo "|" . ((($st["ready"] ?? false) === true) ? "READY" : "NOTREADY");'
-        . 'echo "|reason=" . (($st["reason"] ?? null) === null ? "null" : (string) $st["reason"]);';
-    $probeCmd = 'env PATH=/usr/bin:/bin '
-        . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($probeCode) . ' ' . escapeshellarg($root);
-    $probeOut = (string) shell_exec($probeCmd);
-    assert_true('Node-absent PATH: render works', strpos($probeOut, 'RENDER_OK') !== false, 'out=' . $probeOut);
-    assert_true('Node-absent PATH: runtime status ready', strpos($probeOut, '|READY|') !== false, 'out=' . $probeOut);
-    assert_true('Node-absent PATH: reason=null', strpos($probeOut, 'reason=null') !== false, 'out=' . $probeOut);
+    if (DIRECTORY_SEPARATOR === '\\') {
+        echo "  Node-absent PATH checks: skipped on Windows\n";
+    } else {
+        $probeCode = 'require $argv[1] . "/core/project_ssr.php";'
+            . '$out = birkly_project_ssr_render("<p>{title}</p>", ["title" => "Hi"]);'
+            . 'echo (($out === "<p>Hi</p>") ? "RENDER_OK" : "RENDER_FAIL");'
+            . '$st = birkly_project_ssr_runtime_status();'
+            . 'echo "|" . ((($st["ready"] ?? false) === true) ? "READY" : "NOTREADY");'
+            . 'echo "|reason=" . (($st["reason"] ?? null) === null ? "null" : (string) $st["reason"]);';
+        $probeCmd = 'env PATH=/usr/bin:/bin '
+            . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($probeCode) . ' ' . escapeshellarg($root);
+        $probeOut = (string) shell_exec($probeCmd);
+        assert_true('Node-absent PATH: render works', strpos($probeOut, 'RENDER_OK') !== false, 'out=' . $probeOut);
+        assert_true('Node-absent PATH: runtime status ready', strpos($probeOut, '|READY|') !== false, 'out=' . $probeOut);
+        assert_true('Node-absent PATH: reason=null', strpos($probeOut, 'reason=null') !== false, 'out=' . $probeOut);
+    }
 
     echo "\n[V-CUT-03] engine exception falls back cleanly (stubbed engine throws)\n";
     $throwCode = 'function birkly_template_engine_render($h, $d, $o = []) { throw new RuntimeException("boom"); }'
         . 'require $argv[1] . "/core/project_ssr.php";'
         . '$out = birkly_project_ssr_render("<p>{title}</p>", ["title" => "Hi"]);'
         . 'echo (($out === null) ? "NULL" : "NOTNULL") . "|" . birkly_project_ssr_last_error();';
-    $throwCmd = escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($throwCode) . ' ' . escapeshellarg($root) . ' 2>/dev/null';
-    $throwOut = (string) shell_exec($throwCmd);
+    $throwCmd = [PHP_BINARY, '-r', $throwCode, $root];
+    $throwPipes = [];
+    $throwProc = @proc_open($throwCmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $throwPipes, $root);
+    $throwOut = '';
+    if (is_resource($throwProc)) {
+        $throwOut = (isset($throwPipes[1]) ? (string) stream_get_contents($throwPipes[1]) : '')
+            . (isset($throwPipes[2]) ? (string) stream_get_contents($throwPipes[2]) : '');
+        foreach ($throwPipes as $p) {
+            if (is_resource($p)) {
+                fclose($p);
+            }
+        }
+        proc_close($throwProc);
+    }
     assert_true('engine throw → render returns null', strpos($throwOut, 'NULL|') === 0, 'out=' . $throwOut);
     assert_true('engine throw → last_error=engine_error', strpos($throwOut, '|engine_error') !== false, 'out=' . $throwOut);
 

@@ -62,7 +62,6 @@ function ssc_http_probe_ssr_headers(string $root, string $cookieValue): ?array
         ? file_get_contents($root . '/settings/hosting.json')
         : null;
 
-    $phpBin = PHP_BINARY ?: 'php';
     $host = '127.0.0.1';
     $port = 8300 + random_int(0, 200);
     $base = 'http://' . $host . ':' . $port;
@@ -76,28 +75,18 @@ function ssc_http_probe_ssr_headers(string $root, string $cookieValue): ?array
     ], false);
     birkly_hosting_reset_cache();
 
-    $cmd = escapeshellarg($phpBin) . ' -S ' . $host . ':' . $port . ' ' . escapeshellarg('server-router.php');
-    $descriptors = [
-        0 => ['pipe', 'r'],
-        1 => ['pipe', 'w'],
-        2 => ['pipe', 'w'],
-    ];
-    $proc = @proc_open($cmd, $descriptors, $pipes, $root);
-    if (!is_resource($proc)) {
+    require_once __DIR__ . '/helpers/proc.php';
+    $server = birkly_test_php_server_start($root, 'server-router.php', $port);
+    if ($server === null) {
+        birkly_hosting_reset_cache();
+        if ($hostingBackupProbe !== null) {
+            file_put_contents($root . '/settings/hosting.json', $hostingBackupProbe);
+        }
+        birkly_hosting_reset_cache();
         return null;
     }
-    fclose($pipes[0]);
-    stream_set_blocking($pipes[1], false);
-    stream_set_blocking($pipes[2], false);
-
-    for ($i = 0; $i < 50; $i++) {
-        usleep(100000);
-        $conn = @fsockopen($host, $port, $errno, $errstr, 0.2);
-        if ($conn) {
-            fclose($conn);
-            break;
-        }
-    }
+    $host = $server['host'];
+    $port = $server['port'];
 
     $path = '/__ssr-site-session-cache.html';
     $req = "GET {$path} HTTP/1.0\r\nHost: {$host}\r\nCookie: " . birkly_site_session_cookie_name()
@@ -123,8 +112,7 @@ function ssc_http_probe_ssr_headers(string $root, string $cookieValue): ?array
         }
     }
 
-    proc_terminate($proc);
-    proc_close($proc);
+    birkly_test_proc_stop($server['proc'], $server['pipes']);
 
     birkly_hosting_reset_cache();
     if ($hostingBackupProbe !== null) {

@@ -5,6 +5,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/helpers/proc.php';
+
 $root = dirname(__DIR__);
 $errors = [];
 $tempCollections = [];
@@ -73,16 +75,14 @@ function prgsh_http(string $root, string $path): array
     $req = "GET {$path} HTTP/1.0\r\nHost: {$host}:{$port}\r\nConnection: close\r\n\r\n";
     $fp = @fsockopen($host, $port, $errno, $errstr, 3);
     if (!$fp) {
-        proc_terminate($proc);
-        proc_close($proc);
+        birkly_test_proc_stop($proc, $pipes ?? []);
         prgsh_fail('HTTP request failed');
         return ['headers' => [], 'status' => 0, 'body' => ''];
     }
     fwrite($fp, $req);
     $raw = stream_get_contents($fp);
     fclose($fp);
-    proc_terminate($proc);
-    proc_close($proc);
+    birkly_test_proc_stop($proc, $pipes ?? []);
 
     if (!is_string($raw)) {
         return ['headers' => [], 'status' => 0, 'body' => ''];

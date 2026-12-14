@@ -394,7 +394,11 @@ GITIGNORE;
             return $url;
         }
         // Local path remotes: CLI (tests, operator scripts) and local-dev web only.
-        if (str_starts_with($url, '/') || str_starts_with($url, 'file://')) {
+        // Include Windows drive-letter paths (C:\… / C:/…).
+        $isLocalPath = str_starts_with($url, '/')
+            || str_starts_with($url, 'file://')
+            || preg_match('#^[A-Za-z]:[\\\\/]#', $url) === 1;
+        if ($isLocalPath) {
             if (PHP_SAPI === 'cli') {
                 return $url;
             }

@@ -12,12 +12,27 @@ if (!mkdir($tmp, 0755, true) && !is_dir($tmp)) {
     exit(1);
 }
 
-$cmd = sprintf(
-    'php %s --id=p85-scaffold-test --title="P85 Scaffold Test" --out=%s 2>&1',
-    escapeshellarg($root . '/scripts/scaffold-plugin.php'),
-    escapeshellarg($tmp)
+$descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+$pipes = [];
+$proc = @proc_open(
+    [PHP_BINARY, $root . '/scripts/scaffold-plugin.php', '--id=p85-scaffold-test', '--title=P85 Scaffold Test', '--out=' . $tmp],
+    $descriptors,
+    $pipes,
+    $root
 );
-exec($cmd, $output, $code);
+$output = [];
+$code = 1;
+if (is_resource($proc)) {
+    $stdout = isset($pipes[1]) ? (string) stream_get_contents($pipes[1]) : '';
+    $stderr = isset($pipes[2]) ? (string) stream_get_contents($pipes[2]) : '';
+    foreach ($pipes as $p) {
+        if (is_resource($p)) {
+            fclose($p);
+        }
+    }
+    $code = proc_close($proc);
+    $output = preg_split("/\r\n|\n|\r/", trim($stdout . $stderr)) ?: [];
+}
 if ($code !== 0) {
     fwrite(STDERR, "scaffold failed: " . implode("\n", $output) . "\n");
     exit(1);

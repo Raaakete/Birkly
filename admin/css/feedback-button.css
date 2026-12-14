@@ -11,11 +11,10 @@
    stacks slabs 4px apart; section 1b only lays those slabs out. The admin
    feedback list uses the kit's tables and badges directly.
 
-   NOTE for the design lead: the help-search, contextual-help-link and
-   admin-legal-footer families below are the only definitions of those classes
-   in the admin. They are not feedback UI and belong in pages/help.css and a
-   footer layout file; they are kept here (retokenised) so nothing loses its
-   styling before that move.
+   NOTE for the design lead: the help-search and contextual-help-link
+   families below are the only definitions of those classes in the admin. They
+   are not feedback UI and belong in pages/help.css; they are kept here
+   (retokenised) so nothing loses its styling before that move.
    ============================================ */
 
 /* Guard: fieldtype CSS must never force this panel open without .show
@@ -175,17 +174,6 @@
 .help-search-result-title { font-weight: var(--weight-semibold); }
 .help-search-result-keywords { font-size: var(--size-small); color: var(--text-2); }
 
-/* ---- 4. Admin legal footer ---- */
-.admin-legal-footer {
-  margin-block-start: auto;
-  padding-block-start: var(--s-4);
-  border-block-start: 1px solid var(--line);
-}
-
-.admin-legal-footer-text { margin: 0; font-size: var(--size-small); color: var(--text-2); text-align: center; }
-
-.admin-legal-footer a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
-.admin-legal-footer a:hover { color: var(--accent-text); }
 
 .feedback-privacy-notice .feedback-legal-link {
   color: var(--accent-text);

@@ -41,16 +41,35 @@ assert_true($probe['ok'] === false, 'invalid plugin id fails smoke load');
 
 echo "==> Legacy public ?action= gate (P88.1)\n";
 $phpBin = defined('PHP_BINARY') && PHP_BINARY !== '' ? PHP_BINARY : PHP_BINDIR . DIRECTORY_SEPARATOR . 'php';
-$legacyLines = [];
 $legacyCode = -1;
-$legacyCmd = 'cd ' . escapeshellarg($root)
-    . ' && ' . escapeshellarg($phpBin) . ' -d variables_order=EGPCS -r '
-    . escapeshellarg('$_GET["action"]="plugins"; include "api/deploy_revision.php";')
-    . ' 2>&1';
-exec($legacyCmd, $legacyLines, $legacyCode);
-$legacyOut = trim(implode("\n", $legacyLines));
+$legacyOut = '';
+$descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+$legacyPipes = [];
+// Array form avoids Windows escapeshellarg stripping quotes from the -r snippet.
+$legacyProc = @proc_open(
+    [$phpBin, '-d', 'variables_order=EGPCS', '-r', '$_GET["action"]="plugins"; include "api/deploy_revision.php";'],
+    $descriptors,
+    $legacyPipes,
+    $root
+);
+if (is_resource($legacyProc)) {
+    if (isset($legacyPipes[0]) && is_resource($legacyPipes[0])) {
+        fclose($legacyPipes[0]);
+    }
+    $stdout = isset($legacyPipes[1]) && is_resource($legacyPipes[1]) ? (string) stream_get_contents($legacyPipes[1]) : '';
+    $stderr = isset($legacyPipes[2]) && is_resource($legacyPipes[2]) ? (string) stream_get_contents($legacyPipes[2]) : '';
+    if (isset($legacyPipes[1]) && is_resource($legacyPipes[1])) {
+        fclose($legacyPipes[1]);
+    }
+    if (isset($legacyPipes[2]) && is_resource($legacyPipes[2])) {
+        fclose($legacyPipes[2]);
+    }
+    // Let the short CLI script exit on its own (do not taskkill/terminate).
+    $legacyCode = proc_close($legacyProc);
+    $legacyOut = trim($stdout . $stderr);
+}
 $legacy = json_decode($legacyOut, true);
-assert_true($legacyCode === 0, 'legacy subprocess exits cleanly');
+assert_true($legacyCode === 0 && $legacyOut !== '', 'legacy subprocess exits cleanly');
 assert_true(is_array($legacy) && ($legacy['status'] ?? '') === 'error', 'legacy action returns error JSON');
 assert_true(str_contains($legacyOut, 'admin_deploy_diagnostics'), 'legacy action points to admin API');
 

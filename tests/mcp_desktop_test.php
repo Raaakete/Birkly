@@ -59,7 +59,11 @@ $sample = [
 assert_true('save credentials', birkly_mcp_desktop_save_credentials($userId, $sample));
 $path = birkly_mcp_desktop_credentials_path($userId);
 assert_true('credentials file exists', is_file($path));
-assert_true('credentials mode 0600', (fileperms($path) & 0777) === 0600);
+if (DIRECTORY_SEPARATOR === '\\') {
+    echo "credentials mode 0600: skipped on Windows\n";
+} else {
+    assert_true('credentials mode 0600', (fileperms($path) & 0777) === 0600);
+}
 
 $loaded = birkly_mcp_desktop_load_credentials($path);
 assert_true('load credentials round-trip', is_array($loaded) && ($loaded['access_token'] ?? '') === 'at_test');
@@ -239,11 +243,15 @@ assert_true('status after revoke', (birkly_mcp_desktop_status_for_user($userId)[
 
 $snippet = birkly_mcp_desktop_client_config_snippet($path);
 $args = $snippet['mcpServers']['birkly']['args'] ?? [];
+$tokenArg = (string) ($args[2] ?? '');
+$tokenMatches = $tokenArg === $path
+    || (realpath($tokenArg) !== false && realpath($path) !== false && realpath($tokenArg) === realpath($path))
+    || str_replace('\\', '/', strtolower($tokenArg)) === str_replace('\\', '/', strtolower($path));
 assert_true(
     'config uses separate --token-file arg',
     is_array($args)
         && ($args[1] ?? '') === '--token-file'
-        && ($args[2] ?? '') === $path,
+        && $tokenMatches,
     json_encode($args)
 );
 $macScript = birkly_mcp_desktop_mac_command_script($path, 'claude');
@@ -255,6 +263,13 @@ assert_true('win helper runs install script', str_contains($winScript, 'birkly-m
 
 $fakeHome = $testRoot . '/fakehome';
 putenv('HOME=' . $fakeHome);
+// Windows MCP desktop path helpers prefer USERPROFILE / APPDATA over HOME.
+if (DIRECTORY_SEPARATOR === '\\') {
+    putenv('USERPROFILE=' . $fakeHome);
+    putenv('APPDATA=' . $fakeHome . '\\AppData\\Roaming');
+    // Avoid discovering real Claude MSIX packages on the runner.
+    putenv('LOCALAPPDATA=' . $fakeHome . '\\AppData\\Local');
+}
 
 $copilotSnippet = birkly_mcp_desktop_client_config_snippet($path, 'copilot');
 assert_true(
@@ -267,7 +282,8 @@ $copilotDir = $fakeHome . '/.copilot';
 mkdir($copilotDir, 0755, true);
 $copilotMerge = birkly_mcp_desktop_merge_into_app_config('copilot', $copilotSnippet);
 assert_true('copilot merge ok', ($copilotMerge['ok'] ?? false) === true);
-$copilotJson = json_decode((string) file_get_contents($copilotDir . '/mcp-config.json'), true);
+$copilotPath = (string) ($copilotMerge['path'] ?? ($copilotDir . '/mcp-config.json'));
+$copilotJson = is_file($copilotPath) ? json_decode((string) file_get_contents($copilotPath), true) : null;
 assert_true('copilot merge wrote birkly server', is_array($copilotJson) && isset($copilotJson['mcpServers']['birkly']));
 
 $vscodeSnippet = birkly_mcp_desktop_client_config_snippet($path, 'vscode');
@@ -277,22 +293,28 @@ assert_true(
         && ($vscodeSnippet['servers']['birkly']['type'] ?? '') === 'stdio',
     json_encode($vscodeSnippet)
 );
-$vscodeDir = $fakeHome . '/Library/Application Support/Code/User';
+$vscodeDir = DIRECTORY_SEPARATOR === '\\'
+    ? ($fakeHome . '/AppData/Roaming/Code/User')
+    : ($fakeHome . '/Library/Application Support/Code/User');
 mkdir($vscodeDir, 0755, true);
 $vscodeMerge = birkly_mcp_desktop_merge_into_app_config('vscode', $vscodeSnippet);
 assert_true('vscode merge ok', ($vscodeMerge['ok'] ?? false) === true);
-$vscodeJson = json_decode((string) file_get_contents($vscodeDir . '/mcp.json'), true);
+$vscodePath = (string) ($vscodeMerge['path'] ?? ($vscodeDir . '/mcp.json'));
+$vscodeJson = is_file($vscodePath) ? json_decode((string) file_get_contents($vscodePath), true) : null;
 assert_true('vscode merge wrote birkly server', is_array($vscodeJson) && isset($vscodeJson['servers']['birkly']));
 
-$mergeDir = $fakeHome . '/Library/Application Support/Claude';
+$mergeDir = DIRECTORY_SEPARATOR === '\\'
+    ? ($fakeHome . '/AppData/Roaming/Claude')
+    : ($fakeHome . '/Library/Application Support/Claude');
 mkdir($mergeDir, 0755, true);
 $merge = birkly_mcp_desktop_merge_into_app_config('claude', $snippet);
 assert_true('merge install ok', ($merge['ok'] ?? false) === true);
-assert_true('merge wrote file', is_file($mergeDir . '/claude_desktop_config.json'));
+$mergePath = (string) ($merge['path'] ?? ($mergeDir . '/claude_desktop_config.json'));
+assert_true('merge wrote file', is_file($mergePath));
 
 $remove = birkly_mcp_desktop_remove_from_app_config('claude');
 assert_true('uninstall ok', ($remove['ok'] ?? false) === true && ($remove['removed'] ?? false) === true);
-$mergedJson = json_decode((string) file_get_contents($mergeDir . '/claude_desktop_config.json'), true);
+$mergedJson = is_file($mergePath) ? json_decode((string) file_get_contents($mergePath), true) : null;
 assert_true('uninstall removed birkly', is_array($mergedJson) && !isset($mergedJson['mcpServers']['birkly']));
 
 $uninstallCmd = birkly_mcp_desktop_terminal_uninstall_command('claude');

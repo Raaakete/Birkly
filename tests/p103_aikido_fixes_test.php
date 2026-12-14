@@ -294,7 +294,36 @@ if ($rejectCode === 0 || !str_contains($rejectText, 'BIRKLY_RESET_PASSWORD') || 
 }
 $env = [];
 $envCode = 0;
-exec('BIRKLY_RESET_PASSWORD=' . escapeshellarg('NewPassword123!') . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($passwordScript) . ' --email=p103-missing@example.com 2>&1', $env, $envCode);
+// Avoid Unix-only `VAR=value cmd` — on Windows that is not an environment assignment.
+$prevReset = getenv('BIRKLY_RESET_PASSWORD');
+putenv('BIRKLY_RESET_PASSWORD=NewPassword123!NewPassword123!xx');
+$descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+$envPipes = [];
+$envProc = @proc_open(
+    [PHP_BINARY, $passwordScript, '--email=p103-missing@example.com'],
+    $descriptors,
+    $envPipes,
+    $root
+);
+if (is_resource($envProc)) {
+    $stdout = isset($envPipes[1]) ? (string) stream_get_contents($envPipes[1]) : '';
+    $stderr = isset($envPipes[2]) ? (string) stream_get_contents($envPipes[2]) : '';
+    foreach ($envPipes as $p) {
+        if (is_resource($p)) {
+            fclose($p);
+        }
+    }
+    $envCode = proc_close($envProc);
+    $env = preg_split("/\r\n|\n|\r/", trim($stdout . $stderr)) ?: [];
+} else {
+    $envCode = 1;
+    $env = ['proc_open failed'];
+}
+if ($prevReset === false) {
+    putenv('BIRKLY_RESET_PASSWORD');
+} else {
+    putenv('BIRKLY_RESET_PASSWORD=' . $prevReset);
+}
 $envText = implode("\n", $env);
 if ($envCode === 0 || !str_contains($envText, 'No account found') || str_contains($envText, 'Do not pass --password')) {
     p103_fail('env password must still reach account lookup: ' . $envText, $errors);

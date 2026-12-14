@@ -6,6 +6,11 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
+if (DIRECTORY_SEPARATOR === '\\') {
+    fwrite(STDOUT, "cms_release_shipped_scripts_test: skipped on Windows (needs bash + git)\n");
+    exit(0);
+}
+
 $out = sys_get_temp_dir() . '/birkly-release-scripts-test-' . bin2hex(random_bytes(4)) . '.zip';
 
 $required = [

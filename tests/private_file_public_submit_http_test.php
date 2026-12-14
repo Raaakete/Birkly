@@ -4,6 +4,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/helpers/proc.php';
+
 $root = dirname(__DIR__);
 $errors = [];
 
@@ -93,27 +95,20 @@ file_put_contents($collectionDir . '/schema.json', json_encode([
 ], JSON_PRETTY_PRINT));
 
 $port = 8810 + random_int(0, 40);
-$server = proc_open(
-    [PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $root, $root . '/server-router.php'],
-    [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-    $pipes,
+$serverInfo = birkly_test_php_server_start(
     $root,
-    ['BIRKLY_HEALTH_SKIP_MARKETPLACE' => '1']
+    'server-router.php',
+    $port,
+    ['BIRKLY_HEALTH_SKIP_MARKETPLACE' => '1'],
 );
-$base = 'http://127.0.0.1:' . $port;
+$base = $serverInfo !== null
+    ? 'http://' . $serverInfo['host'] . ':' . $serverInfo['port']
+    : '';
+$server = $serverInfo['proc'] ?? null;
+$pipes = $serverInfo['pipes'] ?? [];
 
 try {
-    pfps_assert(is_resource($server), 'built-in server started');
-    $ready = false;
-    for ($i = 0; $i < 50; $i++) {
-        $probe = @file_get_contents($base . '/birkly-client.js');
-        if (is_string($probe) && $probe !== '') {
-            $ready = true;
-            break;
-        }
-        usleep(100000);
-    }
-    pfps_assert($ready, 'server ready');
+    pfps_assert($serverInfo !== null && is_resource($server), 'built-in server started');
 
     $postBody = http_build_query([
         'collection' => $slug,
@@ -149,13 +144,11 @@ try {
     $grantUrl = is_array($guestAttachment) ? (string) ($guestAttachment['url'] ?? '') : '';
     pfps_assert($grantUrl === '', 'guest sees no private-file grant URL');
 
-    proc_terminate($server);
-    proc_close($server);
+    birkly_test_proc_stop($server, $pipes ?? []);
     $server = null;
 } finally {
     if (is_resource($server ?? null)) {
-        proc_terminate($server);
-        proc_close($server);
+        birkly_test_proc_stop($server, $pipes ?? []);
     }
     pfps_recursive_remove($collectionDir);
     $meta = birkly_private_file_load_metadata();
