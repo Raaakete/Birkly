@@ -21,6 +21,7 @@ haru_secure_session_start();
 require_once __DIR__ . '/../core/csrf.php';
 require_once __DIR__ . '/../core/i18n.php';
 require_once __DIR__ . '/../core/login_redirect.php';
+require_once __DIR__ . '/../core/password_reset.php';
 I18n::init();
 
 // SECURITY FIX: Set comprehensive security headers with CSP nonce (P16-M5)
@@ -222,6 +223,8 @@ $projectName = $adminSettings['project_name'] ?? 'Birkly';
 $logoPath = $brandingSettings['logoPath'] ?? '';
 $defaultLogo = birkly_url('/admin/assets/birkly-icon.svg');
 $logoUrl = !empty($logoPath) ? $logoPath : $defaultLogo;
+$passwordResetEmailAvailable = birkly_password_reset_email_available();
+$passwordResetCliScript = birkly_password_reset_cli_script_name();
 ?>
 <!DOCTYPE html>
 <html lang="<?= htmlspecialchars(getCurrentLanguage()) ?>">
@@ -287,7 +290,12 @@ $logoUrl = !empty($logoPath) ? $logoPath : $defaultLogo;
                     </div>
 
                     <div class="field">
-                        <label class="field-label" for="password"><?= htmlspecialchars(__('admin.auth_password')) ?></label>
+                        <div class="u-flex u-justify-between u-align-center">
+                            <label class="field-label u-m-0" for="password"><?= htmlspecialchars(__('admin.auth_password')) ?></label>
+                            <?php if ($passwordResetEmailAvailable): ?>
+                                <a class="u-text-sm" href="<?= htmlspecialchars(birkly_url('/admin/forgot-password.php')) ?>"><?= htmlspecialchars(__('admin.auth_forgot_password_link')) ?></a>
+                            <?php endif; ?>
+                        </div>
                         <input
                             class="input"
                             type="password"
@@ -321,6 +329,12 @@ $logoUrl = !empty($logoPath) ? $logoPath : $defaultLogo;
                     </p>
                     <?php endif; ?>
                     <p class="u-text-sm u-fg-secondary u-m-0"><?= htmlspecialchars(__('admin.auth_need_help')) ?></p>
+                    <?php if (!$passwordResetEmailAvailable): ?>
+                        <p class="u-text-xs u-fg-secondary u-m-0">
+                            <?= htmlspecialchars(__('admin.auth_password_reset_cli_hint', ['script' => $passwordResetCliScript])) ?>
+                            <a href="https://docs.birkly.com/admin/users" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(__('admin.auth_password_reset_docs')) ?></a>
+                        </p>
+                    <?php endif; ?>
                 </div>
             </div>
         </section>
