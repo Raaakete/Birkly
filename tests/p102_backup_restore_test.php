@@ -106,6 +106,9 @@ try {
     $symlinkRoot = $tmp . '/symlink-layout';
     $dataRoot = $symlinkRoot . '/data';
     $cmsRoot = $symlinkRoot . '/cms';
+    if (DIRECTORY_SEPARATOR === '\\') {
+        echo "symlink docker-layout backup: skipped on Windows\n";
+    } else {
     mkdir($dataRoot . '/content/pages', 0755, true);
     file_put_contents($dataRoot . '/content/pages/docker.json', '{"title":"Docker"}');
     mkdir($cmsRoot, 0755, true);
@@ -140,6 +143,7 @@ try {
         'docker restore round-trip content',
         $errors
     );
+    }
 
     $linkZip = $tmp . '/link.zip';
     $zip = new ZipArchive();

@@ -169,19 +169,24 @@ try {
     file_put_contents($blockedFile, "cannot copy\n");
     @chmod($blockedFile, 0000);
 
-    $attempt = birkly_update_undo_attempt_capture_before_install($unreadableRoot, '0.0.4');
-    assert_true('unreadable content skips undo capture', ($attempt['status'] ?? '') === 'skipped', json_encode($attempt));
-    assert_true('skip reason mentions content', str_contains((string) ($attempt['reason'] ?? ''), 'content'));
+    // chmod(0000) is not enforced on Windows NTFS the way it is on Unix.
+    if (DIRECTORY_SEPARATOR === '\\') {
+        echo "unreadable content undo-skip checks: skipped on Windows\n";
+    } else {
+        $attempt = birkly_update_undo_attempt_capture_before_install($unreadableRoot, '0.0.4');
+        assert_true('unreadable content skips undo capture', ($attempt['status'] ?? '') === 'skipped', json_encode($attempt));
+        assert_true('skip reason mentions content', str_contains((string) ($attempt['reason'] ?? ''), 'content'));
 
-    birkly_update_undo_record_install_skip($unreadableRoot, (string) $attempt['reason']);
-    birkly_update_undo_finalize_install($unreadableRoot, '0.0.5');
-    $skipStatus = birkly_update_undo_status($unreadableRoot);
-    assert_true('can_undo false when capture skipped', empty($skipStatus['can_undo']));
-    assert_true('admin skip notice present', !empty($skipStatus['skip_notice']));
-    assert_true(
-        'skip notice uses required wording',
-        str_starts_with((string) ($skipStatus['skip_notice'] ?? ''), 'Undo is not available for this update:')
-    );
+        birkly_update_undo_record_install_skip($unreadableRoot, (string) $attempt['reason']);
+        birkly_update_undo_finalize_install($unreadableRoot, '0.0.5');
+        $skipStatus = birkly_update_undo_status($unreadableRoot);
+        assert_true('can_undo false when capture skipped', empty($skipStatus['can_undo']));
+        assert_true('admin skip notice present', !empty($skipStatus['skip_notice']));
+        assert_true(
+            'skip notice uses required wording',
+            str_starts_with((string) ($skipStatus['skip_notice'] ?? ''), 'Undo is not available for this update:')
+        );
+    }
 
     @chmod($blockedFile, 0644);
 } finally {

@@ -64,6 +64,7 @@ try {
     file_put_contents($sourceDir . '/project/index.html', '<title>Birkly - Demo Website</title>');
 
     mkdir($targetDir . '/project', 0755, true);
+    mkdir($targetDir . '/core', 0755, true);
     file_put_contents($targetDir . '/project/index.html', '<title>Butterbrotbande</title>');
     file_put_contents($targetDir . '/core/version.php', '<?php // old core');
 

@@ -40,16 +40,21 @@ function birkly_test_proc_stop($proc, array $pipes = []): int
         if ($pid > 0) {
             // /T = kill child tree; /F = force. Suppress output.
             @exec('taskkill /F /T /PID ' . $pid . ' 2>NUL');
+            usleep(100000);
         }
-    } else {
-        if ($running) {
-            @proc_terminate($proc);
-        }
-        if ($pid > 0 && function_exists('posix_kill')) {
-            @posix_kill($pid, 15);
-            usleep(50000);
-            @posix_kill($pid, 9);
-        }
+        // After an external kill, proc_close can block for a long time on Windows.
+        // The process is already gone; close the handle without waiting on pipes.
+        $code = @proc_close($proc);
+        return is_int($code) ? $code : 0;
+    }
+
+    if ($running) {
+        @proc_terminate($proc);
+    }
+    if ($pid > 0 && function_exists('posix_kill')) {
+        @posix_kill($pid, 15);
+        usleep(50000);
+        @posix_kill($pid, 9);
     }
 
     $code = @proc_close($proc);

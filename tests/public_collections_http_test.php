@@ -123,8 +123,9 @@ file_put_contents($autoDir . '/schema.json', json_encode([
 ], JSON_PRETTY_PRINT));
 
 $port = 8820 + random_int(0, 30);
+$docRoot = str_replace('\\', '/', $root);
 $server = proc_open(
-    [PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $root, $root . '/server-router.php'],
+    [PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $docRoot, $docRoot . '/server-router.php'],
     [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
     $pipes,
     $root,
@@ -136,7 +137,9 @@ try {
     pc_http_assert(is_resource($server), 'built-in server started');
     $ready = false;
     for ($i = 0; $i < 50; $i++) {
-        if (@file_get_contents($base . '/birkly-client.js')) {
+        $conn = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.2);
+        if ($conn) {
+            fclose($conn);
             $ready = true;
             break;
         }
