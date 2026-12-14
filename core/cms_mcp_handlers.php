@@ -437,7 +437,12 @@ function cms_mcp_handler_mcp_endpoints(string $subAction, array $input, array $a
             return $endpoint ? cms_mcp_ok(['endpoint' => birkly_mcp_scrub_endpoint($endpoint)]) : cms_mcp_error('Endpoint not found');
         case 'create':
             $created = birkly_mcp_create_endpoint($input, (string) ($aiUser['id'] ?? 'mcp'));
-            return cms_mcp_ok(['endpoint' => $created]);
+            $plainKey = (string) ($created['mcp_api_key'] ?? '');
+            unset($created['mcp_api_key']);
+            return cms_mcp_ok([
+                'endpoint' => birkly_mcp_scrub_endpoint($created),
+                'mcp_api_key' => $plainKey,
+            ]);
         case 'update':
             $id = (string) ($input['id'] ?? '');
             $updated = birkly_mcp_update_endpoint($id, $input);
@@ -445,7 +450,15 @@ function cms_mcp_handler_mcp_endpoints(string $subAction, array $input, array $a
         case 'rotate':
             $id = (string) ($input['id'] ?? '');
             $rotated = birkly_mcp_rotate_endpoint_key($id);
-            return $rotated ? cms_mcp_ok(['endpoint' => $rotated]) : cms_mcp_error('Rotate failed');
+            if (!$rotated) {
+                return cms_mcp_error('Rotate failed');
+            }
+            $plainKey = (string) ($rotated['mcp_api_key'] ?? '');
+            unset($rotated['mcp_api_key']);
+            return cms_mcp_ok([
+                'endpoint' => birkly_mcp_scrub_endpoint($rotated),
+                'mcp_api_key' => $plainKey,
+            ]);
         case 'revoke':
             $id = (string) ($input['id'] ?? '');
             return birkly_mcp_revoke_endpoint($id) ? cms_mcp_ok(['revoked' => true]) : cms_mcp_error('Revoke failed');
@@ -561,6 +574,9 @@ function cms_mcp_handler_users(string $subAction, array $input, array $aiUser): 
                     return cms_mcp_error($strength['message'] ?? 'Weak password');
                 }
                 $user['password'] = password_hash((string) $updates['password'], PASSWORD_DEFAULT);
+                if (function_exists('birkly_bump_user_session_version')) {
+                    birkly_bump_user_session_version($user);
+                }
             }
             $user = birkly_save_user_with_2fa_policy($user);
             $user['updated_at'] = date('c');

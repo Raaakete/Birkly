@@ -4,6 +4,7 @@
  * Storage: settings/mcp_endpoints.json
  */
 
+require_once __DIR__ . '/birkly_paths.php';
 require_once __DIR__ . '/../api/storage.php';
 require_once __DIR__ . '/ai_tool_registry.php';
 
@@ -15,7 +16,7 @@ define('BIRKLY_MCP_AUTH_LOCKOUT_SECONDS', 900);
 
 function birkly_mcp_endpoints_storage(): Storage
 {
-    return new Storage(__DIR__ . '/../settings');
+    return new Storage(birkly_project_root() . '/settings');
 }
 
 function birkly_mcp_default_store(): array
@@ -37,6 +38,9 @@ function birkly_mcp_load_store(): array
     if (!isset($data['endpoints']) || !is_array($data['endpoints'])) {
         $data['endpoints'] = [];
     }
+    if (birkly_mcp_migrate_store_key_hashes($data)) {
+        birkly_mcp_save_store($data);
+    }
     return $data;
 }
 
@@ -48,11 +52,126 @@ function birkly_mcp_save_store(array $store): bool
 
 function birkly_mcp_scrub_endpoint(array $endpoint): array
 {
-    unset($endpoint['mcp_api_key'], $endpoint['previous_mcp_api_key']);
+    unset(
+        $endpoint['mcp_api_key'],
+        $endpoint['previous_mcp_api_key'],
+        $endpoint['mcp_api_key_hash'],
+        $endpoint['previous_mcp_api_key_hash']
+    );
     if (($endpoint['oauth_client_id'] ?? '') === '') {
         unset($endpoint['oauth_client_id']);
     }
     return $endpoint;
+}
+
+function birkly_mcp_key_suffix(string $apiKey): string
+{
+    $apiKey = trim($apiKey);
+    if (strlen($apiKey) < 4) {
+        return '****';
+    }
+
+    return substr($apiKey, -4);
+}
+
+function birkly_mcp_hash_api_key(string $plainKey): string
+{
+    return hash('sha256', $plainKey);
+}
+
+function birkly_mcp_is_bcrypt_key_hash(string $hash): bool
+{
+    return str_starts_with($hash, '$2y$')
+        || str_starts_with($hash, '$2a$')
+        || str_starts_with($hash, '$2b$');
+}
+
+function birkly_mcp_is_sha256_key_hash(string $hash): bool
+{
+    return (bool) preg_match('/^[a-f0-9]{64}$/i', $hash);
+}
+
+function birkly_mcp_apply_hashed_key(array &$endpoint, string $fieldPrefix, string $plainKey): void
+{
+    $hashKey = $fieldPrefix . '_hash';
+    $suffixKey = $fieldPrefix . '_suffix';
+    $plainField = $fieldPrefix;
+
+    $endpoint[$hashKey] = birkly_mcp_hash_api_key($plainKey);
+    $endpoint[$suffixKey] = birkly_mcp_key_suffix($plainKey);
+    unset($endpoint[$plainField]);
+}
+
+function birkly_mcp_migrate_endpoint_key_hashes(array &$endpoint): bool
+{
+    $changed = false;
+    if (!empty($endpoint['mcp_api_key']) && empty($endpoint['mcp_api_key_hash'])) {
+        birkly_mcp_apply_hashed_key($endpoint, 'mcp_api_key', (string) $endpoint['mcp_api_key']);
+        $changed = true;
+    }
+    if (!empty($endpoint['previous_mcp_api_key']) && empty($endpoint['previous_mcp_api_key_hash'])) {
+        birkly_mcp_apply_hashed_key($endpoint, 'previous_mcp_api_key', (string) $endpoint['previous_mcp_api_key']);
+        $changed = true;
+    }
+
+    return $changed;
+}
+
+function birkly_mcp_migrate_store_key_hashes(array &$store): bool
+{
+    $changed = false;
+    foreach ($store['endpoints'] as &$endpoint) {
+        if (!is_array($endpoint)) {
+            continue;
+        }
+        if (birkly_mcp_migrate_endpoint_key_hashes($endpoint)) {
+            $changed = true;
+        }
+    }
+    unset($endpoint);
+
+    return $changed;
+}
+
+/**
+ * @return array{matched: bool, needs_upgrade: bool}
+ */
+function birkly_mcp_stored_key_match_info(string $apiKey, array $endpoint, string $fieldPrefix): array
+{
+    $hashKey = $fieldPrefix . '_hash';
+    $plainField = $fieldPrefix;
+
+    $hash = $endpoint[$hashKey] ?? null;
+    if (is_string($hash) && $hash !== '') {
+        if (birkly_mcp_is_sha256_key_hash($hash)) {
+            return [
+                'matched' => hash_equals(strtolower($hash), birkly_mcp_hash_api_key($apiKey)),
+                'needs_upgrade' => false,
+            ];
+        }
+        if (birkly_mcp_is_bcrypt_key_hash($hash)) {
+            $ok = password_verify($apiKey, $hash);
+            return ['matched' => $ok, 'needs_upgrade' => $ok];
+        }
+        // Unknown hash format — treat as opaque compare of sha256 digest if length matches.
+        return [
+            'matched' => hash_equals($hash, birkly_mcp_hash_api_key($apiKey)),
+            'needs_upgrade' => false,
+        ];
+    }
+
+    $plain = $endpoint[$plainField] ?? null;
+    if (is_string($plain) && $plain !== '') {
+        $ok = hash_equals($plain, $apiKey);
+        return ['matched' => $ok, 'needs_upgrade' => $ok];
+    }
+
+    return ['matched' => false, 'needs_upgrade' => false];
+}
+
+function birkly_mcp_stored_key_matches(string $apiKey, array $endpoint, string $fieldPrefix): bool
+{
+    return birkly_mcp_stored_key_match_info($apiKey, $endpoint, $fieldPrefix)['matched'];
 }
 
 function birkly_mcp_normalize_auth_mode(string $mode): string
@@ -123,8 +242,6 @@ function birkly_mcp_create_endpoint(array $input, string $createdBy): array
             : false,
         'auth_mode' => birkly_mcp_normalize_auth_mode($input['auth_mode'] ?? 'api_key'),
         'oauth_client_id' => trim((string) ($input['oauth_client_id'] ?? '')),
-        'mcp_api_key' => $key,
-        'previous_mcp_api_key' => null,
         'previous_key_expires_at' => null,
         'status' => 'active',
         'created_at' => date('c'),
@@ -135,10 +252,12 @@ function birkly_mcp_create_endpoint(array $input, string $createdBy): array
         'locked_until' => null,
         'mcp_url' => birkly_ai_mcp_server_url(),
     ];
+    birkly_mcp_apply_hashed_key($endpoint, 'mcp_api_key', $key);
 
     $store['endpoints'][] = $endpoint;
     birkly_mcp_save_store($store);
 
+    $endpoint['mcp_api_key'] = $key;
     return $endpoint;
 }
 
@@ -195,11 +314,22 @@ function birkly_mcp_rotate_endpoint_key(string $id): ?array
         if (($endpoint['status'] ?? 'active') === 'revoked') {
             throw new RuntimeException('Cannot rotate a revoked endpoint');
         }
-        $endpoint['previous_mcp_api_key'] = $endpoint['mcp_api_key'] ?? null;
+        $newKey = birkly_mcp_generate_key();
         $endpoint['previous_key_expires_at'] = date('c', time() + (BIRKLY_MCP_ROTATION_GRACE_HOURS * 3600));
-        $endpoint['mcp_api_key'] = birkly_mcp_generate_key();
+        if (!empty($endpoint['mcp_api_key_hash'])) {
+            $endpoint['previous_mcp_api_key_hash'] = $endpoint['mcp_api_key_hash'];
+            $endpoint['previous_mcp_api_key_suffix'] = $endpoint['mcp_api_key_suffix'] ?? null;
+            unset($endpoint['previous_mcp_api_key']);
+        } elseif (!empty($endpoint['mcp_api_key'])) {
+            birkly_mcp_apply_hashed_key($endpoint, 'previous_mcp_api_key', (string) $endpoint['mcp_api_key']);
+        } else {
+            $endpoint['previous_mcp_api_key_hash'] = null;
+            $endpoint['previous_mcp_api_key_suffix'] = null;
+        }
+        birkly_mcp_apply_hashed_key($endpoint, 'mcp_api_key', $newKey);
         $endpoint['rotated_at'] = date('c');
         $updated = $endpoint;
+        $updated['_plain_mcp_api_key'] = $newKey;
         break;
     }
     unset($endpoint);
@@ -209,6 +339,10 @@ function birkly_mcp_rotate_endpoint_key(string $id): ?array
     }
 
     birkly_mcp_save_store($store);
+    if ($updated !== null && isset($updated['_plain_mcp_api_key'])) {
+        $updated['mcp_api_key'] = $updated['_plain_mcp_api_key'];
+        unset($updated['_plain_mcp_api_key']);
+    }
     return $updated;
 }
 
@@ -224,7 +358,10 @@ function birkly_mcp_revoke_endpoint(string $id): bool
         $endpoint['status'] = 'revoked';
         $endpoint['revoked_at'] = date('c');
         $endpoint['previous_mcp_api_key'] = null;
+        $endpoint['previous_mcp_api_key_hash'] = null;
+        $endpoint['previous_mcp_api_key_suffix'] = null;
         $endpoint['previous_key_expires_at'] = null;
+        unset($endpoint['mcp_api_key_hash'], $endpoint['mcp_api_key_suffix'], $endpoint['mcp_api_key']);
         $found = true;
         break;
     }
@@ -237,36 +374,63 @@ function birkly_mcp_revoke_endpoint(string $id): bool
     return birkly_mcp_save_store($store);
 }
 
-function birkly_mcp_key_matches_endpoint(array $endpoint, string $apiKey): bool
+/**
+ * @return array{matched: bool, upgrade_field: ?string}
+ */
+function birkly_mcp_key_match_detail(array $endpoint, string $apiKey): array
 {
     if (($endpoint['status'] ?? 'active') !== 'active') {
-        return false;
+        return ['matched' => false, 'upgrade_field' => null];
     }
 
     if (!empty($endpoint['locked_until']) && strtotime($endpoint['locked_until']) > time()) {
-        return false;
+        return ['matched' => false, 'upgrade_field' => null];
     }
 
-    if (!empty($endpoint['mcp_api_key']) && hash_equals($endpoint['mcp_api_key'], $apiKey)) {
-        return true;
+    $current = birkly_mcp_stored_key_match_info($apiKey, $endpoint, 'mcp_api_key');
+    if ($current['matched']) {
+        return [
+            'matched' => true,
+            'upgrade_field' => $current['needs_upgrade'] ? 'mcp_api_key' : null,
+        ];
     }
 
-    if (!empty($endpoint['previous_mcp_api_key']) && !empty($endpoint['previous_key_expires_at'])) {
-        if (strtotime($endpoint['previous_key_expires_at']) >= time()
-            && hash_equals($endpoint['previous_mcp_api_key'], $apiKey)) {
-            return true;
+    if (!empty($endpoint['previous_key_expires_at']) && strtotime($endpoint['previous_key_expires_at']) >= time()) {
+        $previous = birkly_mcp_stored_key_match_info($apiKey, $endpoint, 'previous_mcp_api_key');
+        if ($previous['matched']) {
+            return [
+                'matched' => true,
+                'upgrade_field' => $previous['needs_upgrade'] ? 'previous_mcp_api_key' : null,
+            ];
         }
     }
 
-    return false;
+    return ['matched' => false, 'upgrade_field' => null];
+}
+
+function birkly_mcp_key_matches_endpoint(array $endpoint, string $apiKey): bool
+{
+    return birkly_mcp_key_match_detail($endpoint, $apiKey)['matched'];
 }
 
 function birkly_mcp_resolve_endpoint_by_key(string $apiKey): ?array
 {
-    foreach (birkly_mcp_load_store()['endpoints'] as $endpoint) {
-        if (birkly_mcp_key_matches_endpoint($endpoint, $apiKey)) {
-            return $endpoint;
+    $store = birkly_mcp_load_store();
+    foreach ($store['endpoints'] as $index => $endpoint) {
+        if (!is_array($endpoint)) {
+            continue;
         }
+        $detail = birkly_mcp_key_match_detail($endpoint, $apiKey);
+        if (!$detail['matched']) {
+            continue;
+        }
+        if ($detail['upgrade_field'] !== null) {
+            birkly_mcp_apply_hashed_key($store['endpoints'][$index], $detail['upgrade_field'], $apiKey);
+            birkly_mcp_save_store($store);
+            $endpoint = $store['endpoints'][$index];
+        }
+
+        return $endpoint;
     }
     return null;
 }
@@ -327,17 +491,8 @@ function birkly_mcp_record_failed_auth(string $apiKey): void
     $changed = false;
 
     foreach ($store['endpoints'] as &$endpoint) {
-        $keys = array_filter([
-            $endpoint['mcp_api_key'] ?? null,
-            $endpoint['previous_mcp_api_key'] ?? null,
-        ]);
-        $matched = false;
-        foreach ($keys as $key) {
-            if ($key && hash_equals($key, $apiKey)) {
-                $matched = true;
-                break;
-            }
-        }
+        $matched = birkly_mcp_stored_key_matches($apiKey, $endpoint, 'mcp_api_key')
+            || birkly_mcp_stored_key_matches($apiKey, $endpoint, 'previous_mcp_api_key');
         if (!$matched) {
             continue;
         }
@@ -422,13 +577,6 @@ function birkly_mcp_migrate_from_ai_connections(): array
 
     $usersStorage = new Storage(__DIR__ . '/../users');
     $store = birkly_mcp_load_store();
-    $existingKeys = [];
-    foreach ($store['endpoints'] as $ep) {
-        if (!empty($ep['mcp_api_key'])) {
-            $existingKeys[$ep['mcp_api_key']] = true;
-        }
-    }
-
     $migrated = 0;
     $skipped = 0;
 
@@ -437,18 +585,24 @@ function birkly_mcp_migrate_from_ai_connections(): array
         if (!$user || ($user['type'] ?? '') !== 'ai' || empty($user['mcp_api_key'])) {
             continue;
         }
-        if (isset($existingKeys[$user['mcp_api_key']])) {
+        $legacyKey = (string) $user['mcp_api_key'];
+        $already = false;
+        foreach ($store['endpoints'] as $ep) {
+            if (birkly_mcp_stored_key_matches($legacyKey, $ep, 'mcp_api_key')) {
+                $already = true;
+                break;
+            }
+        }
+        if ($already) {
             $skipped++;
             continue;
         }
 
-        $store['endpoints'][] = [
+        $migratedEndpoint = [
             'id' => 'mcp_ep_mig_' . substr($user['id'], 0, 16),
             'name' => ($user['name'] ?? 'Migrated MCP') . ' (migrated)',
             'role' => $user['role'] ?? 'viewer',
             'require_approval' => $user['require_approval'] ?? true,
-            'mcp_api_key' => $user['mcp_api_key'],
-            'previous_mcp_api_key' => null,
             'previous_key_expires_at' => null,
             'status' => ($user['status'] ?? 'active') === 'active' ? 'active' : 'revoked',
             'created_at' => $user['created_at'] ?? date('c'),
@@ -456,7 +610,8 @@ function birkly_mcp_migrate_from_ai_connections(): array
             'migrated_from_ai_connection' => $user['id'],
             'mcp_url' => birkly_ai_mcp_server_url(),
         ];
-        $existingKeys[$user['mcp_api_key']] = true;
+        birkly_mcp_apply_hashed_key($migratedEndpoint, 'mcp_api_key', $legacyKey);
+        $store['endpoints'][] = $migratedEndpoint;
         $migrated++;
     }
 

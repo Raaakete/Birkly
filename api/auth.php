@@ -38,6 +38,35 @@ function getSessionTimeout() {
     return (int) ($security['session_timeout'] ?? 3600);
 }
 
+/**
+ * End the session when the account's session_version no longer matches
+ * (password reset / password change on another device).
+ */
+function birkly_enforce_session_version(): bool
+{
+    if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
+        return false;
+    }
+
+    if (!function_exists('birkly_load_user_account_for_session')) {
+        require_once __DIR__ . '/../core/birkly_users.php';
+    }
+
+    $account = birkly_load_user_account_for_session($_SESSION['user']);
+    if ($account === null) {
+        // Ephemeral sessions (tests / non-file actors) have nothing to compare.
+        // Real password resets bump session_version on the account file.
+        return true;
+    }
+
+    $expected = function_exists('birkly_user_session_version')
+        ? birkly_user_session_version($account)
+        : (int) ($account['session_version'] ?? 0);
+    $have = (int) ($_SESSION['session_version'] ?? 0);
+
+    return $have === $expected;
+}
+
 function requireAuth($permission = null) {
     // Core CMS API auth is for the admin panel, not public site users.
     haru_secure_session_start();
@@ -50,6 +79,13 @@ function requireAuth($permission = null) {
     $timeout = getSessionTimeout();
     $now = time();
     if (isset($_SESSION['last_activity']) && ($now - $_SESSION['last_activity']) > $timeout) {
+        session_unset();
+        session_destroy();
+        http_response_code(401);
+        echo json_encode(['status' => 'error', 'message' => 'Session expired']);
+        exit;
+    }
+    if (!birkly_enforce_session_version()) {
         session_unset();
         session_destroy();
         http_response_code(401);

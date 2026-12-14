@@ -213,6 +213,20 @@ function birkly_load_user_account_for_session(array $sessionUser): ?array
     return is_array($user) ? $user : null;
 }
 
+/** Per-user session version used to end other sessions after a password change. */
+function birkly_user_session_version(array $user): int
+{
+    return max(0, (int) ($user['session_version'] ?? 0));
+}
+
+/**
+ * @param array<string, mixed> $user
+ */
+function birkly_bump_user_session_version(array &$user): void
+{
+    $user['session_version'] = birkly_user_session_version($user) + 1;
+}
+
 /**
  * Persist a user account record to the directory where it already lives,
  * or to the canonical write directory for new accounts.

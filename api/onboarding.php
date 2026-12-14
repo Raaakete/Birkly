@@ -388,6 +388,9 @@ if (!isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
         unset($user['password']);
         haru_secure_session_start();
         $_SESSION['user'] = $user;
+        $_SESSION['session_version'] = function_exists('birkly_user_session_version')
+            ? birkly_user_session_version($user)
+            : (int) ($user['session_version'] ?? 0);
         $_SESSION['admin_language'] = $language;
         $_SESSION['last_activity'] = time();
         require_once __DIR__ . '/../core/csrf.php';

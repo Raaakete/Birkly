@@ -64,6 +64,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($user) {
                     unset($user['password']);
                     $_SESSION['user'] = $user;
+                    $_SESSION['session_version'] = function_exists('birkly_user_session_version')
+                        ? birkly_user_session_version($user)
+                        : (int) ($user['session_version'] ?? 0);
                     $_SESSION['last_activity'] = time();
                     unset($_SESSION['2fa_pending']);
                     

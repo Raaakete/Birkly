@@ -49,19 +49,10 @@ if ($action === 'get') {
 }
 
 if ($action === 'get_key') {
-    $id = $_GET['id'] ?? $input['id'] ?? '';
-    $endpoint = birkly_mcp_find_endpoint($id);
-    if (!$endpoint) {
-        http_response_code(404);
-        echo json_encode(['status' => 'error', 'message' => 'Endpoint not found']);
-        exit;
-    }
+    http_response_code(410);
     echo json_encode([
-        'status' => 'ok',
-        'data' => [
-            'mcp_api_key' => $endpoint['mcp_api_key'] ?? '',
-            'server_url' => birkly_ai_mcp_server_url(),
-        ],
+        'status' => 'error',
+        'message' => 'Full API keys are only shown once at creation or after rotation. Regenerate the key if you need a new one.',
     ]);
     exit;
 }
