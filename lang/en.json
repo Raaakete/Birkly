@@ -1003,7 +1003,6 @@
         "auth_password": "Password",
         "auth_password_placeholder": "Enter your password",
         "auth_privacy_link": "Privacy",
-        "auth_request_invite": "Request invite",
         "auth_sign_in": "Sign in",
         "auth_sign_in_subtitle": "Sign in to your {project} admin account",
         "auth_terms_link": "Terms",

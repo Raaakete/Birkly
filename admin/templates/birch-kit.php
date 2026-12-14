@@ -230,7 +230,7 @@ $i = static fn (string $name, array $attrs = []): string => birkly_icon($name, $
 
         <section class="kit-section">
             <h2 class="kit-heading">Rows and timeline</h2>
-            <div class="row"><span class="avatar">C</span><div class="row-body"><span class="row-title">Casen</span><span class="row-meta">Alpha Waitlist · 1d ago</span></div><span class="status is-published">Published</span></div>
+            <div class="row"><span class="avatar">C</span><div class="row-body"><span class="row-title">Casen</span><span class="row-meta">Closed alpha · 1d ago</span></div><span class="status is-published">Published</span></div>
             <div class="row"><span class="row-icon"><?= $i('layers') ?></span><div class="row-body"><span class="row-title">Club posts</span><span class="row-meta">7 entries</span></div></div>
             <div class="row"><span class="row-icon is-info"><?= $i('sparkle') ?></span><div class="row-body"><span class="row-title">AI action awaiting approval</span><span class="row-meta">1 change proposed by an AI agent.</span></div><button type="button" class="button is-small">Review</button></div>
             <ul class="timeline">

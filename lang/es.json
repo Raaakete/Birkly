@@ -974,7 +974,6 @@
         "auth_save_password": "Guardar contraseña",
         "auth_send_reset_link": "Enviar enlace",
         "auth_privacy_link": "Privacidad",
-        "auth_request_invite": "Solicitud invite",
         "auth_sign_in": "Firmar in",
         "auth_sign_in_subtitle": "Inicie sesión en su cuenta de administración de {project}",
         "auth_terms_link": "Términos",

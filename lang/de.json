@@ -1003,7 +1003,6 @@
         "auth_password": "Passwort",
         "auth_password_placeholder": "Passwort eingeben",
         "auth_privacy_link": "Datenschutz",
-        "auth_request_invite": "Einladung anfordern",
         "auth_sign_in": "Anmelden",
         "auth_sign_in_subtitle": "Melden Sie sich bei Ihrem {project} Admin-Konto an",
         "auth_terms_link": "Bedingungen",

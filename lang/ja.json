@@ -974,7 +974,6 @@
         "auth_save_password": "パスワードを保存",
         "auth_send_reset_link": "リンクを送信",
         "auth_privacy_link": "プライバシー",
-        "auth_request_invite": "招待をリクエストする",
         "auth_sign_in": "サインイン",
         "auth_sign_in_subtitle": "{project} 管理者アカウントにサインインします",
         "auth_terms_link": "条項",
