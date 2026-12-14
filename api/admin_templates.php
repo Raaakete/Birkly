@@ -778,7 +778,6 @@ function getCollectionEditorData() {
     }
     
     // Debug: Log fieldtypes found
-    error_log("Found " . count($fieldtypes) . " fieldtypes: " . implode(', ', array_column($fieldtypes, 'name')));
     
     // Handle sub-collection editor
     if ($isSubCollection) {
@@ -1269,16 +1268,11 @@ function getEntryEditorData($includeFieldHtml = false) {
     $allGetParams = json_encode($_GET);
     $queryString = $_SERVER['QUERY_STRING'] ?? 'unknown';
     $httpReferer = $_SERVER['HTTP_REFERER'] ?? 'unknown';
-    error_log("getEntryEditorData: Full URL: {$fullUrl}");
-    error_log("getEntryEditorData: Query string: {$queryString}");
-    error_log("getEntryEditorData: HTTP Referer: {$httpReferer}");
     
     // CRITICAL FIX: If entryId looks like a sub-entry ID (starts with 'sub_'), it's likely wrong
     // This happens when clicking on a sub-entry from a sub-entry detail page incorrectly
     // We need to extract the correct main entry ID and sub-entry info from the sub-entry itself
     if (!empty($entryId) && strpos($entryId, 'sub_') === 0 && empty($subCollectionSlug) && empty($subEntryId)) {
-        error_log("getEntryEditorData: WARNING - entryId looks like a sub-entry ID but sub_collection is empty! entryId={$entryId}");
-        error_log("getEntryEditorData: Attempting to load sub-entry to extract parent info...");
         
         
         // Try to find which sub-collection this sub-entry belongs to by searching all sub-collections
@@ -1327,7 +1321,6 @@ function getEntryEditorData($includeFieldHtml = false) {
                         $subEntry = getSubEntry($collectionSlug, $mainEntryId, $subColSlug, $entryId);
                         if ($subEntry) {
                             // Found it! Update the parameters
-                            error_log("getEntryEditorData: Found sub-entry! Main entry: {$mainEntryId}, Sub-collection: {$subColSlug}");
                             $originalSubEntryId = $entryId; // Store the original sub-entry ID
                             $entryId = $mainEntryId; // Update to main entry ID
                             $subCollectionSlug = $subColSlug;
@@ -1474,7 +1467,6 @@ function getEntryEditorData($includeFieldHtml = false) {
     if ($isSubEntry && $subEntryId && $entryId) {
         // Load sub-entry data (editing existing sub-entry)
         require_once __DIR__ . '/../core/sub_entries.php';
-        error_log("getEntryEditorData: Loading sub-entry - collection={$collectionSlug}, entry={$entryId}, sub_collection={$subCollectionSlug}, sub_entry={$subEntryId}, parent_sub_collection={$parentSubCollectionSlug}, parent_sub_entry={$parentSubEntryId}");
         
         // Check if this is a nested sub-entry (has parent sub-entry info in URL)
         if (!empty($parentSubCollectionSlug) && !empty($parentSubEntryId)) {
@@ -1485,32 +1477,25 @@ function getEntryEditorData($includeFieldHtml = false) {
             try {
                 $storage = get_storage();
                 $nestedEntryPath = "collections/{$collectionSlug}/entries/{$entryId}/sub_entries/{$parentSubCollectionSlug}/{$parentSubEntryId}/sub_entries/{$subCollectionSlug}/{$subEntryId}.json";
-                error_log("getEntryEditorData: Trying nested path: {$nestedEntryPath}");
                 $entryData = $storage->read($nestedEntryPath);
                 if ($entryData) {
                     $entry = $entryData;
-                    error_log("getEntryEditorData: Nested sub-entry loaded successfully");
                 } else {
-                    error_log("getEntryEditorData: Nested sub-entry not found at {$nestedEntryPath}");
                 }
             } catch (Exception $e) {
-                error_log("getEntryEditorData: Error loading nested sub-entry: " . $e->getMessage());
             }
         }
         
         // If not found as nested, try first-level path
         if (!$entry) {
-            error_log("getEntryEditorData: Trying first-level path for sub_entry_id={$subEntryId}");
             
             
             $entry = getSubEntry($collectionSlug, $entryId, $subCollectionSlug, $subEntryId);
             if ($entry) {
-                error_log("getEntryEditorData: First-level sub-entry loaded successfully");
                 // Ensure ID is set correctly
                 $entry['id'] = $subEntryId;
                 
             } else {
-                error_log("getEntryEditorData: First-level sub-entry not found - checking if file exists");
                 
                 
                 // Try to list the directory to see what files are there
@@ -1521,11 +1506,8 @@ function getEntryEditorData($includeFieldHtml = false) {
                     $storage = get_storage();
                     $listPath = "collections/{$collectionSlug}/entries/{$entryId}/sub_entries/{$subCollectionSlug}";
                     $files = $storage->list($listPath);
-                    error_log("getEntryEditorData: Files in directory: " . json_encode($files));
-                    error_log("getEntryEditorData: Looking for: {$subEntryId}.json");
                     
                 } catch (Exception $e) {
-                    error_log("getEntryEditorData: Error listing directory: " . $e->getMessage());
                 }
             }
         }
@@ -1554,17 +1536,14 @@ function getEntryEditorData($includeFieldHtml = false) {
                 }
             }
         } else {
-            error_log("getEntryEditorData: Failed to load sub-entry - entry will be null, showing new entry form");
         }
     } elseif ($isSubEntry && $entryId && empty($subEntryId)) {
         // Creating new sub-entry - load parent entry for context
         if ($isNestedSubEntry) {
             // Creating a nested sub-entry - load parent sub-entry for context
             require_once __DIR__ . '/../core/sub_entries.php';
-            error_log("Loading parent sub-entry: collection={$collectionSlug}, entry={$entryId}, sub_collection={$parentSubCollectionSlug}, sub_entry={$parentSubEntryId}");
             $parentSubEntry = getSubEntry($collectionSlug, $entryId, $parentSubCollectionSlug, $parentSubEntryId);
             if ($parentSubEntry) {
-                error_log("Parent sub-entry loaded successfully");
                 // Create a new entry object for the nested sub-entry being created
                 $entry = [
                     'title' => '',
@@ -1587,7 +1566,6 @@ function getEntryEditorData($includeFieldHtml = false) {
                     $entry['_parent_entry_title'] = $parentEntry['title'] ?? __('admin.entry_detail_parent_entry');
                 }
             } else {
-                error_log("Failed to load parent sub-entry - falling back to main entry");
                 // Fallback to main entry
                 $entry = birkly_entry_read_record($collectionSlug, $entryId);
                 if ($entry !== null) {
@@ -3386,10 +3364,8 @@ function getEntryDetailData() {
             try {
                 $storage = get_storage();
                 $nestedEntryPath = "collections/{$collectionSlug}/entries/{$entryId}/sub_entries/{$parentSubCollectionSlug}/{$parentSubEntryId}/sub_entries/{$subCollectionSlug}/{$subEntryId}.json";
-                error_log("getEntryDetailData: Loading nested sub-entry from: {$nestedEntryPath}");
                 $entry = $storage->read($nestedEntryPath);
             } catch (Exception $e) {
-                error_log("getEntryDetailData: Error loading nested sub-entry: " . $e->getMessage());
                 $entry = null;
             }
         } else {

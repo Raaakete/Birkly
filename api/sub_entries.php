@@ -271,7 +271,6 @@ if ($action === 'create') {
     }
     
     try {
-        error_log("sub_entries API (create) called with:");
         error_log("  parent_collection: {$parent_collection}");
         error_log("  parent_entry_id: {$parent_entry_id}");
         error_log("  sub_collection: {$sub_collection}");
@@ -288,7 +287,6 @@ if ($action === 'create') {
                 'data' => ['entry' => $result]
             ]);
         } else {
-            error_log("createSubEntry returned false - check error logs above for details");
             http_response_code(400);
             echo json_encode([
                 'status' => 'error', 
@@ -745,10 +743,7 @@ if ($action === 'bulk') {
         $results = [];
         foreach ($sub_entry_ids as $sub_entry_id) {
             if ($operation === 'delete') {
-                error_log("Bulk delete: Attempting to delete sub-entry {$sub_entry_id} from collection {$sub_collection}, parent entry {$parent_entry_id}");
-                error_log("Bulk delete: parent_sub_collection = " . ($parent_sub_collection ?? 'null') . ", parent_sub_entry_id = " . ($parent_sub_entry_id ?? 'null'));
                 $result = deleteSubEntry($parent_collection, $parent_entry_id, $sub_collection, $sub_entry_id, $parent_sub_collection, $parent_sub_entry_id);
-                error_log("Bulk delete: Result for {$sub_entry_id} = " . ($result ? 'true' : 'false'));
                 $results[$sub_entry_id] = $result ? 'ok' : 'error';
             } elseif ($operation === 'publish' || $operation === 'unpublish') {
                 // Update status directly

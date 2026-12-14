@@ -25,7 +25,6 @@ $input = sanitize_input(json_decode(file_get_contents('php://input'), true));
 $rawAction = trim($input['action'] ?? $_GET['action'] ?? '');
 $action = strtolower(trim($rawAction));
 
-error_log("Domain Management API - Action received: [" . $action . "] (raw: [" . $rawAction . "], length: " . strlen($action) . ")");
 
 $domainAuth = new DomainAuth();
 
@@ -171,7 +170,6 @@ if ($action === 'list_licenses' || $action === 'list_domains') {
     }
     exit;
 } else if ($action === 'update_license' || $action === 'update_domain') {
-    error_log("Domain Management API - update_license/update_domain block executing");
     // Check admin authentication
     if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_content')) {
         http_response_code(401);

@@ -35,6 +35,10 @@ function birkly_fieldtype_create_instance(array $field, $value = null): ?BaseFie
     if ($type === '') {
         return null;
     }
+    if (!function_exists('birkly_fieldtype_normalize_type_slug')) {
+        require_once __DIR__ . '/fieldtype_catalog.php';
+    }
+    $type = birkly_fieldtype_normalize_type_slug($type);
 
     birkly_fieldtype_presentation_boot();
 

@@ -353,12 +353,10 @@
         }
 
         var liveSnippet = this.buildLiveSnippet(cmsUrl);
-        if (payload.public_site_mode === 'external' || !this.snippet) {
-            this.snippet = liveSnippet;
-        }
+        this.snippet = liveSnippet;
         var snippetEl = this.$('.hosting-wizard-snippet');
         if (snippetEl) {
-            snippetEl.textContent = this.snippet || liveSnippet;
+            snippetEl.textContent = liveSnippet;
         }
         this.updateExternalChecklist(payload, cmsUrl);
         this.updateValidationWarnings();
@@ -454,9 +452,28 @@
         var list = box.querySelector('.hosting-wizard-proposal-changes');
         if (list) {
             list.innerHTML = changes.map(function (change) {
-                var from = typeof change.from === 'object' ? JSON.stringify(change.from) : String(change.from == null ? '—' : change.from);
-                var to = typeof change.to === 'object' ? JSON.stringify(change.to) : String(change.to == null ? '—' : change.to);
-                return '<li><strong>' + escapeHtml(change.field) + ':</strong> ' + escapeHtml(from) + ' → ' + escapeHtml(to) + '</li>';
+                function formatVal(v) {
+                    if (v == null || v === '') return '—';
+                    if (Array.isArray(v)) {
+                        return v.length ? v.join(', ') : 'none';
+                    }
+                    if (typeof v === 'object') return JSON.stringify(v);
+                    return String(v);
+                }
+                function labelField(field) {
+                    var map = {
+                        cms_base_url: 'CMS URL',
+                        public_site_url: 'Public site URL',
+                        public_site_mode: 'Public website mode',
+                        cms_host_aliases: 'CMS host aliases',
+                        public_host_aliases: 'Public host aliases',
+                        same_host_landing: 'Same-host landing',
+                        strict_admin_host: 'Strict admin host'
+                    };
+                    return map[field] || String(field || '').replace(/_/g, ' ');
+                }
+                return '<li><strong>' + escapeHtml(labelField(change.field)) + ':</strong> '
+                    + escapeHtml(formatVal(change.from)) + ' → ' + escapeHtml(formatVal(change.to)) + '</li>';
             }).join('');
         }
         box.hidden = false;

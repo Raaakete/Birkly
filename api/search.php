@@ -209,7 +209,6 @@ if ($action === 'admin_search') {
 }
 
 // Debug logging
-error_log("Search API: Query='{$query}', Scope='{$scope}', Limit={$limit}");
 
 // Search Collections
 try {
@@ -296,8 +295,6 @@ usort($results, function($a, $b) {
 $results = array_slice($results, 0, $limit);
 
 // Debug logging
-error_log("Search API: Returning " . count($results) . " results");
-error_log("Search API: Scopes: " . json_encode($scopes));
 
 // Clean any output before JSON
 while (ob_get_level() > 0) {
@@ -351,10 +348,8 @@ function searchCollections($storage, $query, $limit) {
     
     try {
         $collections = $storage->list('collections');
-        error_log("Search Collections: Found " . count($collections) . " collections");
         
         if (empty($collections)) {
-            error_log("Search Collections: No collections found in storage");
             return $results;
         }
         
@@ -425,7 +420,6 @@ function searchEntries($storage, $query, $limit) {
     
     try {
         $collections = $storage->list('collections');
-        error_log("Search Entries: Found " . count($collections) . " collections to search");
         
         foreach ($collections as $collectionSlug) {
             $entriesPath = "collections/{$collectionSlug}/entries";
@@ -433,7 +427,6 @@ function searchEntries($storage, $query, $limit) {
             try {
                 $entryFiles = $storage->list($entriesPath);
             } catch (Exception $e) {
-                error_log("Search Entries: Failed to list entries for {$collectionSlug}: " . $e->getMessage());
                 continue;
             }
             

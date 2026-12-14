@@ -179,11 +179,9 @@ require_once __DIR__ . '/../core/birkly_paths.php';
             ob_clean();
         }
         
-        error_log("Attempting to delete sub-entry: collection={$parent_collection}, entry={$parent_entry_id}, sub_collection={$sub_collection}, id={$sub_entry_id}");
         
         $ok = deleteSubEntry($parent_collection, $parent_entry_id, $sub_collection, $sub_entry_id);
         
-        error_log("deleteSubEntry returned: " . ($ok ? 'true' : 'false'));
         
         if (!$ok) {
             if (ob_get_level() > 0) {

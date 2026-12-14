@@ -110,12 +110,14 @@ function getOnboardingStatus($userId = null, ?bool $includeStarterAvailability =
     // If no userId provided (not logged in yet), return basic status
     if ($userId === null) {
         $includeStarters = $includeStarterAvailability ?? true;
+        require_once __DIR__ . '/../core/hub_update_filesystem.php';
         $status = [
             'needs_first_user' => $needsFirstUser,
             'is_first_time' => $isFirstTime,
             'completed' => false,
             'install_path' => $siteOnboarding['install_path'] ?? null,
             'is_local_dev' => birkly_is_local_dev_request(),
+            'is_docker' => birkly_is_docker_deployment($projectRoot),
         ];
         if ($includeStarters) {
             require_once __DIR__ . '/../core/demo_starter_templates.php';
@@ -160,6 +162,8 @@ function getOnboardingStatus($userId = null, ?bool $includeStarterAvailability =
         'completed_at' => $userOnboarding['completed_at'] ?? null,
         'is_local_dev' => birkly_is_local_dev_request(),
     ];
+    require_once __DIR__ . '/../core/hub_update_filesystem.php';
+    $status['is_docker'] = birkly_is_docker_deployment($projectRoot);
     if ($includeStarters) {
         require_once __DIR__ . '/../core/demo_starter_templates.php';
         $status['starter_availability'] = birkly_demo_starter_availability($projectRoot);

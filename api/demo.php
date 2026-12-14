@@ -30,7 +30,6 @@ requireAuth('manage_content');
 
 // If action is still empty after normalization, return error
 if (empty($action)) {
-    error_log("Demo API called without action. GET: " . json_encode($_GET) . ", POST: " . json_encode($_POST) . ", REQUEST_URI: " . ($_SERVER['REQUEST_URI'] ?? 'none'));
     http_response_code(400);
     echo json_encode([
         'status' => 'error', 
@@ -170,7 +169,6 @@ function listDemoContent() {
 }
 
 // Debug: Log before switch
-error_log("Demo API - About to switch on action: [" . $action . "], type: " . gettype($action) . ", length: " . strlen($action));
 
 $demoWriteActions = ['delete', 'install_starter', 'keep'];
 if (in_array($action, $demoWriteActions, true)) {
@@ -301,13 +299,6 @@ switch ($action) {
         
     default:
         // Debug: Log what action we got that didn't match
-        error_log("Demo API - Default case hit! Action was: [" . $action . "], type: " . gettype($action) . ", length: " . strlen($action));
-        error_log("Demo API - Action hex: " . bin2hex($action));
-        error_log("Demo API - Available cases: list, delete, keep");
-        error_log("Demo API - GET: " . json_encode($_GET) . ", POST: " . json_encode($_POST));
-        error_log("Demo API - REQUEST_URI: " . ($_SERVER['REQUEST_URI'] ?? 'none'));
-        error_log("Demo API - Comparing 'keep': " . ($action === 'keep' ? 'MATCH' : 'NO MATCH (' . var_export($action, true) . ')'));
-        error_log("Demo API - Comparing 'delete': " . ($action === 'delete' ? 'MATCH' : 'NO MATCH'));
         http_response_code(400);
         echo json_encode([
             'status' => 'error', 

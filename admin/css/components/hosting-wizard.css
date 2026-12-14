@@ -160,6 +160,12 @@
   min-width: 0;
 }
 
+/* Keep Continue / footer actions clear of floating assist FABs. */
+body.assist-fab-active .hosting-wizard,
+.hosting-wizard {
+  padding-block-end: calc(var(--assist-fab-size, 3rem) + var(--s-8) + var(--s-4));
+}
+
 @media (max-width: 767px) {
   .hosting-wizard-step-btn {
     flex: 1 1 100%;

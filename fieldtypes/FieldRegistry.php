@@ -12,6 +12,11 @@ class FieldRegistry {
     }
 
     public static function getFieldType(string $type): ?string {
+        if (!function_exists('birkly_fieldtype_normalize_type_slug')) {
+            require_once dirname(__DIR__) . '/core/fieldtype_catalog.php';
+        }
+        $type = birkly_fieldtype_normalize_type_slug($type);
+
         // First check plugin-registered fieldtypes (Fieldtype Shelf)
         if (function_exists('is_plugin_fieldtype') && is_plugin_fieldtype($type)) {
             $plugin_fieldtypes = get_plugin_fieldtypes();

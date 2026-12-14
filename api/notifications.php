@@ -623,7 +623,6 @@ if (!$__cmsMcpNotificationsFunctionsOnly) {
 // Create test notification (for testing purposes) - MUST be checked BEFORE list_recent
 if ($action === 'create_test_notification') {
     // Log that we're in the create_test_notification handler
-    error_log('create_test_notification handler called, action=' . $action . ', GET=' . ($_GET['action'] ?? 'none') . ', POST=' . ($_POST['action'] ?? 'none'));
     
     $csrf = $input['_csrf'] ?? '';
     if (!validate_csrf_token($csrf)) {
@@ -701,7 +700,6 @@ if ($action === 'create_test_notification') {
     }
     
     // Log to error log for debugging
-    error_log('Test notification creation: entryWritten=' . ($entryWritten ? 'true' : 'false') . ', bytes=' . $result . ', file=' . $logFile);
     if ($entryWritten) {
         error_log('Test entry written: ' . substr($entryJson, 0, 200));
     } else {
@@ -726,7 +724,6 @@ if ($action === 'create_test_notification') {
             'entry_preview' => substr($entryJson, 0, 100)
         ]
     ];
-    error_log('Test notification API response: ' . json_encode($response));
     echo json_encode($response);
     exit;
 }

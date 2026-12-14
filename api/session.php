@@ -201,6 +201,10 @@ function haru_secure_session_start() {
         }
     }
 
+    if (session_status() !== PHP_SESSION_NONE) {
+        return;
+    }
+
     $secure = birkly_request_is_secure();
     $cookiePath = birkly_session_cookie_path();
     session_set_cookie_params([
@@ -211,9 +215,7 @@ function haru_secure_session_start() {
         'httponly' => true,
         'samesite' => 'Lax'
     ]);
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
+    session_start();
 }
 
 /**

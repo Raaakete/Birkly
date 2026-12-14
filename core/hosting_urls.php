@@ -236,6 +236,14 @@ function birkly_hosting_www_apex_pair(string $host): array
         return [];
     }
 
+    // Localhost / IPs should not get a www. alias suggestion.
+    if (function_exists('birkly_is_local_dev_host') && birkly_is_local_dev_host($host)) {
+        return [$host];
+    }
+    if (filter_var($host, FILTER_VALIDATE_IP)) {
+        return [$host];
+    }
+
     if (str_starts_with($host, 'www.')) {
         $apex = substr($host, 4);
         return $apex !== '' ? [$host, $apex] : [$host];
@@ -1150,7 +1158,36 @@ function birkly_hosting_request_origin_url(): string
 {
     $httpHost = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
     if ($httpHost === '') {
+        $forwardedHost = trim((string) ($_SERVER['HTTP_X_FORWARDED_HOST'] ?? ''));
+        if ($forwardedHost !== '') {
+            $httpHost = trim(explode(',', $forwardedHost)[0]);
+        }
+    }
+    if ($httpHost === '') {
         return '';
+    }
+
+    // Docker / reverse proxies often forward Host without the published port
+    // while X-Forwarded-Port (or a port in X-Forwarded-Host) carries it.
+    if (!str_contains($httpHost, ':')) {
+        $forwardedPort = trim((string) ($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''));
+        if ($forwardedPort === '') {
+            $forwardedHost = trim((string) ($_SERVER['HTTP_X_FORWARDED_HOST'] ?? ''));
+            if ($forwardedHost !== '' && str_contains($forwardedHost, ':')) {
+                $parts = explode(':', trim(explode(',', $forwardedHost)[0]), 2);
+                if (isset($parts[1]) && ctype_digit($parts[1])) {
+                    $forwardedPort = $parts[1];
+                }
+            }
+        }
+        if ($forwardedPort !== '' && ctype_digit($forwardedPort)) {
+            $port = (int) $forwardedPort;
+            $scheme = birkly_hosting_request_scheme();
+            $default = $scheme === 'https' ? 443 : 80;
+            if ($port > 0 && $port !== $default) {
+                $httpHost .= ':' . $port;
+            }
+        }
     }
 
     return birkly_hosting_normalize_url(birkly_hosting_request_scheme() . '://' . $httpHost, false);

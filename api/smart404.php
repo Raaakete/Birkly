@@ -79,13 +79,12 @@ function generateSmart404($data) {
     }
     
     if (file_put_contents($filepath, $htmlContent)) {
-        $downloadUrl = '/temp/index.php?file=' . $filename;
         echo json_encode([
             'status' => 'ok',
             'message' => 'Smart 404.html generated successfully',
             'data' => [
-                'download_url' => $downloadUrl,
                 'filename' => $filename,
+                'saved_path' => 'temp/' . $filename,
                 'collections_count' => count($collectionsData),
                 'total_slugs' => array_sum(array_map('count', $collectionsData))
             ]
