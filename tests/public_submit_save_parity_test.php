@@ -40,6 +40,10 @@ function psp_normalize_value(mixed $value, int $depth = 0): mixed
                 $out[$key] = '<timestamp>';
                 continue;
             }
+            if ($key === 'retry_after') {
+                $out[$key] = '<retry_after>';
+                continue;
+            }
             if (($key === 'id' || $key === 'entry_id') && is_string($v) && preg_match('/^[a-f0-9]{13}$/i', $v)) {
                 $out[$key] = '<entry_id>';
                 continue;
@@ -132,10 +136,10 @@ function psp_run_submit(string $sandbox, array $post, array $extra = []): array
         'obs_log' => $obsLog,
     ], $extra);
 
-    $cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(PSP_RUNNER) . ' '
-        . escapeshellarg(json_encode($envelope, JSON_UNESCAPED_UNICODE));
+    $payload = json_encode($envelope, JSON_UNESCAPED_UNICODE);
     $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-    $proc = proc_open($cmd, $descriptors, $pipes, PSP_ROOT);
+    $command = [PHP_BINARY, PSP_RUNNER, $payload];
+    $proc = proc_open($command, $descriptors, $pipes, PSP_ROOT, null, ['bypass_shell' => true]);
     $output = is_resource($proc) ? (string) stream_get_contents($pipes[1]) : '';
     $stderr = is_resource($proc) ? (string) stream_get_contents($pipes[2]) : '';
     if (is_resource($proc)) {
@@ -283,7 +287,7 @@ $rateDir = sys_get_temp_dir() . '/birkly_rate_limit';
 if (!is_dir($rateDir)) {
     mkdir($rateDir, 0775, true);
 }
-file_put_contents($rateDir . '/' . $rateKey . '.json', json_encode(['count' => 5, 'start' => time()]));
+file_put_contents($rateDir . '/' . $rateKey . '.json', json_encode(['count' => 5, 'start' => time()], JSON_THROW_ON_ERROR));
 $limited = psp_run_submit($sandbox, [
     'collection' => 'psp_contact',
     'title' => 'Rate',
