@@ -26,6 +26,9 @@
                 "version": 1
             },
             "old_status": "unpublished",
+            "origin": {
+                "type": "ai_approval"
+            },
             "origin_channel": "admin",
             "status_changed": false
         }

@@ -178,7 +178,8 @@
                     "is_new": true,
                     "old_status": "",
                     "new_status": "unpublished",
-                    "status_changed": false
+                    "status_changed": false,
+                    "origin": null
                 }
             ]
         }

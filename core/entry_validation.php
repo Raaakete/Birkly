@@ -16,8 +16,13 @@ function birkly_validate_entry_required_fields(
     array $entryData,
     bool $multilanguageEnabled = false,
     array $multilanguageLanguages = [],
-    bool $validateOnlySubmittedLanguageBlocks = false
+    bool $validateOnlySubmittedLanguageBlocks = false,
+    ?array $patchTouchedFieldKeys = null
 ): array {
+    if (is_array($patchTouchedFieldKeys) && isset($patchTouchedFieldKeys['__system_only__'])) {
+        return [];
+    }
+
     $errors = [];
     $reserved = ['slug', 'status', 'published_at', 'expires_at', 'reviewer', 'meta_title', 'meta_description'];
 
@@ -25,6 +30,21 @@ function birkly_validate_entry_required_fields(
         $fieldName = $field['name'] ?? '';
         if ($fieldName === '' || empty($field['required']) || in_array($fieldName, $reserved, true)) {
             continue;
+        }
+
+        if (is_array($patchTouchedFieldKeys) && $patchTouchedFieldKeys !== []) {
+            $touchedThisField = isset($patchTouchedFieldKeys[$fieldName]);
+            if (!$touchedThisField && $multilanguageEnabled && !empty($multilanguageLanguages)) {
+                foreach ($multilanguageLanguages as $langCode) {
+                    if (isset($patchTouchedFieldKeys[$fieldName . ':' . $langCode])) {
+                        $touchedThisField = true;
+                        break;
+                    }
+                }
+            }
+            if (!$touchedThisField) {
+                continue;
+            }
         }
 
         $label = $field['label'] ?? $fieldName;

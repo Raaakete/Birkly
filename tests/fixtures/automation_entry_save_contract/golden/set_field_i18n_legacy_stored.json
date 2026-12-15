@@ -1,0 +1,15 @@
+{
+    "body": "Top-level body patch",
+    "de": {
+        "title": "German title only"
+    },
+    "en": {
+        "body": "English body",
+        "title": "English title"
+    },
+    "id": "aecmlseed00000000001",
+    "language": "en",
+    "slug": "ml-seed",
+    "status": "published",
+    "title": "ML seed"
+}

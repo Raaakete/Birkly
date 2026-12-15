@@ -108,7 +108,8 @@
                     "is_new": false,
                     "old_status": "published",
                     "new_status": "published",
-                    "status_changed": false
+                    "status_changed": false,
+                    "origin": null
                 }
             ]
         }

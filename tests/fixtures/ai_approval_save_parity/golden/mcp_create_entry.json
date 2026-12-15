@@ -19,6 +19,9 @@
             "new_status": "unpublished",
             "old_entry": null,
             "old_status": "",
+            "origin": {
+                "type": "mcp"
+            },
             "origin_channel": "admin",
             "status_changed": false
         }

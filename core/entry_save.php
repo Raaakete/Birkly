@@ -14,11 +14,18 @@ require_once __DIR__ . '/entry_multilang_field_mode.php';
 
 require_once __DIR__ . '/entry_permissions.php';
 require_once __DIR__ . '/entry_request_identifiers.php';
+require_once __DIR__ . '/entry_save_origin.php';
+require_once __DIR__ . '/entry_save_support.php';
 
-function birkly_entry_save_version_history(string $collectionSlug, string $entryId, array $entryData, array $actor): void
-{
+function birkly_entry_save_version_history(
+    string $collectionSlug,
+    string $entryId,
+    array $entryData,
+    array $actor,
+    array $options = []
+): void {
     $version = (int) ($entryData['version'] ?? 1);
-    $author = (string) ($actor['email'] ?? $actor['name'] ?? 'Unknown');
+    $author = birkly_entry_save_version_history_author($actor, $options);
     $versionData = array_merge($entryData, [
         'author' => $author,
         'created_at' => date('Y-m-d H:i:s'),
@@ -60,19 +67,27 @@ function birkly_entry_save_slug_suffix(string $collectionSlug, string $baseSlug,
 function birkly_entry_save(string $collectionSlug, array $data, array $actor, array $options = []): array
 {
     unset($data['_origin']);
+    if (isset($data['origin']) && is_array($data['origin']) && array_key_exists('type', $data['origin'])) {
+        unset($data['origin']);
+    }
     $entryData = $data;
     $entryId = trim((string) ($options['entry_id'] ?? ''));
     $action = birkly_resolve_entry_save_action($entryId);
     $newEntryId = trim((string) ($options['new_entry_id'] ?? ''));
-    $onSlugConflict = (string) ($options['on_slug_conflict'] ?? 'update');
-    if (!in_array($onSlugConflict, ['update', 'suffix', 'error'], true)) {
-        $onSlugConflict = 'update';
-    }
-    $dryRun = !empty($options['dry_run']);
     $originType = '';
     if (is_array($options['origin'] ?? null)) {
         $originType = (string) ($options['origin']['type'] ?? '');
     }
+    if (array_key_exists('on_slug_conflict', $options)) {
+        $onSlugConflict = (string) $options['on_slug_conflict'];
+    } else {
+        $onSlugConflict = $originType === 'automation' ? 'suffix' : 'update';
+    }
+    if (!in_array($onSlugConflict, ['update', 'suffix', 'error'], true)) {
+        $onSlugConflict = $originType === 'automation' ? 'suffix' : 'update';
+    }
+    $dryRun = !empty($options['dry_run']);
+    $patchMode = !empty($options['patch']);
 
 // Validate collection exists and get schema
 if (!birkly_entry_collection_exists($collectionSlug)) {
@@ -92,6 +107,12 @@ if ($action === 'update' && !empty($entryId)) {
             'message' => 'Entry not found',
         ];
     }
+}
+
+$patchPayload = [];
+if ($patchMode && $action === 'update' && is_array($entry)) {
+    $patchPayload = $entryData;
+    $entryData = birkly_entry_merge_patch_into_existing($entry, $patchPayload);
 }
 
 // Generate entry ID if not provided (for new entries)
@@ -118,13 +139,13 @@ if ($entry && isset($entry['version'])) {
 
 // Save current version to history if updating
 if (!$dryRun && $action === 'update' && $entry) {
-    birkly_entry_save_version_history($collectionSlug, $entryId, $entry, $actor);
+    birkly_entry_save_version_history($collectionSlug, $entryId, $entry, $actor, $options);
 }
 
 // Prepare entry data
 // Map old 'draft' status to 'unpublished' for consistency
 $status = $entryData['status'] ?? ($entry['status'] ?? 'unpublished');
-if ($status === 'draft') {
+if ($status === 'draft' && $originType !== 'automation') {
     $status = 'unpublished';
 }
 
@@ -313,7 +334,7 @@ $multilanguageEnabled = !empty($collectionData['multilanguage']['enabled']);
 $multilanguageLanguages = $collectionData['multilanguage']['languages'] ?? [];
 $fields = $schema['fields'] ?? [];
 
-if ($multilanguageEnabled && in_array($originType, ['ai_approval', 'mcp'], true)) {
+if ($multilanguageEnabled && in_array($originType, ['ai_approval', 'mcp', 'automation'], true)) {
     $entryData = birkly_entry_fold_flat_fields_to_primary_language(
         $entryData,
         $fields,
@@ -375,7 +396,13 @@ if ($multilanguageEnabled && !empty($multilanguageLanguages)) {
         }
         
         // Default to empty string for text-like fields if not set
-        if ($rawValue === null && in_array($fieldType, ['text', 'email', 'url', 'textarea', 'wysiwyg', 'date', 'datetime', 'time'])) {
+        if ($rawValue === null && in_array($fieldType, ['text', 'email', 'url', 'textarea', 'wysiwyg', 'date', 'datetime', 'time'], true)) {
+            if ($originType === 'automation' && !array_key_exists($fieldName, $entryData)) {
+                if ($action === 'update' && is_array($entry) && array_key_exists($fieldName, $entry)) {
+                    $entryOutput[$fieldName] = $entry[$fieldName];
+                }
+                continue;
+            }
             $rawValue = '';
         }
 
@@ -541,6 +568,31 @@ if ($multilanguageEnabled && !empty($multilanguageLanguages)) {
     );
 }
 
+if ($originType === 'automation' && $patchMode && $action === 'update' && is_array($entry)) {
+    foreach (['title', 'slug', 'language'] as $preserveKey) {
+        if (!array_key_exists($preserveKey, $patchPayload) && array_key_exists($preserveKey, $entry)) {
+            $entryOutput[$preserveKey] = $entry[$preserveKey];
+        }
+    }
+}
+
+if ($originType === 'automation') {
+    $submittedTitle = trim((string) ($entryData['title'] ?? ''));
+    if ($submittedTitle !== '') {
+        $entryOutput['title'] = $submittedTitle;
+    }
+    if ($multilanguageEnabled && !empty($multilanguageLanguages)) {
+        foreach ($multilanguageLanguages as $langCode) {
+            if (!is_string($langCode) || $langCode === '') {
+                continue;
+            }
+            if (!array_key_exists($langCode, $entryData) && isset($entryOutput[$langCode]) && $entryOutput[$langCode] === []) {
+                unset($entryOutput[$langCode]);
+            }
+        }
+    }
+}
+
 require_once __DIR__ . '/entry_legacy_status.php';
 $entryOutput = birkly_entry_backfill_root_status_from_post($entryOutput, $entryData);
 
@@ -551,7 +603,27 @@ $entryOutput = birkly_strip_non_persisting_entry_fields(
     $multilanguageLanguages
 );
 
-$validateOnlySubmittedLanguages = in_array($originType, ['ai_approval', 'mcp'], true);
+if ($originType === 'automation' && $patchMode && $action === 'update' && $patchPayload !== []) {
+    $languageMap = array_fill_keys($multilanguageLanguages, true);
+    foreach ($patchPayload as $patchKey => $patchValue) {
+        if (!is_string($patchKey) || isset($languageMap[$patchKey])) {
+            continue;
+        }
+        if (in_array($patchKey, ['id', 'slug', 'status', 'created_at', 'updated_at', 'version', 'collection'], true)) {
+            continue;
+        }
+        $entryOutput[$patchKey] = $patchValue;
+    }
+}
+
+$validateOnlySubmittedLanguages = in_array($originType, ['ai_approval', 'mcp', 'automation'], true);
+$patchTouchedKeys = null;
+if ($patchMode && $action === 'update' && $patchPayload !== []) {
+    $patchTouchedKeys = birkly_entry_patch_touched_field_keys($patchPayload, $multilanguageLanguages);
+    if ($patchTouchedKeys === []) {
+        $patchTouchedKeys = ['__system_only__' => true];
+    }
+}
 $fieldsForValidation = $fields;
 if ($originType === 'public_submit') {
     $accountPayload = $entryOutput['account'] ?? $entryData['account'] ?? null;
@@ -567,13 +639,15 @@ if ($originType === 'public_submit') {
         }
     }
 }
+$entryDataForValidation = $patchPayload !== [] ? $patchPayload : $entryData;
 $fieldErrors = birkly_validate_entry_required_fields(
     $fieldsForValidation,
     $entryOutput,
-    $entryData,
+    $entryDataForValidation,
     $multilanguageEnabled,
     $multilanguageLanguages,
-    $validateOnlySubmittedLanguages
+    $validateOnlySubmittedLanguages,
+    $patchTouchedKeys
 );
 if (!empty($fieldErrors)) {
     if ($dryRun) {
@@ -599,8 +673,11 @@ foreach (['author_id', 'author_user_id', 'created_by', 'submitted_by', 'submitte
 }
 
 $currentUserId = (string) ($actor['id'] ?? '');
+$automationLegacyActor = $originType === 'automation'
+    && is_array($options['origin'] ?? null)
+    && !empty(($options['origin'])['legacy']);
 $previousStatus = is_array($entry) ? (string) ($entry['status'] ?? '') : '';
-if ($action === 'create') {
+if ($action === 'create' && !$automationLegacyActor) {
     try {
         $entryOutput = birkly_stamp_entry_owner($entryOutput, $schema, $currentUserId, true);
     } catch (RuntimeException $e) {
@@ -611,7 +688,7 @@ if ($action === 'create') {
         ];
     }
 }
-if ($currentUserId !== '') {
+if ($currentUserId !== '' && !$automationLegacyActor) {
     if ($action === 'create' && empty($entryOutput['author_id']) && empty($entryOutput['author_user_id'])) {
         $entryOutput['author_id'] = $currentUserId;
     }
@@ -668,7 +745,7 @@ if ($action === 'create') {
                     $currentVersion = intval($entry['version']) + 1;
                     $entryOutput['version'] = $currentVersion;
                     if (!$dryRun) {
-                        birkly_entry_save_version_history($collectionSlug, $entryId, $entry, $actor);
+                        birkly_entry_save_version_history($collectionSlug, $entryId, $entry, $actor, $options);
                     }
                 }
             }
@@ -723,6 +800,9 @@ if (function_exists('do_action')) {
     if ($originChannel !== '') {
         $savedPayload['origin_channel'] = $originChannel;
     }
+    $savedPayload['origin'] = birkly_entry_save_sanitize_origin_for_event(
+        is_array($options['origin'] ?? null) ? $options['origin'] : null
+    );
     do_action('birkly_entry_saved', $savedPayload);
 }
 
