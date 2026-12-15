@@ -9,22 +9,22 @@ declare(strict_types=1);
 
 function birkly_automation_origin_channel_for_request(): string
 {
-    $script = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
-    if (in_array($script, ['public_submit.php', 'public_sub_entry.php'], true)) {
-        return 'visitor';
+    if (PHP_SAPI === 'cli') {
+        return 'cli';
     }
 
     if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
         return 'visitor';
     }
 
-    $role = strtolower((string) ($_SESSION['user']['role'] ?? ''));
-    if (in_array($role, ['admin', 'superadmin'], true)) {
-        return 'admin';
+    if (!function_exists('checkPermission')) {
+        $authPhp = dirname(__DIR__) . '/api/auth.php';
+        if (is_file($authPhp)) {
+            require_once $authPhp;
+        }
     }
 
-    $caps = $_SESSION['user']['capabilities'] ?? [];
-    if (is_array($caps) && in_array('manage_content', $caps, true)) {
+    if (function_exists('checkPermission') && checkPermission($_SESSION['user'], 'manage_content')) {
         return 'admin';
     }
 
