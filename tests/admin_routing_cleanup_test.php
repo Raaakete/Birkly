@@ -54,13 +54,15 @@ m6_assert(
 );
 
 $adminEntries = (string) file_get_contents($root . '/api/admin_entries.php');
+$coreEntrySave = (string) file_get_contents($root . '/core/entry_save.php');
 m6_assert(
-    str_contains($adminEntries, "do_action('birkly_entry_saved'"),
-    'admin_entries fires birkly_entry_saved action'
+    str_contains($coreEntrySave, "do_action('birkly_entry_saved'")
+    && str_contains($adminEntries, 'birkly_entry_save('),
+    'admin save path fires birkly_entry_saved via core entry_save'
 );
 m6_assert(
-    !str_contains($adminEntries, 'enqueue_automation'),
-    'admin_entries has no direct enqueue_automation calls'
+    !str_contains($adminEntries, 'enqueue_automation') && !str_contains($coreEntrySave, 'enqueue_automation'),
+    'admin entry save has no direct enqueue_automation calls'
 );
 
 $pluginActivity = (string) file_get_contents($root . '/api/plugin_activity.php');
