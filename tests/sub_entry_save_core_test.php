@@ -40,6 +40,17 @@ $copyTree = static function (string $src, string $dest) use (&$copyTree): void {
 };
 $copyTree($fixtureRoot, $sandbox . '/content/collections');
 
+$parentCollectionPath = $sandbox . '/content/collections/esp_parent/collection.json';
+$parentCollection = json_decode((string) file_get_contents($parentCollectionPath), true);
+if (is_array($parentCollection['sub_collections'][0]['fields'] ?? null)) {
+    $parentCollection['sub_collections'][0]['fields'][] = [
+        'name' => 'origin',
+        'type' => 'text',
+        'label' => 'Origin',
+    ];
+    file_put_contents($parentCollectionPath, json_encode($parentCollection, JSON_PRETTY_PRINT));
+}
+
 $GLOBALS['__birkly_project_root'] = $sandbox;
 putenv('BIRKLY_DATA=' . $sandbox);
 
@@ -93,7 +104,7 @@ $dry = birkly_sub_entry_save(
     [
         'title' => 'Dry sub',
         'status' => 'published',
-        'origin' => ['type' => 'forged'],
+        'origin' => 'Colombia',
         '_origin' => 'ignored',
     ],
     $actor,
@@ -108,8 +119,8 @@ if ($hookLog !== []) {
     sesc_fail('dry_run must not enqueue automation');
 } elseif (count($afterFiles) !== count($beforeFiles)) {
     sesc_fail('dry_run must not write sub-entry files');
-} elseif (empty($dry['valid']) || isset($preview['origin']) || isset($preview['_origin'])) {
-    sesc_fail('dry_run preview invalid or still contains forged origin keys');
+} elseif (empty($dry['valid']) || isset($preview['_origin']) || (($preview['origin'] ?? '') !== 'Colombia')) {
+    sesc_fail('dry_run preview invalid, _origin not stripped, or origin field missing');
 } else {
     sesc_ok('dry_run validates without writes, hooks, or enqueue');
 }
@@ -124,7 +135,8 @@ $create = birkly_sub_entry_save(
         'id' => 'sesc_explicit_id_00001',
         'title' => 'Live sub',
         'status' => 'published',
-        'origin' => ['channel' => 'forged'],
+        'origin' => 'Kenya',
+        '_origin' => 'drop-me',
     ],
     $actor,
     ['origin_channel' => 'explicit-origin']
@@ -135,10 +147,12 @@ if (!is_file($storedPath)) {
     sesc_fail('live create should write sub-entry file');
 } else {
     $stored = json_decode((string) file_get_contents($storedPath), true);
-    if (isset($stored['origin']) || isset($stored['_origin'])) {
-        sesc_fail('forged origin keys must not be stored');
+    if (isset($stored['_origin'])) {
+        sesc_fail('_origin must not be stored');
+    } elseif (($stored['origin'] ?? '') !== 'Kenya') {
+        sesc_fail('schema origin field must be stored on live save');
     } else {
-        sesc_ok('origin keys stripped on live save');
+        sesc_ok('origin field stored; _origin stripped on live save');
     }
 }
 

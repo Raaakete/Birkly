@@ -164,7 +164,7 @@ function birkly_sub_entry_save(
     array $actor,
     array $options = []
 ) {
-    unset($data['origin'], $data['_origin']);
+    unset($data['_origin']);
     $dryRun = !empty($options['dry_run']);
     $originChannel = (string) ($options['origin_channel'] ?? 'system');
     $sub_entry_id = trim((string) ($options['entry_id'] ?? ''));
