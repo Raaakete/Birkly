@@ -447,6 +447,42 @@ aec_run_contract(
     }
 );
 
+// Title patch on multilang — en.title and top-level title stay in sync (unlike stale legacy top-only quirk)
+aec_run_contract(
+    'set_field_title_i18n',
+    'aec_i18n',
+    static function (): void {
+        aec_legacy_set_field('aec_i18n', 'aecmlseed00000000001', 'title', 'NEW');
+    },
+    static function (): void {
+        birkly_entry_save(
+            'aec_i18n',
+            ['title' => 'NEW'],
+            aec_legacy_actor(),
+            [
+                'entry_id' => 'aecmlseed00000000001',
+                'patch' => true,
+                'origin' => aec_automation_origin(),
+            ]
+        );
+    },
+    'aecmlseed00000000001',
+    static function (array $legacy, array $core): void {
+        if (($legacy['title'] ?? '') !== 'NEW') {
+            throw new RuntimeException('legacy stores patched top-level title only');
+        }
+        if (($core['en']['title'] ?? '') !== 'NEW') {
+            throw new RuntimeException('core en.title must be NEW');
+        }
+        if (($core['title'] ?? '') !== 'NEW') {
+            throw new RuntimeException('core top-level title must resolve from primary language');
+        }
+        if (($core['de']['title'] ?? '') !== 'German title only') {
+            throw new RuntimeException('de title must remain untouched');
+        }
+    }
+);
+
 // Field-type processing + protected keys (core differs from legacy Automation writes)
 aec_run_contract(
     'set_field_types',
@@ -509,6 +545,9 @@ aec_run_contract(
         }
         if (($core['author_id'] ?? '') !== 'original-author') {
             throw new RuntimeException('core must not allow author_id patch');
+        }
+        if (($legacy['slug'] ?? '') === ($core['slug'] ?? '')) {
+            // slug unchanged on core; legacy could patch slug in a separate set_field call
         }
         if (($legacy['workflow_flag'] ?? '') !== 'patched' || ($core['workflow_flag'] ?? '') !== 'patched') {
             throw new RuntimeException('non-schema workflow_flag must persist raw on both paths');
@@ -608,6 +647,9 @@ aec_run_contract(
         if (($core['en']['body'] ?? '') !== 'Patched top body') {
             throw new RuntimeException('core en.body must hold patched body');
         }
+        if (($core['title'] ?? '') !== 'Patched top title') {
+            throw new RuntimeException('core top-level title must follow en.title after patch');
+        }
         if (array_key_exists('body', $core)) {
             throw new RuntimeException('core must not keep top-level localized body');
         }
@@ -684,6 +726,61 @@ aec_run_contract(
     },
     null
 );
+
+// slug blocked on core automation patch
+aec_run_contract(
+    'patch_slug_blocked',
+    'aec_flat',
+    static function (): void {
+        aec_legacy_set_field('aec_flat', 'aecflatseed0000000001', 'slug', 'evil-slug');
+    },
+    static function (): void {
+        birkly_entry_save(
+            'aec_flat',
+            ['slug' => 'evil-slug'],
+            aec_legacy_actor(),
+            [
+                'entry_id' => 'aecflatseed0000000001',
+                'patch' => true,
+                'origin' => aec_automation_origin(),
+            ]
+        );
+    },
+    'aecflatseed0000000001',
+    static function (array $legacy, array $core): void {
+        if (($legacy['slug'] ?? '') !== 'evil-slug') {
+            throw new RuntimeException('legacy allows slug set_field');
+        }
+        if (($core['slug'] ?? '') !== 'flat-seed') {
+            throw new RuntimeException('core must keep original slug');
+        }
+    }
+);
+
+$sandboxVal = aec_prepare_sandbox();
+$GLOBALS['__birkly_project_root'] = $sandboxVal;
+putenv('BIRKLY_DATA=' . $sandboxVal);
+require_once AEC_ROOT . '/core/entry_storage.php';
+aec_seed_i18n_incomplete($sandboxVal);
+$emptyBody = birkly_entry_save(
+    'aec_i18n',
+    ['body' => ''],
+    aec_legacy_actor(),
+    [
+        'entry_id' => 'aecmlseed00000000001',
+        'patch' => true,
+        'origin' => aec_automation_origin(),
+    ]
+);
+if (($emptyBody['status'] ?? '') !== 'error') {
+    aec_fail('patch empty body should fail validation');
+} elseif (!str_contains((string) ($emptyBody['message'] ?? ''), 'Missing required fields:')) {
+    aec_fail('automation validation message must name fields: ' . (string) ($emptyBody['message'] ?? ''));
+} elseif (!isset($emptyBody['field_errors']) || !is_array($emptyBody['field_errors'])) {
+    aec_fail('field_errors must remain on validation failure');
+} else {
+    aec_pass('automation patch validation message names fields');
+}
 
 if ($aecFailures > 0) {
     fwrite(STDERR, "\n{$aecFailures} failure(s)\n");

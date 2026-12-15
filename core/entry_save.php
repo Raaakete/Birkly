@@ -619,6 +619,14 @@ if ($multilanguageEnabled && !empty($multilanguageLanguages)) {
 
 if ($originType === 'automation' && $patchMode && $action === 'update' && is_array($entry)) {
     foreach (['title', 'slug', 'language'] as $preserveKey) {
+        if ($preserveKey === 'title' && birkly_entry_patch_touches_field(
+            'title',
+            $patchPayload,
+            $patchPayloadRaw,
+            $multilanguageLanguages
+        )) {
+            continue;
+        }
         if (!array_key_exists($preserveKey, $patchPayload) && array_key_exists($preserveKey, $entry)) {
             $entryOutput[$preserveKey] = $entry[$preserveKey];
         }
@@ -627,7 +635,9 @@ if ($originType === 'automation' && $patchMode && $action === 'update' && is_arr
 
 if ($originType === 'automation') {
     $submittedTitle = trim((string) ($entryData['title'] ?? ''));
-    if ($submittedTitle !== '' && (!$patchMode || array_key_exists('title', $patchPayload))) {
+    $allowTopTitleOverride = $submittedTitle !== ''
+        && (!$patchMode || array_key_exists('title', $patchPayloadRaw));
+    if ($allowTopTitleOverride && !($patchMode && $multilanguageEnabled)) {
         $entryOutput['title'] = $submittedTitle;
     }
     if ($multilanguageEnabled && !empty($multilanguageLanguages)) {
@@ -639,6 +649,17 @@ if ($originType === 'automation') {
                 unset($entryOutput[$langCode]);
             }
         }
+    }
+    if ($patchMode && $multilanguageEnabled && !empty($multilanguageLanguages)
+        && birkly_entry_patch_touches_field('title', $patchPayload, $patchPayloadRaw, $multilanguageLanguages)) {
+        require_once __DIR__ . '/entry_multilang.php';
+        $entryOutput['title'] = birkly_entry_resolve_top_level_title(
+            $entryOutput,
+            $entryData,
+            $multilanguageLanguages,
+            $entryId,
+            is_array($entry) ? $entry : null
+        );
     }
 }
 
@@ -718,10 +739,18 @@ if (!empty($fieldErrors)) {
             'field_errors' => $fieldErrors,
         ];
     }
+    $validationMessage = 'Please fix the highlighted fields.';
+    if ($originType === 'automation') {
+        $agentMessage = birkly_format_entry_field_errors_for_agent($fieldErrors);
+        if ($agentMessage !== '') {
+            $validationMessage = $agentMessage;
+        }
+    }
+
     return [
         'status' => 'error',
         'error_code' => 'validation',
-        'message' => 'Please fix the highlighted fields.',
+        'message' => $validationMessage,
         'field_errors' => $fieldErrors,
     ];
 }

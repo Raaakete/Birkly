@@ -154,6 +154,40 @@ function birkly_entry_save_sanitize_patch_payload(array $patchPayload, array $fi
  * @param list<string> $languageCodes
  * @return array<string, true> map of field names to validate (lang blocks expand to per-lang field keys)
  */
+/**
+ * @param array<string, mixed> $patchPayload sanitized/folded patch
+ * @param array<string, mixed> $patchPayloadRaw client patch before sanitize
+ * @param list<string> $languageCodes
+ */
+function birkly_entry_patch_touches_field(
+    string $fieldName,
+    array $patchPayload,
+    array $patchPayloadRaw,
+    array $languageCodes
+): bool {
+    if ($fieldName === '') {
+        return false;
+    }
+    if (array_key_exists($fieldName, $patchPayload) || array_key_exists($fieldName, $patchPayloadRaw)) {
+        return true;
+    }
+    foreach ($languageCodes as $langCode) {
+        if (!is_string($langCode) || $langCode === '') {
+            continue;
+        }
+        if (isset($patchPayload[$langCode][$fieldName]) || isset($patchPayloadRaw[$langCode][$fieldName])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * @param array<string, mixed> $patchPayload
+ * @param list<string> $languageCodes
+ * @return array<string, true> map of field names to validate (lang blocks expand to per-lang field keys)
+ */
 function birkly_entry_patch_touched_field_keys(array $patchPayload, array $languageCodes): array
 {
     $touched = [];
