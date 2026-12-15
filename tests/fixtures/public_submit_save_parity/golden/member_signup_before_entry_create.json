@@ -1,81 +1,102 @@
 {
+    "birkly_entry_saved": [
+        {
+            "collection": "psp_signup",
+            "entry": {
+                "created_at": "<timestamp>",
+                "display_name": "New Member",
+                "email": "member@example.com",
+                "id": "<entry_id>",
+                "membership_tier": "free",
+                "status": "pending",
+                "title": "New Member",
+                "updated_at": "<timestamp>"
+            },
+            "is_new": true,
+            "new_status": "pending",
+            "old_entry": null,
+            "old_status": "",
+            "origin_channel": "visitor",
+            "status_changed": false
+        }
+    ],
+    "enqueue": [],
+    "hooks": [
+        {
+            "args": [
+                "psp_signup",
+                {
+                    "created_at": "<timestamp>",
+                    "display_name": "New Member",
+                    "email": "member@example.com",
+                    "id": "<entry_id>",
+                    "membership_tier": "free",
+                    "status": "pending",
+                    "title": "New Member",
+                    "updated_at": "<timestamp>"
+                }
+            ],
+            "name": "before_entry_create"
+        },
+        {
+            "args": [
+                {
+                    "created_at": "<timestamp>",
+                    "display_name": "New Member",
+                    "email": "member@example.com",
+                    "id": "<entry_id>",
+                    "membership_tier": "free",
+                    "status": "pending",
+                    "title": "New Member",
+                    "updated_at": "<timestamp>"
+                },
+                "psp_signup",
+                null
+            ],
+            "name": "after_entry_save"
+        }
+    ],
+    "http_status": 200,
     "response": {
-        "status": "ok",
-        "message": "Submission received. Thank you!",
-        "id": "<entry_id>",
-        "entry_id": "<entry_id>",
-        "slug": "",
         "data": {
             "id": "<entry_id>",
             "slug": "",
             "status": "pending"
-        }
+        },
+        "entry_id": "<entry_id>",
+        "id": "<entry_id>",
+        "message": "Submission received. Thank you!",
+        "slug": "",
+        "status": "ok"
     },
     "stored": {
-        "email": "member@example.com",
-        "display_name": "New Member",
-        "title": "New Member",
-        "id": "<entry_id>",
         "created_at": "<timestamp>",
-        "updated_at": "<timestamp>",
+        "display_name": "New Member",
+        "email": "member@example.com",
+        "id": "<entry_id>",
+        "membership_tier": "free",
         "status": "pending",
-        "membership_tier": "free"
+        "title": "New Member",
+        "updated_at": "<timestamp>"
     },
-    "hooks": [
+    "webhooks": [
         {
-            "name": "before_entry_create",
-            "args": [
-                "psp_signup",
-                {
-                    "email": "member@example.com",
-                    "display_name": "New Member",
-                    "title": "New Member",
-                    "id": "<entry_id>",
+            "data": {
+                "action": "create",
+                "collection": "psp_signup",
+                "entry": {
                     "created_at": "<timestamp>",
-                    "updated_at": "<timestamp>",
-                    "status": "pending",
-                    "membership_tier": "free"
-                }
-            ]
-        },
-        {
-            "name": "after_entry_save",
-            "args": [
-                {
-                    "email": "member@example.com",
                     "display_name": "New Member",
-                    "title": "New Member",
+                    "email": "member@example.com",
                     "id": "<entry_id>",
-                    "created_at": "<timestamp>",
-                    "updated_at": "<timestamp>",
+                    "membership_tier": "free",
                     "status": "pending",
-                    "membership_tier": "free"
+                    "title": "New Member",
+                    "updated_at": "<timestamp>"
                 },
-                "psp_signup",
-                null
-            ]
-        }
-    ],
-    "birkly_entry_saved": [
-        {
-            "entry": {
-                "email": "member@example.com",
-                "display_name": "New Member",
-                "title": "New Member",
-                "id": "<entry_id>",
-                "created_at": "<timestamp>",
-                "updated_at": "<timestamp>",
-                "status": "pending",
-                "membership_tier": "free"
+                "entry_id": "<entry_id>"
             },
-            "collection": "psp_signup",
-            "old_entry": null,
-            "is_new": true,
-            "old_status": "",
-            "new_status": "pending",
-            "status_changed": false,
-            "origin_channel": "visitor"
+            "event": "entry.created"
         }
-    ],
-    "enqueue": []
+    ]
 }

@@ -1,0 +1,11 @@
+{
+    "entry_count": 1,
+    "hooks": [],
+    "http_status": 403,
+    "response": {
+        "errors": [],
+        "message": "An account with this email already exists",
+        "status": "error"
+    },
+    "webhooks": []
+}

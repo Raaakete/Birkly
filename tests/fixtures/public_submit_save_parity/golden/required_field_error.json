@@ -1,13 +1,15 @@
 {
+    "enqueue": [],
+    "entry_count_after": 1,
+    "entry_count_before": 1,
+    "hooks": [],
+    "http_status": 422,
     "response": {
-        "status": "error",
-        "message": "Validation failed",
         "errors": [
             "email is required"
-        ]
+        ],
+        "message": "Validation failed",
+        "status": "error"
     },
-    "hooks": [],
-    "enqueue": [],
-    "entry_count_before": 1,
-    "entry_count_after": 1
+    "webhooks": []
 }

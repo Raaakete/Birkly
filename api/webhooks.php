@@ -218,6 +218,12 @@ if (isset($GLOBALS['__HARU_INTERNAL_CALL']) && $GLOBALS['__HARU_INTERNAL_CALL'] 
  * This is called from other parts of the system when content changes
  */
 function triggerWebhook($event, $data = []) {
+    if (isset($GLOBALS['__birkly_webhook_test_log']) && is_array($GLOBALS['__birkly_webhook_test_log'])) {
+        $GLOBALS['__birkly_webhook_test_log'][] = [
+            'event' => (string) $event,
+            'data' => $data,
+        ];
+    }
     $webhooksDir = __DIR__ . '/../data/webhooks';
     if (!is_dir($webhooksDir)) {
         return []; // No webhooks configured

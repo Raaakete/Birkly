@@ -26,6 +26,27 @@ function aap_pass(string $msg): void
     echo "PASS: {$msg}\n";
 }
 
+function aap_deep_ksort(mixed $value): mixed
+{
+    if (!is_array($value)) {
+        return $value;
+    }
+    if (array_is_list($value)) {
+        $out = [];
+        foreach ($value as $item) {
+            $out[] = aap_deep_ksort($item);
+        }
+
+        return $out;
+    }
+    ksort($value);
+    foreach ($value as $key => $nested) {
+        $value[$key] = aap_deep_ksort($nested);
+    }
+
+    return $value;
+}
+
 function aap_normalize_value(mixed $value, int $depth = 0): mixed
 {
     if ($depth > 24) {
@@ -99,7 +120,7 @@ function aap_rrmdir(string $dir): void
 function aap_compare_golden(string $name, array $actual): void
 {
     global $aapUpdateGoldens;
-    $normalized = aap_normalize_value($actual);
+    $normalized = aap_deep_ksort(aap_normalize_value($actual));
     $path = AAP_GOLDEN_DIR . '/' . $name . '.json';
     $encoded = json_encode($normalized, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n";
 
@@ -169,13 +190,30 @@ $GLOBALS['__birkly_project_root'] = $sandbox;
 putenv('BIRKLY_DATA=' . $sandbox);
 
 require_once AAP_ROOT . '/core/plugins.php';
+
 $GLOBALS['__aap_hook_log'] = [];
+$GLOBALS['__aap_birkly_entry_saved'] = [];
+$GLOBALS['__birkly_webhook_test_log'] = [];
 $logHook = static function (string $name) {
     return static function (...$args) use ($name) {
         $GLOBALS['__aap_hook_log'][] = ['name' => $name, 'args' => $args];
     };
 };
+register_hook('before_entry_create', $logHook('before_entry_create'), 1);
+add_filter('before_entry_create', static function ($data, string $collection) use ($logHook) {
+    $GLOBALS['__aap_hook_log'][] = ['name' => 'before_entry_create_filter', 'args' => [$data, $collection]];
+
+    return $data;
+}, 1);
+add_filter('before_entry_save', static function ($data, string $collection) {
+    $GLOBALS['__aap_hook_log'][] = ['name' => 'before_entry_save_filter', 'args' => [$data, $collection]];
+
+    return $data;
+}, 1);
 register_hook('after_entry_save', $logHook('after_entry_save'), 1);
+register_hook('birkly_entry_saved', static function ($payload): void {
+    $GLOBALS['__aap_birkly_entry_saved'][] = $payload;
+}, 1);
 
 $GLOBALS['__HARU_INTERNAL_CALL'] = true;
 require_once AAP_ROOT . '/api/ai_approvals.php';
@@ -185,6 +223,8 @@ $aiUser = ['id' => 'ai-bot-01', 'role' => 'ai', 'email' => 'ai@aap.test'];
 
 // Approved create
 $GLOBALS['__aap_hook_log'] = [];
+$GLOBALS['__aap_birkly_entry_saved'] = [];
+$GLOBALS['__birkly_webhook_test_log'] = [];
 $createResult = executeCreateEntry([
     'collection' => 'aap_blog',
     'title' => 'AI draft',
@@ -200,11 +240,15 @@ aap_compare_golden('approved_create_entry', [
     'result_success' => (bool) ($createResult['success'] ?? false),
     'stored' => is_array($createStored) ? $createStored : null,
     'hooks' => $GLOBALS['__aap_hook_log'],
+    'birkly_entry_saved' => $GLOBALS['__aap_birkly_entry_saved'],
+    'webhooks' => $GLOBALS['__birkly_webhook_test_log'],
     'version_files' => $createId !== '' ? aap_list_version_basenames($sandbox, 'aap_blog', $createId) : [],
 ]);
 
 // Approved update
 $GLOBALS['__aap_hook_log'] = [];
+$GLOBALS['__aap_birkly_entry_saved'] = [];
+$GLOBALS['__birkly_webhook_test_log'] = [];
 $updateResult = executeUpdateEntry([
     'collection' => 'aap_blog',
     'id' => $existingId,
@@ -217,6 +261,8 @@ aap_compare_golden('approved_update_entry', [
     'result_success' => (bool) ($updateResult['success'] ?? false),
     'stored' => is_array($updateStored) ? $updateStored : null,
     'hooks' => $GLOBALS['__aap_hook_log'],
+    'birkly_entry_saved' => $GLOBALS['__aap_birkly_entry_saved'],
+    'webhooks' => $GLOBALS['__birkly_webhook_test_log'],
     'version_files' => aap_list_version_basenames($sandbox, 'aap_blog', $existingId),
 ]);
 

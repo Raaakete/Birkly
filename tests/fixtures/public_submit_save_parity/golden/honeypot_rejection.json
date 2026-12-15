@@ -1,8 +1,10 @@
 {
-    "response": {
-        "status": "error",
-        "message": "Bot detected"
-    },
+    "enqueue": [],
     "hooks": [],
-    "enqueue": []
+    "http_status": 400,
+    "response": {
+        "message": "Bot detected",
+        "status": "error"
+    },
+    "webhooks": []
 }

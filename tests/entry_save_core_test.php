@@ -169,6 +169,128 @@ if (isset($preview['_origin'])) {
     esc_ok('origin field preserved; _origin stripped');
 }
 
+@mkdir($sandbox . '/content/collections/esp_i18n/entries', 0775, true);
+file_put_contents($sandbox . '/content/collections/esp_i18n/collection.json', json_encode([
+    'slug' => 'esp_i18n',
+    'id' => 'esp_i18n',
+    'multilanguage' => ['enabled' => true, 'languages' => ['en', 'de']],
+]));
+file_put_contents($sandbox . '/content/collections/esp_i18n/schema.json', json_encode([
+    'fields' => [
+        ['name' => 'title', 'type' => 'text', 'label' => 'Title', 'required' => true],
+        ['name' => 'body', 'type' => 'textarea', 'label' => 'Body'],
+    ],
+]));
+
+$updateStale = birkly_entry_save(
+    'esp_slug',
+    ['title' => 'Stale clock', 'updated_at' => '2020-01-01 00:00:00'],
+    $actor,
+    ['entry_id' => $existingId, 'on_slug_conflict' => 'update']
+);
+if (($updateStale['status'] ?? '') !== 'ok') {
+    esc_fail('admin update with stale updated_at in payload should succeed');
+} else {
+    $storedStale = json_decode(
+        (string) file_get_contents($sandbox . '/content/collections/esp_slug/entries/' . $existingId . '.json'),
+        true
+    );
+    $updatedAt = (string) ($storedStale['updated_at'] ?? '');
+    if (str_starts_with($updatedAt, '2020-01-01')) {
+        esc_fail('admin update must ignore updated_at from payload (case A)');
+    } else {
+        esc_ok('admin update ignores stale updated_at in payload (case A)');
+    }
+}
+
+$createBackdate = birkly_entry_save(
+    'esp_slug',
+    ['title' => 'Backdated', 'created_at' => '2001-01-01 00:00:00', 'slug' => 'backdated-create', 'status' => 'published'],
+    $actor,
+    ['on_slug_conflict' => 'suffix']
+);
+$backdateId = (string) ($createBackdate['data']['id'] ?? '');
+if (($createBackdate['status'] ?? '') !== 'ok' || $backdateId === '') {
+    esc_fail('admin create with stale created_at in payload should succeed');
+} else {
+    $storedBack = json_decode(
+        (string) file_get_contents($sandbox . '/content/collections/esp_slug/entries/' . $backdateId . '.json'),
+        true
+    );
+    $createdAt = (string) ($storedBack['created_at'] ?? '');
+    if (str_starts_with($createdAt, '2001-01-01')) {
+        esc_fail('admin create must ignore created_at from payload (case B)');
+    } else {
+        esc_ok('admin create ignores backdated created_at in payload (case B)');
+    }
+}
+
+$protectedId = 'p1protege000000001';
+file_put_contents(
+    $sandbox . '/content/collections/esp_slug/entries/' . $protectedId . '.json',
+    json_encode([
+        'id' => $protectedId,
+        'title' => 'Original protected',
+        'slug' => 'protected-p1',
+        'status' => 'published',
+        'version' => 1,
+    ], JSON_PRETTY_PRINT)
+);
+$sneakyCreate = birkly_entry_save(
+    'esp_slug',
+    ['id' => $protectedId, 'title' => 'Sneaky overwrite', 'slug' => 'sneaky-new', 'status' => 'published'],
+    $actor,
+    ['on_slug_conflict' => 'suffix']
+);
+$sneakyId = (string) ($sneakyCreate['data']['id'] ?? '');
+$protectedAfter = json_decode(
+    (string) file_get_contents($sandbox . '/content/collections/esp_slug/entries/' . $protectedId . '.json'),
+    true
+);
+if (($sneakyCreate['status'] ?? '') !== 'ok' || $sneakyId === '') {
+    esc_fail('create with id in payload and no entry_id option should still create');
+} elseif ($sneakyId === $protectedId) {
+    esc_fail('data id must not route update (case C)');
+} elseif (($protectedAfter['title'] ?? '') !== 'Original protected') {
+    esc_fail('existing entry must be untouched when id only appears in payload (case C)');
+} else {
+    esc_ok('data id does not route update; existing entry untouched (case C)');
+}
+
+$multilangPartial = birkly_entry_save(
+    'esp_i18n',
+    [
+        'en' => ['title' => 'English only'],
+        'status' => 'unpublished',
+        'slug' => 'en-only-block',
+    ],
+    $actor,
+    ['on_slug_conflict' => 'suffix']
+);
+if (($multilangPartial['status'] ?? '') === 'ok') {
+    esc_fail('multilang create with only en block must fail for admin (case E)');
+} else {
+    $fieldErrors = $multilangPartial['field_errors'] ?? [];
+    $deTitleError = false;
+    if (is_array($fieldErrors)) {
+        foreach ($fieldErrors as $err) {
+            $msg = is_array($err) ? (string) ($err['message'] ?? $err['title'] ?? '') : (string) $err;
+            if (stripos($msg, 'de') !== false && stripos($msg, 'title') !== false) {
+                $deTitleError = true;
+                break;
+            }
+        }
+        if (!$deTitleError && isset($fieldErrors['de.title'])) {
+            $deTitleError = true;
+        }
+    }
+    if (!$deTitleError && stripos((string) ($multilangPartial['message'] ?? ''), 'de') === false) {
+        esc_fail('multilang partial create should mention missing de title (case E)');
+    } else {
+        esc_ok('admin multilang create validates all languages (case E)');
+    }
+}
+
 if ($failures > 0) {
     fwrite(STDERR, "\n{$failures} failure(s)\n");
     exit(1);

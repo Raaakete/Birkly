@@ -1,9 +1,11 @@
 {
-    "response": {
-        "status": "error",
-        "message": "Too many submissions. Please try again later.",
-        "retry_after": "<retry_after>"
-    },
+    "enqueue": [],
     "hooks": [],
-    "enqueue": []
+    "http_status": 429,
+    "response": {
+        "message": "Too many submissions. Please try again later.",
+        "retry_after": "<retry_after>",
+        "status": "error"
+    },
+    "webhooks": []
 }

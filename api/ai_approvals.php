@@ -659,11 +659,10 @@ function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null,
         $entryId = bin2hex(random_bytes(8));
         $createdBy = $aiUser['id'] ?? $originalUserId ?? 'ai';
         $payload = array_merge([
-            'id' => $entryId,
-            'created_at' => date('c'),
             'created_by' => $createdBy,
             'status' => 'unpublished',
         ], $entryData);
+        unset($payload['id'], $payload['created_at'], $payload['updated_at']);
         if (empty(trim((string) ($payload['title'] ?? '')))) {
             $payload['title'] = $entryId;
         }
@@ -672,8 +671,11 @@ function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null,
         $actor = is_array($aiUser) ? $aiUser : [];
         $writeStarted = microtime(true);
         $saveResult = birkly_entry_save($collection, $payload, $actor, [
+            'new_entry_id' => $entryId,
+            'timestamps' => ['created_at' => date('c')],
             'on_slug_conflict' => 'suffix',
             'origin' => ['type' => 'ai_approval', 'approval_id' => $approvalId],
+            'origin_channel' => 'admin',
         ]);
         error_log('executeCreateEntry: entry_save total dt='
             . (int) round((microtime(true) - $writeStarted) * 1000) . 'ms status=' . ($saveResult['status'] ?? ''));
@@ -835,7 +837,9 @@ function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null,
     error_log("executeUpdateEntry: Updating entry via entry_save: " . $collection . '/' . $entryId);
     $saveResult = birkly_entry_save($collection, $entry, $actor, [
         'entry_id' => $entryId,
+        'timestamps' => ['updated_at' => date('c')],
         'origin' => ['type' => 'ai_approval', 'approval_id' => $approvalId],
+        'origin_channel' => 'admin',
     ]);
 
     if (($saveResult['status'] ?? '') === 'ok') {

@@ -398,9 +398,11 @@ if ($errors) {
 
 // Create entry
 $id = uniqid();
-$cleanData['id'] = $id;
-$cleanData['created_at'] = date('c');
-$cleanData['updated_at'] = date('c');
+$submissionTimestamps = [
+    'created_at' => date('c'),
+    'updated_at' => date('c'),
+];
+unset($cleanData['id'], $cleanData['created_at'], $cleanData['updated_at']);
 $apiSettings = is_array($collectionMeta['api_settings'] ?? null) ? $collectionMeta['api_settings'] : [];
 $autoPublish = !empty($apiSettings['auto_publish']);
 $defaultStatus = $collectionMeta['default_public_status'] ?? null;
@@ -415,6 +417,8 @@ if ($autoPublish) {
 require_once __DIR__ . '/../core/entry_save.php';
 $actor = is_array($currentUser) ? $currentUser : [];
 $saveResult = birkly_entry_save($collectionSlug, $cleanData, $actor, [
+    'new_entry_id' => $id,
+    'timestamps' => $submissionTimestamps,
     'on_slug_conflict' => 'suffix',
     'origin' => ['type' => 'public_submit'],
     'origin_channel' => 'visitor',
@@ -422,11 +426,13 @@ $saveResult = birkly_entry_save($collectionSlug, $cleanData, $actor, [
 $ok = ($saveResult['status'] ?? '') === 'ok';
 if (!$ok) {
     $message = (string) ($saveResult['message'] ?? 'Failed to save submission');
-    $code = str_contains(strtolower($message), 'permission') || str_contains(strtolower($message), 'required')
-        ? 403
-        : 422;
-    if (!empty($saveResult['field_errors'])) {
+    $errorCode = (string) ($saveResult['error_code'] ?? '');
+    if ($errorCode === 'hook_rejected') {
+        $code = 403;
+    } elseif ($errorCode === 'validation' || !empty($saveResult['field_errors'])) {
         $code = 422;
+    } else {
+        $code = 500;
     }
     respond(['status' => 'error', 'message' => $message, 'errors' => $saveResult['field_errors'] ?? []], $code);
 }
