@@ -43,10 +43,6 @@ function sesp_normalize_value(mixed $value, int $depth = 0): mixed
                 $out[$key] = '<sub_entry_id>';
                 continue;
             }
-            if ($key === 'origin_channel') {
-                $out[$key] = '<origin_channel>';
-                continue;
-            }
             $out[$key] = sesp_normalize_value($v, $depth + 1);
         }
 
@@ -248,6 +244,16 @@ if (!function_exists('enqueue_automation')) {
     }
 }
 
+function birkly_automation_origin_channel_for_request(): string
+{
+    return (string) ($GLOBALS['__sesp_origin_channel'] ?? 'cli');
+}
+
+function sesp_set_origin_channel(string $channel): void
+{
+    $GLOBALS['__sesp_origin_channel'] = $channel;
+}
+
 require_once SESP_ROOT . '/core/sub_entries.php';
 require_once SESP_ROOT . '/core/entry_ownership.php';
 
@@ -259,6 +265,8 @@ $messages = 'esp_messages';
 // 1) create first-level
 sesp_reset_observability();
 sesp_register_observability();
+sesp_set_origin_channel('cli');
+$_SESSION = [];
 $createId = 'sespsub00000000000001';
 $created = createSubEntry($parent, $parentId, $messages, [
     'id' => $createId,
@@ -275,6 +283,7 @@ sesp_compare_golden('create_first_level', sesp_snap_write(
 // 2) update first-level
 sesp_reset_observability();
 sesp_register_observability();
+sesp_set_origin_channel('admin');
 $_SESSION = ['user' => ['id' => 'esp-admin', 'role' => 'admin', 'email' => 'admin@test']];
 $updated = updateSubEntry($parent, $parentId, $messages, $createId, [
     'title' => 'Hello sub updated',
@@ -289,6 +298,8 @@ sesp_compare_golden('update_first_level', sesp_snap_write(
 // 3) status change → status_changed enqueue
 sesp_reset_observability();
 sesp_register_observability();
+sesp_set_origin_channel('admin');
+$_SESSION = ['user' => ['id' => 'esp-admin', 'role' => 'admin', 'email' => 'admin@test']];
 $statusUpdated = updateSubEntry($parent, $parentId, $messages, $createId, [
     'status' => 'published',
 ]);
@@ -314,6 +325,8 @@ $storage->write(
 );
 sesp_reset_observability();
 sesp_register_observability();
+sesp_set_origin_channel('cli');
+$_SESSION = [];
 $nestedId = 'sespreply000000000001';
 $nested = createSubEntry($parent, $parentId, 'esp_replies', [
     'id' => $nestedId,
@@ -344,6 +357,7 @@ sesp_compare_golden('invalid_path_segments', [
 // 6) public_sub_entry visitor create (same write path after public sanitization/stamp)
 sesp_reset_observability();
 sesp_register_observability();
+sesp_set_origin_channel('visitor');
 $_SESSION = [];
 $publicId = 'sesppublic000000000001';
 $subSchema = ['fields' => [
@@ -374,6 +388,8 @@ createSubEntry($parent, $parentId, $messages, [
 ]);
 sesp_reset_observability();
 sesp_register_observability();
+sesp_set_origin_channel('visitor');
+$_SESSION = ['user' => ['id' => $ownerId, 'role' => 'viewer', 'email' => 'owner@test']];
 $existingOwned = getSubEntry($parent, $parentId, $messages, $ownedSubId);
 $ownerOnRecord = birkly_get_entry_owner_id($existingOwned, $subSchema);
 $deleteAllowed = $ownerOnRecord === $ownerId;
@@ -389,6 +405,8 @@ sesp_compare_golden('public_sub_entry_delete_owner', [
 // 8) Owner update path (logged-in member; public_sub_entry.php has no update — portal uses updateSubEntry)
 sesp_reset_observability();
 sesp_register_observability();
+sesp_set_origin_channel('visitor');
+$_SESSION = ['user' => ['id' => $ownerId, 'role' => 'viewer', 'email' => 'owner@test']];
 $ownerEditId = 'sespowneredit000000001';
 createSubEntry($parent, $parentId, $messages, [
     'id' => $ownerEditId,
@@ -396,7 +414,6 @@ createSubEntry($parent, $parentId, $messages, [
     'owner' => $ownerId,
     'status' => 'draft',
 ]);
-$_SESSION = ['user' => ['id' => $ownerId, 'role' => 'viewer', 'email' => 'owner@test']];
 $ownerUpdated = updateSubEntry($parent, $parentId, $messages, $ownerEditId, [
     'title' => 'Edited by owner',
 ]);

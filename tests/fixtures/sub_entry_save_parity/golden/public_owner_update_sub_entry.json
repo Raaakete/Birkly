@@ -134,7 +134,7 @@
                 "parent_collection": "esp_parent",
                 "parent_entry_id": "<sub_entry_id>",
                 "is_sub_entry": true,
-                "origin_channel": "<origin_channel>"
+                "origin_channel": "visitor"
             }
         },
         {
@@ -187,7 +187,7 @@
                 "parent_collection": "esp_parent",
                 "parent_entry_id": "<sub_entry_id>",
                 "is_sub_entry": true,
-                "origin_channel": "<origin_channel>"
+                "origin_channel": "visitor"
             }
         }
     ],
