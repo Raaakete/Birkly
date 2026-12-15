@@ -1,0 +1,155 @@
+{
+    "response": {
+        "status": "ok",
+        "data": {
+            "id": "esppostupdate00000000001",
+            "title": "New title",
+            "message": "Entry saved successfully"
+        }
+    },
+    "entry_id": "esppostupdate00000000001",
+    "stored_entry": {
+        "id": "esppostupdate00000000001",
+        "title": "New title",
+        "slug": "new-slug",
+        "status": "published",
+        "version": 2,
+        "created_at": "<timestamp>",
+        "updated_at": "<timestamp>",
+        "body": "New body",
+        "updated_by": "esp-user-admin"
+    },
+    "version_files": {
+        "v1.json": {
+            "id": "esppostupdate00000000001",
+            "title": "Old title",
+            "slug": "old-slug",
+            "status": "unpublished",
+            "version": 1,
+            "created_at": "<timestamp>",
+            "updated_at": "<timestamp>",
+            "body": "Old body",
+            "author": "esp-admin@parity.test"
+        }
+    },
+    "hooks": [
+        {
+            "name": "before_entry_save",
+            "kind": "filter",
+            "args": [
+                {
+                    "id": "esppostupdate00000000001",
+                    "title": "New title",
+                    "slug": "new-slug",
+                    "status": "published",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "New body"
+                },
+                "esp_posts"
+            ]
+        },
+        {
+            "name": "after_entry_save",
+            "kind": "action",
+            "args": [
+                {
+                    "id": "esppostupdate00000000001",
+                    "title": "New title",
+                    "slug": "new-slug",
+                    "status": "published",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "New body",
+                    "updated_by": "esp-user-admin"
+                },
+                "esp_posts",
+                {
+                    "id": "esppostupdate00000000001",
+                    "title": "Old title",
+                    "slug": "old-slug",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Old body"
+                }
+            ]
+        },
+        {
+            "name": "birkly_entry_saved",
+            "kind": "action",
+            "args": [
+                {
+                    "entry": {
+                        "id": "esppostupdate00000000001",
+                        "title": "New title",
+                        "slug": "new-slug",
+                        "status": "published",
+                        "version": 2,
+                        "created_at": "<timestamp>",
+                        "updated_at": "<timestamp>",
+                        "body": "New body",
+                        "updated_by": "esp-user-admin"
+                    },
+                    "collection": "esp_posts",
+                    "old_entry": {
+                        "id": "esppostupdate00000000001",
+                        "title": "Old title",
+                        "slug": "old-slug",
+                        "status": "unpublished",
+                        "version": 1,
+                        "created_at": "<timestamp>",
+                        "updated_at": "<timestamp>",
+                        "body": "Old body"
+                    },
+                    "is_new": false,
+                    "old_status": "unpublished",
+                    "new_status": "published",
+                    "status_changed": true
+                }
+            ]
+        }
+    ],
+    "webhooks": [
+        {
+            "event": "entry.published",
+            "data": {
+                "collection": "esp_posts",
+                "entry_id": "esppostupdate00000000001",
+                "entry": {
+                    "id": "esppostupdate00000000001",
+                    "title": "New title",
+                    "slug": "new-slug",
+                    "status": "published",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "New body",
+                    "updated_by": "esp-user-admin"
+                }
+            }
+        },
+        {
+            "event": "entry.updated",
+            "data": {
+                "collection": "esp_posts",
+                "entry_id": "esppostupdate00000000001",
+                "entry": {
+                    "id": "esppostupdate00000000001",
+                    "title": "New title",
+                    "slug": "new-slug",
+                    "status": "published",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "New body",
+                    "updated_by": "esp-user-admin"
+                },
+                "action": "update"
+            }
+        }
+    ]
+}

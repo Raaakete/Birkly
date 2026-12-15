@@ -1,0 +1,199 @@
+{
+    "response": {
+        "status": "ok",
+        "data": {
+            "id": "espcollide000000000001",
+            "title": "Collision create",
+            "message": "Entry saved successfully"
+        }
+    },
+    "entry_id": "espcollide000000000001",
+    "stored_entry": {
+        "id": "espcollide000000000001",
+        "title": "Collision create",
+        "slug": "collision-slug",
+        "status": "published",
+        "version": 3,
+        "created_at": "<timestamp>",
+        "updated_at": "<timestamp>",
+        "body": "Merged body",
+        "author_id": "esp-user-admin",
+        "created_by": "esp-user-admin",
+        "updated_by": "esp-user-admin"
+    },
+    "version_files": {
+        "v2.json": {
+            "id": "espcollide000000000001",
+            "title": "Existing",
+            "slug": "collision-slug",
+            "status": "unpublished",
+            "version": 2,
+            "created_at": "<timestamp>",
+            "updated_at": "<timestamp>",
+            "body": "Keep me merged",
+            "author": "esp-admin@parity.test"
+        }
+    },
+    "hooks": [
+        {
+            "name": "before_entry_create",
+            "kind": "filter_strict",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "title": "Collision create",
+                    "slug": "collision-slug",
+                    "status": "published",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Merged body"
+                },
+                "esp_posts"
+            ]
+        },
+        {
+            "name": "before_entry_create",
+            "kind": "action_strict",
+            "args": [
+                "esp_posts",
+                {
+                    "id": "<entry_id>",
+                    "title": "Collision create",
+                    "slug": "collision-slug",
+                    "status": "published",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Merged body"
+                }
+            ]
+        },
+        {
+            "name": "before_entry_save",
+            "kind": "filter",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "title": "Collision create",
+                    "slug": "collision-slug",
+                    "status": "published",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Merged body"
+                },
+                "esp_posts"
+            ]
+        },
+        {
+            "name": "after_entry_save",
+            "kind": "action",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "title": "Collision create",
+                    "slug": "collision-slug",
+                    "status": "published",
+                    "version": 3,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Merged body",
+                    "author_id": "esp-user-admin",
+                    "created_by": "esp-user-admin",
+                    "updated_by": "esp-user-admin"
+                },
+                "esp_posts",
+                {
+                    "id": "espcollide000000000001",
+                    "title": "Existing",
+                    "slug": "collision-slug",
+                    "status": "unpublished",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Keep me merged"
+                }
+            ]
+        },
+        {
+            "name": "birkly_entry_saved",
+            "kind": "action",
+            "args": [
+                {
+                    "entry": {
+                        "id": "<entry_id>",
+                        "title": "Collision create",
+                        "slug": "collision-slug",
+                        "status": "published",
+                        "version": 3,
+                        "created_at": "<timestamp>",
+                        "updated_at": "<timestamp>",
+                        "body": "Merged body",
+                        "author_id": "esp-user-admin",
+                        "created_by": "esp-user-admin",
+                        "updated_by": "esp-user-admin"
+                    },
+                    "collection": "esp_posts",
+                    "old_entry": {
+                        "id": "espcollide000000000001",
+                        "title": "Existing",
+                        "slug": "collision-slug",
+                        "status": "unpublished",
+                        "version": 2,
+                        "created_at": "<timestamp>",
+                        "updated_at": "<timestamp>",
+                        "body": "Keep me merged"
+                    },
+                    "is_new": false,
+                    "old_status": "unpublished",
+                    "new_status": "published",
+                    "status_changed": true
+                }
+            ]
+        }
+    ],
+    "webhooks": [
+        {
+            "event": "entry.published",
+            "data": {
+                "collection": "esp_posts",
+                "entry_id": "espcollide000000000001",
+                "entry": {
+                    "id": "<entry_id>",
+                    "title": "Collision create",
+                    "slug": "collision-slug",
+                    "status": "published",
+                    "version": 3,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Merged body",
+                    "author_id": "esp-user-admin",
+                    "created_by": "esp-user-admin",
+                    "updated_by": "esp-user-admin"
+                }
+            }
+        },
+        {
+            "event": "entry.updated",
+            "data": {
+                "collection": "esp_posts",
+                "entry_id": "espcollide000000000001",
+                "entry": {
+                    "id": "<entry_id>",
+                    "title": "Collision create",
+                    "slug": "collision-slug",
+                    "status": "published",
+                    "version": 3,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Merged body",
+                    "author_id": "esp-user-admin",
+                    "created_by": "esp-user-admin",
+                    "updated_by": "esp-user-admin"
+                },
+                "action": "update"
+            }
+        }
+    ]
+}
