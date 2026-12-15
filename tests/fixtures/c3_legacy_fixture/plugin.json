@@ -1,0 +1,34 @@
+{
+  "name": "C3 legacy fixture",
+  "version": "1.0.0",
+  "description": "Test-only plugin for C3-2 legacy compat",
+  "role_permissions": [
+    {
+      "id": "c3_legacy_fixture.view",
+      "label": "View",
+      "defaults": { "admin": true, "editor": true, "author": false, "viewer": false }
+    },
+    {
+      "id": "c3_legacy_fixture.edit",
+      "label": "Edit",
+      "defaults": { "admin": true, "editor": true, "author": false, "viewer": false }
+    },
+    {
+      "id": "c3_legacy_fixture.publish",
+      "label": "Publish",
+      "defaults": { "admin": true, "editor": true, "author": false, "viewer": false }
+    },
+    {
+      "id": "c3_legacy_fixture.edit_powerful",
+      "label": "Powerful edit",
+      "defaults": { "admin": true, "editor": false, "author": false, "viewer": false }
+    }
+  ],
+  "legacy_permission": "manage_content",
+  "legacy_implied_plugin_permissions": {
+    "c3_legacy_fixture.view": true,
+    "c3_legacy_fixture.edit": true,
+    "c3_legacy_fixture.publish": true,
+    "c3_legacy_fixture.edit_powerful": false
+  }
+}

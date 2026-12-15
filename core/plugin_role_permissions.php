@@ -299,7 +299,8 @@ function birkly_resolve_plugin_role_permission(array $user, string $roleId, stri
         return $stored;
     }
 
-    // C3-2: legacy manage_content compatibility for implied plugin caps belongs here.
+    // C3-2: custom-role legacy compat is a one-time migration to explicit plugin_role_permissions
+    // (see core/plugin_role_permissions_legacy.php); not applied at check time.
 
     $defaults = $definition['defaults'] ?? [];
     if (isset($defaults[$roleId]) && is_bool($defaults[$roleId])) {

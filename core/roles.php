@@ -122,17 +122,12 @@ function birkly_role_find(string $idOrName): ?array
 }
 
 /**
- * Whether a CMS role may access a plugin admin surface (P69).
+ * @param array<string, mixed> $role
  */
-function birkly_role_plugin_allowed(string $roleIdOrName, string $pluginId): bool
+function birkly_role_row_plugin_allowed(array $role, string $pluginId): bool
 {
     $pluginId = trim($pluginId);
     if ($pluginId === '') {
-        return true;
-    }
-
-    $role = birkly_role_find($roleIdOrName);
-    if ($role === null) {
         return true;
     }
 
@@ -158,6 +153,24 @@ function birkly_role_plugin_allowed(string $roleIdOrName, string $pluginId): boo
     }
 
     return true;
+}
+
+/**
+ * Whether a CMS role may access a plugin admin surface (P69).
+ */
+function birkly_role_plugin_allowed(string $roleIdOrName, string $pluginId): bool
+{
+    $pluginId = trim($pluginId);
+    if ($pluginId === '') {
+        return true;
+    }
+
+    $role = birkly_role_find($roleIdOrName);
+    if ($role === null) {
+        return true;
+    }
+
+    return birkly_role_row_plugin_allowed($role, $pluginId);
 }
 
 function birkly_user_plugin_allowed(array $user, string $pluginId): bool

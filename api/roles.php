@@ -3,6 +3,7 @@ require_once __DIR__ . '/../core/admin.php';
 require_once __DIR__ . '/../core/csrf.php';
 require_once __DIR__ . '/../core/roles.php';
 require_once __DIR__ . '/../core/plugin_role_permissions.php';
+require_once __DIR__ . '/../core/plugin_role_permissions_legacy.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/log.php';
@@ -145,6 +146,22 @@ if ($action === 'delete_role') {
         'role_id' => (string) ($input['id'] ?? ''),
         'user' => $_SESSION['user']['email'] ?? 'unknown',
     ]);
+    echo json_encode(['status' => 'ok']);
+    exit;
+}
+
+if ($action === 'dismiss_role_permissions_review') {
+    requireAuthRole('manage_users');
+    $input = json_decode(file_get_contents('php://input'), true);
+    $csrf = $input['_csrf'] ?? '';
+    if (!validate_csrf_token($csrf)) {
+        echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
+        exit;
+    }
+    if (!birkly_plugin_role_permissions_dismiss_review($_SESSION['user']['email'] ?? null)) {
+        echo json_encode(['status' => 'error', 'message' => 'Nothing to dismiss']);
+        exit;
+    }
     echo json_encode(['status' => 'ok']);
     exit;
 }
