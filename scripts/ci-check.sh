@@ -63,6 +63,8 @@ php tests/sub_entry_save_core_test.php
 
 echo "==> Sub-entry save parity (golden)"
 php tests/sub_entry_save_parity_test.php
+php tests/public_submit_save_parity_test.php
+php tests/ai_approval_save_parity_test.php
 
 echo "==> MCP update_collection multilanguage tests"
 php tests/ai_update_collection_multilang_test.php

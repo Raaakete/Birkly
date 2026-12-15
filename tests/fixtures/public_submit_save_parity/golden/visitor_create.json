@@ -1,0 +1,82 @@
+{
+    "response": {
+        "status": "ok",
+        "message": "Submission received. Thank you!",
+        "id": "<entry_id>",
+        "entry_id": "<entry_id>",
+        "slug": "",
+        "data": {
+            "id": "<entry_id>",
+            "slug": "",
+            "status": "published"
+        }
+    },
+    "stored": {
+        "title": "Hello",
+        "email": "visitor@example.com",
+        "message": "Need help",
+        "website": "",
+        "id": "<entry_id>",
+        "created_at": "<timestamp>",
+        "updated_at": "<timestamp>",
+        "status": "published"
+    },
+    "hooks": [
+        {
+            "name": "before_entry_create",
+            "args": [
+                "psp_contact",
+                {
+                    "title": "Hello",
+                    "email": "visitor@example.com",
+                    "message": "Need help",
+                    "website": "",
+                    "id": "<entry_id>",
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "status": "published"
+                }
+            ]
+        },
+        {
+            "name": "after_entry_save",
+            "args": [
+                {
+                    "title": "Hello",
+                    "email": "visitor@example.com",
+                    "message": "Need help",
+                    "website": "",
+                    "id": "<entry_id>",
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "status": "published"
+                },
+                "psp_contact",
+                null
+            ]
+        }
+    ],
+    "birkly_entry_saved": [
+        {
+            "entry": {
+                "title": "Hello",
+                "email": "visitor@example.com",
+                "message": "Need help",
+                "website": "",
+                "id": "<entry_id>",
+                "created_at": "<timestamp>",
+                "updated_at": "<timestamp>",
+                "status": "published"
+            },
+            "collection": "psp_contact",
+            "old_entry": null,
+            "is_new": true,
+            "old_status": "",
+            "new_status": "published",
+            "status_changed": false,
+            "origin_channel": "visitor"
+        }
+    ],
+    "enqueue": [],
+    "entry_count": 1
+}

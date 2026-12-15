@@ -1,0 +1,8 @@
+{
+    "fields": [
+        {"name": "title", "type": "text", "label": "Subject", "required": true},
+        {"name": "email", "type": "text", "label": "Email", "required": true},
+        {"name": "message", "type": "textarea", "label": "Message", "required": true},
+        {"name": "website", "type": "text", "label": "Website", "public": false}
+    ]
+}

@@ -1,0 +1,31 @@
+{
+    "result_success": true,
+    "stored": {
+        "id": "<entry_id>",
+        "created_at": "<timestamp>",
+        "created_by": "ai-bot-01",
+        "status": "unpublished",
+        "title": "AI draft",
+        "body": "Created by approval",
+        "slug": "ai-draft"
+    },
+    "hooks": [
+        {
+            "name": "after_entry_save",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "created_at": "<timestamp>",
+                    "created_by": "ai-bot-01",
+                    "status": "unpublished",
+                    "title": "AI draft",
+                    "body": "Created by approval",
+                    "slug": "ai-draft"
+                },
+                "aap_blog",
+                null
+            ]
+        }
+    ],
+    "version_files": []
+}

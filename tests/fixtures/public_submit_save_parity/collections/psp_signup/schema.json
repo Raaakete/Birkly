@@ -1,0 +1,6 @@
+{
+    "fields": [
+        {"name": "email", "type": "text", "label": "Email", "required": true},
+        {"name": "display_name", "type": "text", "label": "Name", "required": true}
+    ]
+}
