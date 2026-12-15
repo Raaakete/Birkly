@@ -692,10 +692,15 @@ function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null,
         }
 
         error_log("executeCreateEntry: entry_save failed: " . ($saveResult['message'] ?? ''));
-        return [
+        $fail = [
             'success' => false,
             'message' => (string) ($saveResult['message'] ?? 'Failed to write entry file (storage lock timeout, I/O error, or database unreachable). Check server logs.'),
         ];
+        if (!empty($saveResult['field_errors'])) {
+            $fail['field_errors'] = $saveResult['field_errors'];
+        }
+
+        return $fail;
     } catch (Throwable $e) {
         error_log("executeCreateEntry Throwable: " . $e->getMessage());
         error_log("Stack trace: " . $e->getTraceAsString());

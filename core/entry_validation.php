@@ -41,7 +41,24 @@ function birkly_validate_entry_required_fields(
         };
 
         if ($multilanguageEnabled && !empty($multilanguageLanguages)) {
+            $languagesToValidate = [];
             foreach ($multilanguageLanguages as $langCode) {
+                if (!is_string($langCode) || $langCode === '') {
+                    continue;
+                }
+                $langPayload = $entryData[$langCode] ?? null;
+                if (is_array($langPayload) && $langPayload !== []) {
+                    $languagesToValidate[] = $langCode;
+                }
+            }
+            if ($languagesToValidate === []) {
+                $value = $entryOutput[$fieldName] ?? $entryData[$fieldName] ?? null;
+                if ($isEmpty($value)) {
+                    $errors[$fieldName] = $label . ' is required';
+                }
+                continue;
+            }
+            foreach ($languagesToValidate as $langCode) {
                 $langValue = $entryOutput[$langCode][$fieldName]
                     ?? birkly_entry_lang_field_raw($entryData, $langCode, $fieldName);
                 if ($isEmpty($langValue)) {
