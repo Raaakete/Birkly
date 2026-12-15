@@ -169,6 +169,39 @@ if (isset($preview['_origin'])) {
     esc_ok('origin field preserved; _origin stripped');
 }
 
+@mkdir($sandbox . '/content/collections/esp_noorigin/entries', 0775, true);
+file_put_contents($sandbox . '/content/collections/esp_noorigin/collection.json', json_encode([
+    'slug' => 'esp_noorigin',
+    'id' => 'esp_noorigin',
+]));
+file_put_contents($sandbox . '/content/collections/esp_noorigin/schema.json', json_encode([
+    'fields' => [['name' => 'title', 'type' => 'text', 'label' => 'Title', 'required' => true]],
+]));
+$stripForged = birkly_entry_save(
+    'esp_noorigin',
+    [
+        'title' => 'No origin field',
+        'slug' => 'no-origin-field',
+        'status' => 'published',
+        'origin' => ['forged' => 'metadata'],
+        '_origin' => ['type' => 'automation'],
+    ],
+    $actor,
+    ['dry_run' => true, 'on_slug_conflict' => 'suffix']
+);
+$stripPreview = $stripForged['entry_preview'] ?? [];
+if (isset($stripPreview['origin']) || isset($stripPreview['_origin'])) {
+    esc_fail('client origin/_origin keys must be stripped when not schema fields');
+} else {
+    esc_ok('client origin/_origin stripped from payload');
+}
+
+if (!function_exists('birkly_entry_save_supports') || !birkly_entry_save_supports('automation_origin')) {
+    esc_fail('birkly_entry_save_supports(automation_origin) missing');
+} else {
+    esc_ok('birkly_entry_save_supports(automation_origin)');
+}
+
 @mkdir($sandbox . '/content/collections/esp_i18n/entries', 0775, true);
 file_put_contents($sandbox . '/content/collections/esp_i18n/collection.json', json_encode([
     'slug' => 'esp_i18n',

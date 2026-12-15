@@ -120,7 +120,8 @@
                     "is_new": false,
                     "old_status": "unpublished",
                     "new_status": "pending_review",
-                    "status_changed": true
+                    "status_changed": true,
+                    "origin": null
                 }
             ]
         }

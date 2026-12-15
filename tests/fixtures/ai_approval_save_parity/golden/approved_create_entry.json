@@ -15,6 +15,9 @@
             "new_status": "unpublished",
             "old_entry": null,
             "old_status": "",
+            "origin": {
+                "type": "ai_approval"
+            },
             "origin_channel": "admin",
             "status_changed": false
         }

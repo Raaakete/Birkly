@@ -1,0 +1,9 @@
+{
+    "fields": [
+        {"name": "title", "type": "text", "label": "Title", "required": true},
+        {"name": "password", "type": "password", "label": "Password"},
+        {"name": "accent_color", "type": "color", "label": "Accent"},
+        {"name": "quantity", "type": "number", "label": "Qty", "options": {"integer": true}},
+        {"name": "event_date", "type": "date", "label": "Event date"}
+    ]
+}
