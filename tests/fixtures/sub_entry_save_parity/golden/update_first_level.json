@@ -1,0 +1,133 @@
+{
+    "sub_entry_id": "sespsub00000000000001",
+    "stored": {
+        "title": "Hello sub updated",
+        "body": "Body v2",
+        "status": "draft",
+        "parent_collection": "esp_parent",
+        "parent_entry_id": "<sub_entry_id>",
+        "sub_collection": "esp_messages",
+        "id": "<sub_entry_id>",
+        "ancestry": [
+            {
+                "collection": "esp_parent",
+                "entry_id": "<sub_entry_id>"
+            },
+            {
+                "collection": "esp_messages",
+                "entry_id": "<sub_entry_id>"
+            }
+        ],
+        "created_at": "<timestamp>",
+        "updated_at": "<timestamp>"
+    },
+    "hooks": [
+        {
+            "name": "sub_entry_updated",
+            "args": [
+                "sespsub00000000000001",
+                {
+                    "title": "Hello sub updated",
+                    "body": "Body v2",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                {
+                    "title": "Hello sub",
+                    "body": "Body",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "esp_parent",
+                "espparent000000000001",
+                "esp_messages"
+            ]
+        }
+    ],
+    "enqueue": [
+        {
+            "event": "sub_entry_updated",
+            "payload": {
+                "entry": {
+                    "title": "Hello sub updated",
+                    "body": "Body v2",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "collection": "esp_parent",
+                "sub_collection": "esp_messages",
+                "old_entry": {
+                    "title": "Hello sub",
+                    "body": "Body",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "parent_collection": "esp_parent",
+                "parent_entry_id": "<sub_entry_id>",
+                "is_sub_entry": true,
+                "origin_channel": "admin"
+            }
+        }
+    ],
+    "result": true
+}

@@ -1,0 +1,73 @@
+{
+    "delete_allowed": true,
+    "delete_result": true,
+    "stored_after": null,
+    "hooks": [
+        {
+            "name": "sub_entry_deleted",
+            "args": [
+                "sespowned000000000001",
+                {
+                    "title": "Owned",
+                    "body": "Mine",
+                    "owner": "esp-site-owner-99",
+                    "status": "published",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "esp_parent",
+                "espparent000000000001",
+                "esp_messages"
+            ]
+        }
+    ],
+    "enqueue": [
+        {
+            "event": "sub_entry_deleted",
+            "payload": {
+                "entry": {
+                    "title": "Owned",
+                    "body": "Mine",
+                    "owner": "esp-site-owner-99",
+                    "status": "published",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "collection": "esp_parent",
+                "sub_collection": "esp_messages",
+                "parent_collection": "esp_parent",
+                "parent_entry_id": "<sub_entry_id>",
+                "is_sub_entry": true,
+                "origin_channel": "visitor"
+            }
+        }
+    ]
+}
