@@ -34,8 +34,7 @@ $rolesUrl = (string) ($notice['roles_url'] ?? '');
                             <?php if (!is_array($row)) {
                                 continue;
                             } ?>
-                            <li><?= htmlspecialchars((string) ($row['role_name'] ?? $row['role_id'] ?? 'Role')) ?>
-                                — <?= htmlspecialchars(implode(', ', array_map('strval', $row['caps'] ?? []))) ?></li>
+                            <li><?= htmlspecialchars(birkly_plugin_role_permissions_review_custom_kept_line($row)) ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
@@ -48,7 +47,7 @@ $rolesUrl = (string) ($notice['roles_url'] ?? '');
                             <?php if (!is_array($row)) {
                                 continue;
                             } ?>
-                            <li><?= htmlspecialchars((string) ($row['message'] ?? '')) ?></li>
+                            <li><?= htmlspecialchars(birkly_plugin_role_permissions_review_builtin_lost_line($row)) ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
@@ -66,18 +65,3 @@ $rolesUrl = (string) ($notice['roles_url'] ?? '');
         </div>
     </div>
 </div>
-<script>
-document.getElementById('plugin-role-permissions-review-dismiss')?.addEventListener('click', function () {
-    const csrf = typeof getCsrfToken === 'function' ? getCsrfToken() : '';
-    fetch(typeof apiUrl === 'function' ? apiUrl('/api/roles.php?action=dismiss_role_permissions_review') : '/api/roles.php?action=dismiss_role_permissions_review', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ _csrf: csrf })
-    }).then(function (r) { return r.json(); }).then(function (result) {
-        if (result.status === 'ok') {
-            document.querySelector('.plugin-role-permissions-review-banner')?.remove();
-        }
-    });
-});
-</script>

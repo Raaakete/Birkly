@@ -161,6 +161,27 @@ function birkly_role_grants_flat_permission(string $roleId, string $permission):
 }
 
 /**
+ * Flat core permission check from a role row (does not read or seed settings/roles.json).
+ *
+ * @param array<string, mixed> $role
+ */
+function birkly_role_row_grants_flat_permission(array $role, string $permission): bool
+{
+    if (!function_exists('convertRolePermissionsToFlatList')) {
+        require_once dirname(__DIR__) . '/api/ai_helpers.php';
+    }
+    if (!function_exists('birkly_permission_granted')) {
+        require_once dirname(__DIR__) . '/core/entry_permissions.php';
+    }
+    $perms = $role['permissions'] ?? null;
+    if (!is_array($perms)) {
+        return false;
+    }
+
+    return birkly_permission_granted(convertRolePermissionsToFlatList($perms), $permission);
+}
+
+/**
  * @return array{migrations: list<array<string, mixed>>}
  */
 function birkly_plugin_role_permissions_read_migrations(): array
@@ -295,12 +316,12 @@ function birkly_plugin_role_permissions_apply_legacy_migration(
         if ($roleId === '' || $roleId === 'admin') {
             continue;
         }
-        if (!birkly_role_plugin_allowed($roleId, $pluginId)) {
+        if (!birkly_role_row_plugin_allowed($role, $pluginId)) {
             continue;
         }
 
         $isBuiltin = birkly_role_is_builtin($roleId);
-        $hasLegacy = birkly_role_grants_flat_permission($roleId, $legacyPerm);
+        $hasLegacy = birkly_role_row_grants_flat_permission($role, $legacyPerm);
 
         if ($isBuiltin) {
             if (!$hasLegacy) {
@@ -325,11 +346,6 @@ function birkly_plugin_role_permissions_apply_legacy_migration(
                 'role_name' => (string) ($role['name'] ?? $roleId),
                 'plugin_id' => $pluginId,
                 'plugin_name' => $pluginName,
-                'message' => sprintf(
-                    '%s no longer have %s access. Turn it on under Settings → Roles if needed.',
-                    (string) ($role['name'] ?? $roleId),
-                    $pluginName
-                ),
             ];
             continue;
         }
@@ -431,10 +447,16 @@ function birkly_plugin_role_permissions_run_legacy_migration_for_plugin(string $
         $legacyConfig = $legacyRegistry[$pluginId];
 
         $rolesPath = birkly_roles_file_path();
-        $roles = json_decode((string) file_get_contents($rolesPath), true);
-        if (!is_array($roles) || $roles === []) {
+        $rolesFileExists = is_file($rolesPath);
+        if ($rolesFileExists) {
+            $roles = json_decode((string) file_get_contents($rolesPath), true);
+            if (!is_array($roles) || $roles === []) {
+                $roles = birkly_default_roles();
+            }
+        } else {
             $roles = birkly_default_roles();
         }
+        $rolesBeforeJson = json_encode($roles);
 
         $result = birkly_plugin_role_permissions_apply_legacy_migration(
             $pluginId,
@@ -446,7 +468,13 @@ function birkly_plugin_role_permissions_run_legacy_migration_for_plugin(string $
         $roles = $result['roles'];
         $snapshot = $result['snapshot'];
 
-        file_put_contents($rolesPath, json_encode($roles, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n", LOCK_EX);
+        if (json_encode($roles) !== $rolesBeforeJson) {
+            $rolesDir = dirname($rolesPath);
+            if (!is_dir($rolesDir)) {
+                mkdir($rolesDir, 0755, true);
+            }
+            file_put_contents($rolesPath, json_encode($roles, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n", LOCK_EX);
+        }
 
         $store = birkly_plugin_role_permissions_read_migrations();
         if (!isset($store['migrations']) || !is_array($store['migrations'])) {
@@ -476,7 +504,7 @@ function birkly_plugin_role_permissions_run_legacy_migration_for_plugin(string $
 
         birkly_plugin_role_permissions_reset_cache();
 
-        if (function_exists('log_security_event')) {
+        if (!function_exists('log_security_event')) {
             require_once dirname(__DIR__) . '/api/log.php';
         }
         if (function_exists('log_security_event')) {
@@ -500,6 +528,53 @@ function birkly_plugin_role_permissions_maybe_run_legacy_migrations(): void
     foreach (array_keys($legacyRegistry) as $pluginId) {
         birkly_plugin_role_permissions_run_legacy_migration_for_plugin((string) $pluginId);
     }
+}
+
+function birkly_plugin_role_permission_cap_display_label(string $capId): string
+{
+    $definition = birkly_plugin_role_permission_definition($capId);
+    if ($definition === null) {
+        return $capId;
+    }
+    $label = (string) ($definition['label'] ?? $capId);
+    if (!function_exists('birkly_i18n_resolve_string') && file_exists(__DIR__ . '/plugins/admin_i18n_shelf.php')) {
+        require_once __DIR__ . '/plugins/admin_i18n_shelf.php';
+    }
+    if (function_exists('birkly_i18n_resolve_string')) {
+        $label = birkly_i18n_resolve_string($label);
+    }
+
+    return $label;
+}
+
+/**
+ * @param array<string, mixed> $row
+ */
+function birkly_plugin_role_permissions_review_builtin_lost_line(array $row): string
+{
+    if (!function_exists('__')) {
+        require_once __DIR__ . '/i18n.php';
+    }
+
+    return (string) __(
+        'admin.plugin_role_permissions_review_builtin_lost_line',
+        [
+            'role_name' => (string) ($row['role_name'] ?? $row['role_id'] ?? ''),
+            'plugin_name' => (string) ($row['plugin_name'] ?? $row['plugin_id'] ?? ''),
+        ]
+    );
+}
+
+/**
+ * @param array<string, mixed> $row
+ */
+function birkly_plugin_role_permissions_review_custom_kept_line(array $row): string
+{
+    $capIds = is_array($row['caps'] ?? null) ? $row['caps'] : [];
+    $labels = array_map('birkly_plugin_role_permission_cap_display_label', array_map('strval', $capIds));
+    $roleName = (string) ($row['role_name'] ?? $row['role_id'] ?? 'Role');
+
+    return $roleName . ' — ' . implode(', ', $labels);
 }
 
 /**

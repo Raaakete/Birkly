@@ -8,6 +8,9 @@ require_once $root . '/api/ai_helpers.php';
 require_once $root . '/core/roles.php';
 require_once $root . '/core/plugin_role_permissions.php';
 require_once $root . '/core/plugin_role_permissions_legacy.php';
+require_once $root . '/core/i18n.php';
+I18n::init();
+I18n::setLanguage('en');
 
 function c32_assert(bool $ok, string $label): void
 {
@@ -76,9 +79,30 @@ function c32_bootstrap_plugins(array $extra = []): void
 }
 
 $defaultRoles = birkly_default_roles();
-c32_write_roles($defaultRoles);
 
-// (a) default roles — migration runs, custom none, author builtin notice candidate if user exists
+// security log when log.php is not preloaded (before any migration runs in this process)
+c32_assert(!function_exists('log_security_event'), 'log.php not preloaded in test harness');
+$rolesLog = $defaultRoles;
+$rolesLog[] = [
+    'id' => 'custom-log',
+    'name' => 'Custom log',
+    'permissions' => ['collections' => ['view', 'edit', 'create', 'delete']],
+];
+c32_write_roles($rolesLog);
+$rootLog = $root . '/logs/security.log';
+$logBefore = is_file($rootLog) ? (string) file_get_contents($rootLog) : '';
+c32_bootstrap_plugins();
+c32_assert(birkly_plugin_role_permissions_run_legacy_migration_for_plugin('c3_legacy_fixture'), 'migration logs when log.php not preloaded');
+c32_assert(function_exists('log_security_event'), 'migration loads log.php');
+$logAfter = is_file($rootLog) ? (string) file_get_contents($rootLog) : '';
+c32_assert(str_contains($logAfter, 'plugin_role_permissions_legacy_migrated'), 'security log entry written on migration');
+c32_assert($logAfter !== $logBefore, 'security log grew after migration');
+@unlink($tmpdir . '/settings/plugin_role_permissions_migrations.json');
+@unlink($tmpdir . '/settings/plugin_role_permissions_review.json');
+@unlink($tmpdir . '/settings/roles.json');
+
+// (a) default roles without roles.json on disk — migration runs, builtin notice only, no roles file created
+@unlink($tmpdir . '/settings/roles.json');
 file_put_contents($tmpdir . '/users/' . md5('author@test.example') . '.json', json_encode([
     'email' => 'author@test.example',
     'password' => password_hash('x', PASSWORD_DEFAULT),
@@ -86,17 +110,17 @@ file_put_contents($tmpdir . '/users/' . md5('author@test.example') . '.json', js
 ], JSON_THROW_ON_ERROR));
 
 c32_bootstrap_plugins();
+c32_assert(!is_file($tmpdir . '/settings/roles.json'), 'scenario a starts without roles.json');
 c32_assert(birkly_plugin_role_permissions_run_legacy_migration_for_plugin('c3_legacy_fixture'), 'migration runs first time');
-$afterDefault = c32_read_roles();
-c32_assert(
-    json_encode($afterDefault) === json_encode($defaultRoles),
-    'builtin-only default roles file unchanged for explicit grants'
-);
+c32_assert(!is_file($tmpdir . '/settings/roles.json'), 'scenario a does not create roles.json when only builtin notice');
+c32_write_roles($defaultRoles);
 $review = birkly_plugin_role_permissions_read_review();
 c32_assert(!empty($review['plugins']['c3_legacy_fixture']), 'review snapshot stored');
 c32_assert(!empty($review['plugins']['c3_legacy_fixture']['builtin_lost']), 'author lost-access line when user exists');
 $notice = birkly_plugin_role_permissions_review_notice_for_admin();
 c32_assert($notice !== null && !empty($notice['builtin_lost']), 'notice includes builtin lost');
+$lostLine = birkly_plugin_role_permissions_review_builtin_lost_line($notice['builtin_lost'][0]);
+c32_assert(str_contains($lostLine, 'Author') && str_contains($lostLine, 'Legacy fixture'), 'builtin lost line built from lang data');
 c32_assert(checkPermission(['role' => 'author'], 'c3_legacy_fixture.view') === false, 'author effective false after migration');
 
 // second run idempotent
@@ -193,6 +217,12 @@ c32_assert(
     checkPermission(['role' => 'custom-with-content'], 'c3_legacy_fixture.publish'),
     'custom effective check publish'
 );
+$keptLine = birkly_plugin_role_permissions_review_custom_kept_line([
+    'role_name' => 'Custom content',
+    'caps' => ['c3_legacy_fixture.view', 'c3_legacy_fixture.edit'],
+]);
+c32_assert(str_contains($keptLine, 'View') && str_contains($keptLine, 'Edit'), 'custom kept line uses cap labels not ids');
+c32_assert(!str_contains($keptLine, 'c3_legacy_fixture.view'), 'custom kept line hides raw cap ids');
 
 // custom role created after migration
 @unlink($tmpdir . '/settings/plugin_role_permissions_migrations.json');
