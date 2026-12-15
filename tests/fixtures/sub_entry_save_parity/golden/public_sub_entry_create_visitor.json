@@ -1,0 +1,91 @@
+{
+    "sub_entry_id": "sesppublic000000000001",
+    "stored": {
+        "title": "Visitor note",
+        "body": "From portal",
+        "status": "draft",
+        "parent_collection": "esp_parent",
+        "parent_entry_id": "<sub_entry_id>",
+        "sub_collection": "esp_messages",
+        "id": "<sub_entry_id>",
+        "ancestry": [
+            {
+                "collection": "esp_parent",
+                "entry_id": "<sub_entry_id>"
+            },
+            {
+                "collection": "esp_messages",
+                "entry_id": "<sub_entry_id>"
+            }
+        ],
+        "created_at": "<timestamp>",
+        "updated_at": "<timestamp>"
+    },
+    "hooks": [
+        {
+            "name": "sub_entry_created",
+            "args": [
+                "sesppublic000000000001",
+                {
+                    "title": "Visitor note",
+                    "body": "From portal",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "esp_parent",
+                "espparent000000000001",
+                "esp_messages"
+            ]
+        }
+    ],
+    "enqueue": [
+        {
+            "event": "sub_entry_created",
+            "payload": {
+                "entry": {
+                    "title": "Visitor note",
+                    "body": "From portal",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "collection": "esp_parent",
+                "sub_collection": "esp_messages",
+                "parent_collection": "esp_parent",
+                "parent_entry_id": "<sub_entry_id>",
+                "is_sub_entry": true,
+                "origin_channel": "<origin_channel>"
+            }
+        }
+    ],
+    "result": true
+}

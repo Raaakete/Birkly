@@ -1,0 +1,195 @@
+{
+    "sub_entry_id": "sespowneredit000000001",
+    "stored": {
+        "title": "Edited by owner",
+        "owner": "esp-site-owner-99",
+        "status": "draft",
+        "parent_collection": "esp_parent",
+        "parent_entry_id": "<sub_entry_id>",
+        "sub_collection": "esp_messages",
+        "id": "<sub_entry_id>",
+        "ancestry": [
+            {
+                "collection": "esp_parent",
+                "entry_id": "<sub_entry_id>"
+            },
+            {
+                "collection": "esp_messages",
+                "entry_id": "<sub_entry_id>"
+            }
+        ],
+        "created_at": "<timestamp>",
+        "updated_at": "<timestamp>"
+    },
+    "hooks": [
+        {
+            "name": "sub_entry_created",
+            "args": [
+                "sespowneredit000000001",
+                {
+                    "title": "Editable",
+                    "owner": "esp-site-owner-99",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "esp_parent",
+                "espparent000000000001",
+                "esp_messages"
+            ]
+        },
+        {
+            "name": "sub_entry_updated",
+            "args": [
+                "sespowneredit000000001",
+                {
+                    "title": "Edited by owner",
+                    "owner": "esp-site-owner-99",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                {
+                    "title": "Editable",
+                    "owner": "esp-site-owner-99",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "esp_parent",
+                "espparent000000000001",
+                "esp_messages"
+            ]
+        }
+    ],
+    "enqueue": [
+        {
+            "event": "sub_entry_created",
+            "payload": {
+                "entry": {
+                    "title": "Editable",
+                    "owner": "esp-site-owner-99",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "collection": "esp_parent",
+                "sub_collection": "esp_messages",
+                "parent_collection": "esp_parent",
+                "parent_entry_id": "<sub_entry_id>",
+                "is_sub_entry": true,
+                "origin_channel": "<origin_channel>"
+            }
+        },
+        {
+            "event": "sub_entry_updated",
+            "payload": {
+                "entry": {
+                    "title": "Edited by owner",
+                    "owner": "esp-site-owner-99",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "collection": "esp_parent",
+                "sub_collection": "esp_messages",
+                "old_entry": {
+                    "title": "Editable",
+                    "owner": "esp-site-owner-99",
+                    "status": "draft",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_messages",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_parent",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_messages",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "parent_collection": "esp_parent",
+                "parent_entry_id": "<sub_entry_id>",
+                "is_sub_entry": true,
+                "origin_channel": "<origin_channel>"
+            }
+        }
+    ],
+    "result": true
+}

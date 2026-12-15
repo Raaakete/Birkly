@@ -1,0 +1,36 @@
+{
+    "slug": "esp_parent",
+    "id": "esp_parent",
+    "title": "ESP Parent",
+    "allow_public_read": true,
+    "sub_collections": [
+        {
+            "slug": "esp_messages",
+            "name": "Messages",
+            "entry_method": "public_api",
+            "auto_publish": false,
+            "fields": [
+                {"name": "title", "type": "text", "label": "Title", "required": true},
+                {"name": "body", "type": "textarea", "label": "Body"},
+                {"name": "owner", "type": "user", "label": "Owner", "ownership": true}
+            ]
+        },
+        {
+            "slug": "esp_threads",
+            "name": "Threads",
+            "fields": [
+                {"name": "title", "type": "text", "label": "Title"}
+            ],
+            "sub_collections": [
+                {
+                    "slug": "esp_replies",
+                    "name": "Replies",
+                    "parent_sub_collection": "esp_threads",
+                    "fields": [
+                        {"name": "body", "type": "text", "label": "Body"}
+                    ]
+                }
+            ]
+        }
+    ]
+}

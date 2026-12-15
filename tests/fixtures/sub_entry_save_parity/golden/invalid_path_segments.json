@@ -1,0 +1,69 @@
+{
+    "exception": "Invalid parent_collection",
+    "hooks": [
+        {
+            "name": "sub_entry_created",
+            "args": [
+                "sespreply000000000001",
+                {
+                    "body": "Nested reply",
+                    "title": "sespreply000000000001",
+                    "status": "published",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_replies",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_threads",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_replies",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "esp_parent",
+                "espparent000000000001",
+                "esp_replies"
+            ]
+        }
+    ],
+    "enqueue": [
+        {
+            "event": "sub_entry_created",
+            "payload": {
+                "entry": {
+                    "body": "Nested reply",
+                    "title": "sespreply000000000001",
+                    "status": "published",
+                    "parent_collection": "esp_parent",
+                    "parent_entry_id": "<sub_entry_id>",
+                    "sub_collection": "esp_replies",
+                    "id": "<sub_entry_id>",
+                    "ancestry": [
+                        {
+                            "collection": "esp_threads",
+                            "entry_id": "<sub_entry_id>"
+                        },
+                        {
+                            "collection": "esp_replies",
+                            "entry_id": "<sub_entry_id>"
+                        }
+                    ],
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                },
+                "collection": "esp_parent",
+                "sub_collection": "esp_replies",
+                "parent_collection": "esp_parent",
+                "parent_entry_id": "<sub_entry_id>",
+                "is_sub_entry": true,
+                "origin_channel": "<origin_channel>"
+            }
+        }
+    ]
+}
