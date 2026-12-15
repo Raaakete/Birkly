@@ -309,10 +309,10 @@ function executeAiAction($approval) {
             
         case 'create_entry':
             error_log("executeAiAction: Calling executeCreateEntry with actionData: " . json_encode($actionData));
-            return executeCreateEntry($actionData, $aiUser, $originalUserId);
+            return executeCreateEntry($actionData, $aiUser, $originalUserId, (string) ($approval['id'] ?? ''));
             
         case 'update_entry':
-            return executeUpdateEntry($actionData, $aiUser, $originalUserId);
+            return executeUpdateEntry($actionData, $aiUser, $originalUserId, (string) ($approval['id'] ?? ''));
             
         case 'delete_entry':
             return executeDeleteEntry($actionData, $aiUser, $originalUserId);
@@ -561,7 +561,8 @@ function birkly_ai_after_entry_delete(array $entry, string $collectionSlug): voi
     }
 }
 
-function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null) {
+function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null, $approvalId = '')
+{
     error_log("executeCreateEntry: FUNCTION CALLED");
     error_log("executeCreateEntry: Received action data: " . json_encode($actionData));
     error_log("executeCreateEntry: Action data type: " . gettype($actionData));
@@ -655,88 +656,46 @@ function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null)
         
         error_log("executeCreateEntry: Resolved collection dir: " . $collection);
         
-        $collectionPath = birkly_ai_content_collections_dir() . '/' . $collection;
-        
-        // Generate entry ID
         $entryId = bin2hex(random_bytes(8));
-        $entryFile = $collectionPath . '/entries/' . $entryId . '.json';
-        
-        // Ensure entries directory exists
-        $entriesDir = dirname($entryFile);
-        if (!is_dir($entriesDir)) {
-            if (!mkdir($entriesDir, 0755, true)) {
-                error_log("executeCreateEntry: Failed to create entries directory: " . $entriesDir);
-                return ['success' => false, 'message' => 'Failed to create entries directory'];
-            }
-        }
-        
-        // Auto-fill title with entry ID if not provided
-        if (empty(trim($entryData['title'] ?? ''))) {
-            $entryData['title'] = $entryId;
-        }
-
-        require_once __DIR__ . '/../core/entry_slug.php';
-        $title = trim((string) ($entryData['title'] ?? ''));
-        $resolvedSlug = birkly_resolve_entry_slug('create', $entryData, null, $title, $entryId);
-        if ($resolvedSlug !== '') {
-            $entryData['slug'] = $resolvedSlug;
-        } elseif (!empty($entryData['slug'])) {
-            $entryData['slug'] = birkly_normalize_slug((string) $entryData['slug']);
-        }
-        
-        // Use AI user ID or original user ID for attribution
         $createdBy = $aiUser['id'] ?? $originalUserId ?? 'ai';
-        
-        $entry = array_merge([
+        $payload = array_merge([
             'id' => $entryId,
             'created_at' => date('c'),
             'created_by' => $createdBy,
             'status' => 'unpublished',
         ], $entryData);
-
-        require_once __DIR__ . '/../core/entry_multilang.php';
-        $multilanguageLanguages = birkly_entry_collection_multilanguage_languages($collection);
-        if ($multilanguageLanguages !== []) {
-            require_once __DIR__ . '/../core/entry_storage.php';
-            $schema = birkly_entry_read_schema($collection);
-            $fields = is_array($schema['fields'] ?? null) ? $schema['fields'] : [];
-            $entry = birkly_entry_apply_multilang_fields(
-                $entry,
-                $entryData,
-                $fields,
-                $multilanguageLanguages,
-                null,
-                $entryId
-            );
+        if (empty(trim((string) ($payload['title'] ?? '')))) {
+            $payload['title'] = $entryId;
         }
-        
-        require_once __DIR__ . '/../core/entry_storage.php';
-        error_log("executeCreateEntry: Attempting to write entry: " . $entryId);
+
+        require_once __DIR__ . '/../core/entry_save.php';
+        $actor = is_array($aiUser) ? $aiUser : [];
         $writeStarted = microtime(true);
-        $result = birkly_entry_write_record($collection, $entryId, $entry);
-        error_log('executeCreateEntry: write_record total dt='
-            . (int) round((microtime(true) - $writeStarted) * 1000) . 'ms ok=' . ($result ? '1' : '0'));
-        
-        if ($result) {
-            error_log("executeCreateEntry: Successfully created entry: " . $entryId);
-            $hookStarted = microtime(true);
-            birkly_ai_ensure_plugins_loaded();
-            if (function_exists('do_action')) {
-                do_action('after_entry_save', $entry, $collection, null);
+        $saveResult = birkly_entry_save($collection, $payload, $actor, [
+            'on_slug_conflict' => 'suffix',
+            'origin' => ['type' => 'ai_approval', 'approval_id' => $approvalId],
+        ]);
+        error_log('executeCreateEntry: entry_save total dt='
+            . (int) round((microtime(true) - $writeStarted) * 1000) . 'ms status=' . ($saveResult['status'] ?? ''));
+
+        if (($saveResult['status'] ?? '') === 'ok') {
+            require_once __DIR__ . '/../core/entry_storage.php';
+            $entry = birkly_entry_read_record($collection, $entryId);
+            if (!is_array($entry)) {
+                $entry = $payload;
             }
-            error_log('executeCreateEntry: plugin hooks dt='
-                . (int) round((microtime(true) - $hookStarted) * 1000) . 'ms');
+            error_log("executeCreateEntry: Successfully created entry: " . $entryId);
             require_once __DIR__ . '/../core/fieldtype_presentation.php';
             $entryForResponse = birkly_ai_prepare_entry_for_read_response($entry, $collection, $contentStorage);
 
             return ['success' => true, 'data' => ['entry_id' => $entryId, 'entry' => $entryForResponse]];
-        } else {
-            error_log("executeCreateEntry: Failed to write entry file for collection: " . $collection);
-            return [
-                'success' => false,
-                'message' => 'Failed to write entry file (storage lock timeout, I/O error, or database unreachable). Check server logs.',
-            ];
         }
+
+        error_log("executeCreateEntry: entry_save failed: " . ($saveResult['message'] ?? ''));
+        return [
+            'success' => false,
+            'message' => (string) ($saveResult['message'] ?? 'Failed to write entry file (storage lock timeout, I/O error, or database unreachable). Check server logs.'),
+        ];
     } catch (Throwable $e) {
         error_log("executeCreateEntry Throwable: " . $e->getMessage());
         error_log("Stack trace: " . $e->getTraceAsString());
@@ -745,7 +704,8 @@ function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null)
 }
 
 // Execute update entry
-function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null) {
+function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null, $approvalId = '')
+{
     error_log("executeUpdateEntry: FUNCTION CALLED");
     error_log("executeUpdateEntry: Received action data: " . json_encode($actionData));
     
@@ -855,46 +815,43 @@ function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null)
         return ['success' => false, 'message' => 'Entry not found'];
     }
     
-    // Use AI user ID or original user ID for attribution
     $updatedBy = $aiUser['id'] ?? $originalUserId ?? 'ai';
-    $oldEntry = $entry;
-
-    require_once __DIR__ . '/../core/entries_find_replace.php';
-    birkly_entries_write_version_before_save($collection, $entryId, $entry, (string) ($aiUser['id'] ?? $updatedBy));
-
     require_once __DIR__ . '/ai_helpers.php';
     try {
         $entry = birkly_ai_apply_entry_field_updates($entry, $updateData, $collection, $entryId);
     } catch (InvalidArgumentException $e) {
         return ['success' => false, 'message' => $e->getMessage()];
     }
-    $entry['version'] = (int) ($entry['version'] ?? 1) + 1;
     $entry['updated_at'] = date('c');
     $entry['updated_by'] = $updatedBy;
-    
-    // Ensure we have the correct file path
-    if (!$entryFile) {
-        $entryFile = 'collections/' . $collection . '/entries/' . $entryId . '.json';
-    }
-    
-    require_once __DIR__ . '/../core/private_file_entry_guard.php';
-    require_once __DIR__ . '/../core/entry_storage.php';
-    $guardActor = is_array($aiUser) ? $aiUser : null;
-    birkly_private_file_entry_enforce_write_guard($collection, $entryId, $entry, $guardActor);
-    error_log("executeUpdateEntry: Updating entry via write_record: " . $collection . '/' . $entryId);
-    $result = birkly_entry_write_record($collection, $entryId, $entry);
-    
-    if ($result) {
+
+    require_once __DIR__ . '/../core/entry_save.php';
+    $actor = is_array($aiUser) ? $aiUser : [];
+    error_log("executeUpdateEntry: Updating entry via entry_save: " . $collection . '/' . $entryId);
+    $saveResult = birkly_entry_save($collection, $entry, $actor, [
+        'entry_id' => $entryId,
+        'origin' => ['type' => 'ai_approval', 'approval_id' => $approvalId],
+    ]);
+
+    if (($saveResult['status'] ?? '') === 'ok') {
+        require_once __DIR__ . '/../core/cache.php';
+        $cache = new Cache();
+        $cache->invalidateCollection($collection);
+        require_once __DIR__ . '/../core/project_ssr.php';
+        if (function_exists('birkly_project_ssr_invalidate_all')) {
+            birkly_project_ssr_invalidate_all();
+        }
+        require_once __DIR__ . '/../core/entry_storage.php';
+        $entry = birkly_entry_read_record($collection, $entryId) ?? $entry;
         error_log("executeUpdateEntry: Successfully updated entry");
-        birkly_ai_after_entry_write($entry, $collection, $oldEntry);
         require_once __DIR__ . '/../core/fieldtype_presentation.php';
         $entryForResponse = birkly_ai_prepare_entry_for_read_response($entry, $collection, $contentStorage);
 
         return ['success' => true, 'data' => ['entry_id' => $entryId, 'entry' => $entryForResponse]];
-    } else {
-        error_log("executeUpdateEntry: Failed to write entry file");
-        return ['success' => false, 'message' => 'Failed to update entry'];
     }
+
+    error_log("executeUpdateEntry: entry_save failed");
+    return ['success' => false, 'message' => (string) ($saveResult['message'] ?? 'Failed to update entry')];
 }
 
 // Execute delete entry

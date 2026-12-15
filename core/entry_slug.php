@@ -315,6 +315,10 @@ function birkly_validate_content_entry_id(string $entryId): bool
         return false;
     }
 
+    if (substr($entryId, -1) === '.') {
+        return false;
+    }
+
     if (strpos($entryId, '..') !== false
         || strpos($entryId, '/') !== false
         || strpos($entryId, '\\') !== false) {

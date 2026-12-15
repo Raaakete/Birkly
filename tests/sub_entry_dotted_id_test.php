@@ -28,7 +28,7 @@ if (!birkly_validate_content_entry_id($dotted)) {
     sedi_ok('validator accepts dotted sub-entry id');
 }
 
-foreach (['.leadingdot', 'foo..bar', '../x', 'a/b', 'a\\b'] as $bad) {
+foreach (['.leadingdot', 'trailingdot.', 'foo..bar', '../x', 'a/b', 'a\\b'] as $bad) {
     if (birkly_validate_content_entry_id($bad)) {
         sedi_fail('validator must reject ' . $bad);
     }
