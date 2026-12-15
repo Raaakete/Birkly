@@ -653,6 +653,10 @@ function load_plugins($plugins_dir = null) {
         require_once __DIR__ . '/plugin_role_permissions.php';
         birkly_plugin_role_permissions_reset_cache();
     }
+    if (empty($GLOBALS['birkly_skip_plugin_role_legacy_migrations'])) {
+        require_once __DIR__ . '/plugin_role_permissions_legacy.php';
+        birkly_plugin_role_permissions_maybe_run_legacy_migrations();
+    }
 
     if (function_exists('birkly_register_plugin_i18n_from_manifests')) {
         birkly_register_plugin_i18n_from_manifests();
