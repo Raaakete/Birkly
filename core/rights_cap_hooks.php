@@ -66,6 +66,126 @@ function birkly_rights_cap_role_hook_slice(?array $role): ?array
 }
 
 /**
+ * @param mixed $value
+ * @return mixed
+ */
+function birkly_rights_cap_sort_structure(mixed $value): mixed
+{
+    if (!is_array($value)) {
+        return $value;
+    }
+    if ($value === []) {
+        return [];
+    }
+    if (array_is_list($value)) {
+        $items = [];
+        foreach ($value as $item) {
+            $items[] = birkly_rights_cap_sort_structure($item);
+        }
+        sort($items);
+
+        return $items;
+    }
+    $sorted = [];
+    ksort($value);
+    foreach ($value as $key => $item) {
+        $sorted[$key] = birkly_rights_cap_sort_structure($item);
+    }
+
+    return $sorted;
+}
+
+/**
+ * @param mixed $permissions
+ * @return array<string, mixed>
+ */
+function birkly_rights_cap_normalize_role_permissions(mixed $permissions): array
+{
+    if (!is_array($permissions)) {
+        return [];
+    }
+
+    $normalized = birkly_rights_cap_sort_structure($permissions);
+
+    return is_array($normalized) ? $normalized : [];
+}
+
+/**
+ * @param mixed $access
+ * @return array<string, mixed>
+ */
+function birkly_rights_cap_normalize_role_plugin_access(mixed $access): array
+{
+    if (!is_array($access) || $access === []) {
+        return ['mode' => 'all'];
+    }
+    $mode = (string) ($access['mode'] ?? 'all');
+    if ($mode === 'only') {
+        $allow = array_values(array_unique(array_map(
+            'strval',
+            is_array($access['allow'] ?? null) ? $access['allow'] : []
+        )));
+        sort($allow);
+
+        return ['mode' => 'only', 'allow' => $allow];
+    }
+    $deny = array_values(array_unique(array_map(
+        'strval',
+        is_array($access['deny'] ?? null) ? $access['deny'] : []
+    )));
+    sort($deny);
+    if ($deny === []) {
+        return ['mode' => 'all'];
+    }
+
+    return ['mode' => 'all_except', 'deny' => $deny];
+}
+
+/**
+ * @param mixed $permissions
+ * @return array<string, array<string, bool>>
+ */
+function birkly_rights_cap_normalize_role_plugin_role_permissions(mixed $permissions): array
+{
+    if (!is_array($permissions) || $permissions === []) {
+        return [];
+    }
+    $out = [];
+    ksort($permissions);
+    foreach ($permissions as $pluginId => $caps) {
+        if (!is_array($caps)) {
+            continue;
+        }
+        $pluginId = (string) $pluginId;
+        ksort($caps);
+        foreach ($caps as $capId => $granted) {
+            $out[$pluginId][(string) $capId] = (bool) $granted;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Compare hook-relevant role fields using effective defaults (missing plugin_access = all, etc.).
+ *
+ * @param array<string, mixed> $slice
+ * @return array<string, mixed>
+ */
+function birkly_rights_cap_normalize_role_hook_slice(array $slice): array
+{
+    return [
+        'id' => (string) ($slice['id'] ?? ''),
+        'name' => (string) ($slice['name'] ?? ''),
+        'permissions' => birkly_rights_cap_normalize_role_permissions($slice['permissions'] ?? []),
+        'plugin_access' => birkly_rights_cap_normalize_role_plugin_access($slice['plugin_access'] ?? null),
+        'plugin_role_permissions' => birkly_rights_cap_normalize_role_plugin_role_permissions(
+            $slice['plugin_role_permissions'] ?? null
+        ),
+    ];
+}
+
+/**
  * @param array<string, mixed>|null $before
  * @param array<string, mixed>|null $after
  */
@@ -74,8 +194,10 @@ function birkly_rights_cap_role_hook_payload_changed(?array $before, ?array $aft
     if ($before === null && $after === null) {
         return false;
     }
+    $normalizedBefore = $before !== null ? birkly_rights_cap_normalize_role_hook_slice($before) : null;
+    $normalizedAfter = $after !== null ? birkly_rights_cap_normalize_role_hook_slice($after) : null;
 
-    return json_encode($before) !== json_encode($after);
+    return json_encode($normalizedBefore) !== json_encode($normalizedAfter);
 }
 
 /**
@@ -266,6 +388,14 @@ function birkly_rights_cap_after_role_saved(
     ?array $afterRole,
     array $context
 ): void {
+    if ($afterRole === null) {
+        if ($beforeRole === null) {
+            return;
+        }
+    } elseif ($beforeRole === null) {
+        return;
+    }
+
     $beforeSlice = birkly_rights_cap_role_hook_slice($beforeRole);
     $afterSlice = birkly_rights_cap_role_hook_slice($afterRole);
 
@@ -349,11 +479,8 @@ function birkly_user_permission_check(string $userId, array $permissionIds): arr
         require_once dirname(__DIR__) . '/api/auth.php';
     }
 
-    $principal = [
-        'id' => $userId,
-        'role' => (string) ($user['role'] ?? ''),
-        'email' => (string) ($user['email'] ?? ''),
-    ];
+    $principal = $user;
+    unset($principal['password'], $principal['password_hash']);
 
     foreach ($permissionIds as $permId) {
         $permId = (string) $permId;

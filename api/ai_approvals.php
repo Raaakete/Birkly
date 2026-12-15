@@ -1482,10 +1482,6 @@ function executeUpdateUser($actionData, $aiUser = null, $originalUserId = null) 
         return ['success' => false, 'message' => 'User not found'];
     }
 
-    if (!birkly_is_human_user_record($user)) {
-        return ['success' => false, 'message' => 'User not found'];
-    }
-
     $userBefore = $user;
     $userId = (string) ($user['id'] ?? preg_replace('/\.json$/', '', $userFile));
     
@@ -1521,14 +1517,12 @@ function executeDeleteUser($actionData, $aiUser = null, $originalUserId = null) 
         return ['success' => false, 'message' => 'Cannot delete your own user account'];
     }
     
-    if (!birkly_is_human_user_id($userId)) {
-        return ['success' => false, 'message' => 'User not found'];
-    }
     $userFile = $userId . '.json';
     $userBefore = $usersStorage->read($userFile);
-    if (!is_array($userBefore) || !birkly_is_human_user_record($userBefore)) {
+    if (!is_array($userBefore)) {
         return ['success' => false, 'message' => 'User not found'];
     }
+    $userId = (string) ($userBefore['id'] ?? preg_replace('/\.json$/', '', $userFile));
     $result = birkly_human_user_remove(
         $usersStorage,
         $userId,
@@ -1593,10 +1587,6 @@ function executeUpdateRole($actionData, $aiUser = null, $originalUserId = null) 
             if (isset($actionData['name'])) $role['name'] = $actionData['name'];
             if (isset($actionData['description'])) $role['description'] = $actionData['description'];
             if (isset($actionData['permissions'])) $role['permissions'] = $actionData['permissions'];
-            if (isset($actionData['plugin_access'])) $role['plugin_access'] = $actionData['plugin_access'];
-            if (isset($actionData['plugin_role_permissions'])) {
-                $role['plugin_role_permissions'] = $actionData['plugin_role_permissions'];
-            }
             $roleFound = true;
             break;
         }

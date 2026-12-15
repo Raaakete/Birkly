@@ -179,6 +179,33 @@ $afterName['description'] = 'still custom';
 birkly_rights_cap_after_role_saved('custom-c33', $after, $afterName, $c33ContextAdmin);
 c33_assert($events === [], 'role non-permission change silent');
 
+// Live-like roles: UI-shaped no-op save (missing plugin_access vs explicit mode all)
+foreach (birkly_default_roles() as $defaultRole) {
+    $events = [];
+    $existing = $defaultRole;
+    $incoming = $existing;
+    $incoming['plugin_access'] = ['mode' => 'all'];
+    $sanitized = birkly_sanitize_role_for_save($incoming, $existing);
+    birkly_rights_cap_after_role_saved(
+        (string) $existing['id'],
+        $existing,
+        $sanitized,
+        $c33ContextAdmin
+    );
+    c33_assert($events === [], 'no-op save for default role ' . ($existing['id'] ?? ''));
+}
+
+// Unknown role id update must not fire (before null)
+$events = [];
+$ghostAfter = [
+    'id' => 'does-not-exist',
+    'name' => 'Ghost',
+    'permissions' => ['collections' => ['view']],
+    'plugin_access' => ['mode' => 'all'],
+];
+birkly_rights_cap_after_role_saved('does-not-exist', null, $ghostAfter, $c33ContextAdmin);
+c33_assert($events === [], 'update missing role does not fire hook');
+
 // Role delete
 $events = [];
 birkly_rights_cap_after_role_saved('custom-c33', $after, null, $c33ContextAdmin);
@@ -242,6 +269,19 @@ c33_assert(!isset($check['_user_missing']), 'helper existing user');
 $missing = birkly_user_permission_check('not-a-user', ['read']);
 c33_assert($missing['_user_missing'] === true && $missing['read'] === false, 'helper missing user');
 
+$userPermId = md5('directperm@test.example');
+file_put_contents($tmpdir . '/users/' . $userPermId . '.json', json_encode([
+    'id' => $userPermId,
+    'email' => 'directperm@test.example',
+    'name' => 'Direct perm',
+    'role' => 'viewer',
+    'permissions' => ['manage_content'],
+    'password' => password_hash('x', PASSWORD_DEFAULT),
+], JSON_THROW_ON_ERROR));
+$direct = birkly_user_permission_check($userPermId, ['manage_content', 'manage_users']);
+c33_assert($direct['manage_content'] === true, 'helper user-level permission grant');
+c33_assert($direct['manage_users'] === false, 'helper user-level does not grant unrelated');
+
 // MCP + ai_approval channel wiring via handlers
 $events = [];
 $GLOBALS['birkly_hooks'] = [];
@@ -299,5 +339,22 @@ file_put_contents($tmpdir . '/users/' . $approvalUser . '.json', json_encode([
 $exec = executeUpdateUser(['id' => $approvalUser, 'role' => 'author'], null, null);
 c33_assert(($exec['success'] ?? false) === true, 'ai approval update user');
 c33_assert(count($events) === 1 && $events[0][3]['channel'] === 'ai_approval', 'ai approval channel');
+
+// AI agent records: approvals still mutate; hooks stay silent
+$events = [];
+$GLOBALS['birkly_hooks'] = [];
+register_hook('birkly_user_role_changed', static function (...$args) use (&$events): void {
+    $events[] = $args;
+});
+register_hook('birkly_user_deleted', static function (...$args) use (&$events): void {
+    $events[] = $args;
+});
+$agentUpdate = executeUpdateUser(['id' => 'ai_deadbeef', 'name' => 'Renamed bot'], null, null);
+c33_assert(($agentUpdate['success'] ?? false) === true, 'ai approval updates agent user');
+c33_assert($events === [], 'ai approval agent update fires no hook');
+$agentDelete = executeDeleteUser(['id' => 'ai_deadbeef'], null, null);
+c33_assert(($agentDelete['success'] ?? false) === true, 'ai approval deletes agent user');
+c33_assert($events === [], 'ai approval agent delete fires no hook');
+c33_assert($storage->read('ai_deadbeef.json') === null, 'agent file removed');
 
 echo "rights_cap_hooks_test: PASS\n";
