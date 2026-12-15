@@ -1,0 +1,29 @@
+{
+  "name": "C3 role permissions fixture",
+  "version": "0.0.1",
+  "description": "Test-only plugin for C3-1 role_permissions",
+  "role_permissions": [
+    {
+      "id": "c3_fixture.view",
+      "label": "View fixture",
+      "description": "Can view fixture resources",
+      "defaults": {
+        "admin": true,
+        "editor": true,
+        "author": false,
+        "viewer": false
+      }
+    },
+    {
+      "id": "c3_fixture.edit",
+      "label": "Edit fixture",
+      "description": "Can edit fixture resources",
+      "defaults": {
+        "admin": true,
+        "editor": true,
+        "author": false,
+        "viewer": false
+      }
+    }
+  ]
+}

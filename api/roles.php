@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../core/admin.php';
 require_once __DIR__ . '/../core/csrf.php';
 require_once __DIR__ . '/../core/roles.php';
+require_once __DIR__ . '/../core/plugin_role_permissions.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/log.php';
@@ -46,6 +47,16 @@ if ($action === 'list_role_plugins') {
     exit;
 }
 
+if ($action === 'list_role_plugin_permissions') {
+    requireAuthRole('manage_users');
+    if (!function_exists('get_all_plugins')) {
+        require_once __DIR__ . '/../core/plugins.php';
+    }
+    $catalog = birkly_active_plugins_role_permissions_catalog();
+    echo json_encode(['status' => 'ok', 'plugins' => $catalog]);
+    exit;
+}
+
 if ($action === 'get_role') {
     requireAuthRole('manage_users');
     $id = $_REQUEST['id'] ?? '';
@@ -69,7 +80,9 @@ if ($action === 'create_role') {
         exit;
     }
     $roles = $storage->read($rolesFile) ?: [];
-    $roles[] = $input['role'];
+    $role = is_array($input['role'] ?? null) ? $input['role'] : [];
+    $role = birkly_sanitize_role_for_save($role, null);
+    $roles[] = $role;
     $storage->write($rolesFile, $roles);
     $roleId = (string) ($input['role']['id'] ?? '');
     log_security_event('role_created', [
@@ -89,9 +102,19 @@ if ($action === 'update_role') {
         exit;
     }
     $roles = $storage->read($rolesFile) ?: [];
+    $incoming = is_array($input['role'] ?? null) ? $input['role'] : [];
+    $roleId = (string) ($incoming['id'] ?? '');
+    $existingRole = null;
+    foreach ($roles as $role) {
+        if (($role['id'] ?? '') === $roleId) {
+            $existingRole = $role;
+            break;
+        }
+    }
+    $incoming = birkly_sanitize_role_for_save($incoming, is_array($existingRole) ? $existingRole : null);
     foreach ($roles as &$role) {
-        if ($role['id'] === $input['role']['id']) {
-            $role = $input['role'];
+        if ($role['id'] === $roleId) {
+            $role = $incoming;
             break;
         }
     }

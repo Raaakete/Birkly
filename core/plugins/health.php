@@ -63,6 +63,13 @@ function birkly_plugin_health_check(string $pluginId): array
         $warnings[] = (string) $warning;
     }
 
+    if (!function_exists('birkly_plugin_role_permission_manifest_warning_strings')) {
+        require_once __DIR__ . '/../plugin_role_permissions.php';
+    }
+    foreach (birkly_plugin_role_permission_manifest_warning_strings($pluginId) as $warning) {
+        $warnings[] = (string) $warning;
+    }
+
     $declaredNames = get_plugin_declared_capability_names($pluginId);
     $declaredRaw = get_plugin_declared_capabilities($pluginId);
     $granted = get_plugin_granted_capabilities($pluginId);

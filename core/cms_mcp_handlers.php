@@ -611,6 +611,7 @@ function cms_mcp_handler_roles(string $subAction, array $input, array $aiUser): 
 {
     cms_mcp_bootstrap_session($aiUser);
     require_once dirname(__DIR__) . '/core/roles.php';
+    require_once dirname(__DIR__) . '/core/plugin_role_permissions.php';
     require_once dirname(__DIR__) . '/api/storage.php';
 
     $storage = new Storage(dirname(__DIR__) . '/settings');
@@ -651,6 +652,7 @@ function cms_mcp_handler_roles(string $subAction, array $input, array $aiUser): 
             if (!is_array($roles) || $roles === []) {
                 $roles = birkly_ensure_default_roles();
             }
+            $role = birkly_sanitize_role_for_save($role, null);
             $roles[] = $role;
             $storage->write($rolesFile, $roles);
             return cms_mcp_ok(['role' => $role]);
@@ -667,7 +669,8 @@ function cms_mcp_handler_roles(string $subAction, array $input, array $aiUser): 
             $found = false;
             foreach ($roles as &$existing) {
                 if (($existing['id'] ?? '') === $roleId) {
-                    $existing = $role;
+                    $existing = birkly_sanitize_role_for_save($role, $existing);
+                    $role = $existing;
                     $found = true;
                     break;
                 }

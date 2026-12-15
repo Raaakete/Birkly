@@ -118,6 +118,9 @@ php tests/secret_key_rotation_test.php
 php tests/onboarding_mutation_guard_test.php
 php tests/onboarding_progress_sanitize_test.php
 
+echo "==> Plugin role permissions (C3-1)"
+php tests/plugin_role_permissions_test.php
+
 echo "==> Built-in server private path base detection"
 php tests/birkly_paths_builtin_base_test.php
 php tests/private_tree_http_test.php

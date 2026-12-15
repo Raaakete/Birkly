@@ -150,11 +150,6 @@ function birkly_entry_save_sanitize_patch_payload(array $patchPayload, array $fi
 }
 
 /**
- * @param array<string, mixed> $patchPayload
- * @param list<string> $languageCodes
- * @return array<string, true> map of field names to validate (lang blocks expand to per-lang field keys)
- */
-/**
  * @param array<string, mixed> $patchPayload sanitized/folded patch
  * @param array<string, mixed> $patchPayloadRaw client patch before sanitize
  * @param list<string> $languageCodes
