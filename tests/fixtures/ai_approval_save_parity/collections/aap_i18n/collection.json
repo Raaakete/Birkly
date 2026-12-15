@@ -1,0 +1,9 @@
+{
+    "slug": "aap_i18n",
+    "id": "aap_i18n",
+    "title": "I18n blog",
+    "multilanguage": {
+        "enabled": true,
+        "languages": ["en", "de"]
+    }
+}

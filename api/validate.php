@@ -195,20 +195,11 @@ function validate_path_within_base($filePath, $baseDir) {
  * @param string $identifier Collection slug or entry ID
  * @return string|false Sanitized identifier or false if invalid
  */
-function sanitize_identifier($identifier) {
-    if (!is_string($identifier)) {
-        return false;
-    }
-    
-    // Remove any dangerous characters
-    $identifier = preg_replace('/[^a-zA-Z0-9_-]/', '', $identifier);
-    
-    // Must not be empty
-    if (empty($identifier)) {
-        return false;
-    }
-    
-    return $identifier;
+require_once dirname(__DIR__) . '/core/entry_request_identifiers.php';
+
+function sanitize_identifier($identifier)
+{
+    return birkly_sanitize_content_identifier($identifier);
 }
 
 /**

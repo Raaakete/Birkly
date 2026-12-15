@@ -1,46 +1,115 @@
 {
-    "result_success": true,
-    "stored": {
-        "id": "aapentry0000000001",
-        "title": "Seed post edited",
-        "body": "Updated by approval",
-        "slug": "seed-post",
-        "status": "unpublished",
-        "version": 2,
-        "created_at": "<timestamp>",
-        "updated_at": "<timestamp>",
-        "updated_by": "ai-bot-01"
-    },
+    "birkly_entry_saved": [
+        {
+            "collection": "aap_blog",
+            "entry": {
+                "body": "Updated by approval",
+                "created_at": "<timestamp>",
+                "id": "aapentry0000000001",
+                "slug": "seed-post",
+                "status": "unpublished",
+                "title": "Seed post edited",
+                "updated_at": "<timestamp>",
+                "updated_by": "ai-bot-01",
+                "version": 2
+            },
+            "is_new": false,
+            "new_status": "unpublished",
+            "old_entry": {
+                "body": "Original body",
+                "created_at": "<timestamp>",
+                "id": "aapentry0000000001",
+                "slug": "seed-post",
+                "status": "unpublished",
+                "title": "Seed post",
+                "updated_at": "<timestamp>",
+                "version": 1
+            },
+            "old_status": "unpublished",
+            "origin_channel": "admin",
+            "status_changed": false
+        }
+    ],
     "hooks": [
         {
-            "name": "after_entry_save",
             "args": [
                 {
-                    "id": "aapentry0000000001",
-                    "title": "Seed post edited",
                     "body": "Updated by approval",
+                    "created_at": "<timestamp>",
+                    "id": "aapentry0000000001",
                     "slug": "seed-post",
                     "status": "unpublished",
-                    "version": 2,
-                    "created_at": "<timestamp>",
+                    "title": "Seed post edited",
                     "updated_at": "<timestamp>",
-                    "updated_by": "ai-bot-01"
+                    "updated_by": "ai-bot-01",
+                    "version": 2
+                },
+                "aap_blog"
+            ],
+            "name": "before_entry_save_filter"
+        },
+        {
+            "args": [
+                {
+                    "body": "Updated by approval",
+                    "created_at": "<timestamp>",
+                    "id": "aapentry0000000001",
+                    "slug": "seed-post",
+                    "status": "unpublished",
+                    "title": "Seed post edited",
+                    "updated_at": "<timestamp>",
+                    "updated_by": "ai-bot-01",
+                    "version": 2
                 },
                 "aap_blog",
                 {
-                    "id": "aapentry0000000001",
-                    "title": "Seed post",
                     "body": "Original body",
+                    "created_at": "<timestamp>",
+                    "id": "aapentry0000000001",
                     "slug": "seed-post",
                     "status": "unpublished",
-                    "version": 1,
-                    "created_at": "<timestamp>",
-                    "updated_at": "<timestamp>"
+                    "title": "Seed post",
+                    "updated_at": "<timestamp>",
+                    "version": 1
                 }
-            ]
+            ],
+            "name": "after_entry_save"
         }
     ],
+    "result_success": true,
+    "stored": {
+        "body": "Updated by approval",
+        "created_at": "<timestamp>",
+        "id": "aapentry0000000001",
+        "slug": "seed-post",
+        "status": "unpublished",
+        "title": "Seed post edited",
+        "updated_at": "<timestamp>",
+        "updated_by": "ai-bot-01",
+        "version": 2
+    },
     "version_files": [
         "v1.json"
+    ],
+    "webhooks": [
+        {
+            "data": {
+                "action": "update",
+                "collection": "aap_blog",
+                "entry": {
+                    "body": "Updated by approval",
+                    "created_at": "<timestamp>",
+                    "id": "aapentry0000000001",
+                    "slug": "seed-post",
+                    "status": "unpublished",
+                    "title": "Seed post edited",
+                    "updated_at": "<timestamp>",
+                    "updated_by": "ai-bot-01",
+                    "version": 2
+                },
+                "entry_id": "aapentry0000000001"
+            },
+            "event": "entry.updated"
+        }
     ]
 }

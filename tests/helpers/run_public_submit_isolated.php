@@ -62,6 +62,21 @@ foreach (['HTTP_ORIGIN', 'HTTP_REFERER', 'HTTP_USER_AGENT'] as $k) {
     }
 }
 
+if ($obsLog !== '') {
+    register_shutdown_function(static function () use ($obsLog): void {
+        $status = (int) http_response_code();
+        if ($status < 100) {
+            $status = 200;
+        }
+        $state = json_decode((string) @file_get_contents($obsLog), true);
+        if (!is_array($state)) {
+            $state = ['hooks' => [], 'birkly_entry_saved' => [], 'enqueue' => [], 'webhooks' => [], 'http_status' => $status];
+        }
+        $state['http_status'] = $status;
+        file_put_contents($obsLog, json_encode($state));
+    });
+}
+
 ob_start();
 require 'public_submit.php';
 $body = ob_get_clean();

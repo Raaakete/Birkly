@@ -1,0 +1,7 @@
+{
+    "fields": [
+        {"name": "title", "type": "text", "label": "Title", "required": true},
+        {"name": "excerpt", "type": "textarea", "label": "Excerpt"},
+        {"name": "content", "type": "textarea", "label": "Content", "required": true}
+    ]
+}

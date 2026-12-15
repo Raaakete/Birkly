@@ -1,31 +1,118 @@
 {
-    "result_success": true,
-    "stored": {
-        "id": "<entry_id>",
-        "created_at": "<timestamp>",
-        "created_by": "ai-bot-01",
-        "status": "unpublished",
-        "title": "AI draft",
-        "body": "Created by approval",
-        "slug": "ai-draft"
-    },
+    "birkly_entry_saved": [
+        {
+            "collection": "aap_blog",
+            "entry": {
+                "body": "Created by approval",
+                "created_at": "<timestamp>",
+                "created_by": "ai-bot-01",
+                "id": "<entry_id>",
+                "slug": "ai-draft",
+                "status": "unpublished",
+                "title": "AI draft"
+            },
+            "is_new": true,
+            "new_status": "unpublished",
+            "old_entry": null,
+            "old_status": "",
+            "origin_channel": "admin",
+            "status_changed": false
+        }
+    ],
     "hooks": [
         {
-            "name": "after_entry_save",
             "args": [
                 {
-                    "id": "<entry_id>",
+                    "body": "Created by approval",
                     "created_at": "<timestamp>",
                     "created_by": "ai-bot-01",
+                    "id": "<entry_id>",
+                    "slug": "ai-draft",
                     "status": "unpublished",
                     "title": "AI draft",
+                    "updated_at": "<timestamp>"
+                },
+                "aap_blog"
+            ],
+            "name": "before_entry_create_filter"
+        },
+        {
+            "args": [
+                "aap_blog",
+                {
                     "body": "Created by approval",
-                    "slug": "ai-draft"
+                    "created_at": "<timestamp>",
+                    "created_by": "ai-bot-01",
+                    "id": "<entry_id>",
+                    "slug": "ai-draft",
+                    "status": "unpublished",
+                    "title": "AI draft",
+                    "updated_at": "<timestamp>"
+                }
+            ],
+            "name": "before_entry_create"
+        },
+        {
+            "args": [
+                {
+                    "body": "Created by approval",
+                    "created_at": "<timestamp>",
+                    "created_by": "ai-bot-01",
+                    "id": "<entry_id>",
+                    "slug": "ai-draft",
+                    "status": "unpublished",
+                    "title": "AI draft",
+                    "updated_at": "<timestamp>"
+                },
+                "aap_blog"
+            ],
+            "name": "before_entry_save_filter"
+        },
+        {
+            "args": [
+                {
+                    "body": "Created by approval",
+                    "created_at": "<timestamp>",
+                    "created_by": "ai-bot-01",
+                    "id": "<entry_id>",
+                    "slug": "ai-draft",
+                    "status": "unpublished",
+                    "title": "AI draft"
                 },
                 "aap_blog",
                 null
-            ]
+            ],
+            "name": "after_entry_save"
         }
     ],
-    "version_files": []
+    "result_success": true,
+    "stored": {
+        "body": "Created by approval",
+        "created_at": "<timestamp>",
+        "created_by": "ai-bot-01",
+        "id": "<entry_id>",
+        "slug": "ai-draft",
+        "status": "unpublished",
+        "title": "AI draft"
+    },
+    "version_files": [],
+    "webhooks": [
+        {
+            "data": {
+                "action": "create",
+                "collection": "aap_blog",
+                "entry": {
+                    "body": "Created by approval",
+                    "created_at": "<timestamp>",
+                    "created_by": "ai-bot-01",
+                    "id": "<entry_id>",
+                    "slug": "ai-draft",
+                    "status": "unpublished",
+                    "title": "AI draft"
+                },
+                "entry_id": "<entry_id>"
+            },
+            "event": "entry.created"
+        }
+    ]
 }

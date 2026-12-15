@@ -1,0 +1,136 @@
+{
+    "birkly_entry_saved": [
+        {
+            "collection": "aap_blog",
+            "entry": {
+                "author_id": "ai-bot-01",
+                "body": "Created via MCP write path",
+                "created_at": "<timestamp>",
+                "created_by": "ai-bot-01",
+                "id": "<entry_id>",
+                "slug": "mcp-direct-draft",
+                "status": "unpublished",
+                "title": "MCP direct draft",
+                "updated_at": "<timestamp>",
+                "updated_by": "ai-bot-01",
+                "version": 1
+            },
+            "is_new": true,
+            "new_status": "unpublished",
+            "old_entry": null,
+            "old_status": "",
+            "origin_channel": "admin",
+            "status_changed": false
+        }
+    ],
+    "hooks": [
+        {
+            "args": [
+                {
+                    "body": "Created via MCP write path",
+                    "created_at": "<timestamp>",
+                    "created_by": "ai-bot-01",
+                    "id": "<entry_id>",
+                    "slug": "mcp-direct-draft",
+                    "status": "unpublished",
+                    "title": "MCP direct draft",
+                    "updated_at": "<timestamp>",
+                    "version": 1
+                },
+                "aap_blog"
+            ],
+            "name": "before_entry_create_filter"
+        },
+        {
+            "args": [
+                "aap_blog",
+                {
+                    "body": "Created via MCP write path",
+                    "created_at": "<timestamp>",
+                    "created_by": "ai-bot-01",
+                    "id": "<entry_id>",
+                    "slug": "mcp-direct-draft",
+                    "status": "unpublished",
+                    "title": "MCP direct draft",
+                    "updated_at": "<timestamp>",
+                    "version": 1
+                }
+            ],
+            "name": "before_entry_create"
+        },
+        {
+            "args": [
+                {
+                    "body": "Created via MCP write path",
+                    "created_at": "<timestamp>",
+                    "created_by": "ai-bot-01",
+                    "id": "<entry_id>",
+                    "slug": "mcp-direct-draft",
+                    "status": "unpublished",
+                    "title": "MCP direct draft",
+                    "updated_at": "<timestamp>",
+                    "version": 1
+                },
+                "aap_blog"
+            ],
+            "name": "before_entry_save_filter"
+        },
+        {
+            "args": [
+                {
+                    "author_id": "ai-bot-01",
+                    "body": "Created via MCP write path",
+                    "created_at": "<timestamp>",
+                    "created_by": "ai-bot-01",
+                    "id": "<entry_id>",
+                    "slug": "mcp-direct-draft",
+                    "status": "unpublished",
+                    "title": "MCP direct draft",
+                    "updated_at": "<timestamp>",
+                    "updated_by": "ai-bot-01",
+                    "version": 1
+                },
+                "aap_blog",
+                null
+            ],
+            "name": "after_entry_save"
+        }
+    ],
+    "result_success": true,
+    "stored": {
+        "author_id": "ai-bot-01",
+        "body": "Created via MCP write path",
+        "created_at": "<timestamp>",
+        "created_by": "ai-bot-01",
+        "id": "<entry_id>",
+        "slug": "mcp-direct-draft",
+        "status": "unpublished",
+        "title": "MCP direct draft",
+        "updated_at": "<timestamp>",
+        "updated_by": "ai-bot-01",
+        "version": 1
+    },
+    "webhooks": [
+        {
+            "data": {
+                "action": "create",
+                "collection": "aap_blog",
+                "entry": {
+                    "author_id": "ai-bot-01",
+                    "body": "Created via MCP write path",
+                    "created_at": "<timestamp>",
+                    "created_by": "ai-bot-01",
+                    "id": "<entry_id>",
+                    "slug": "mcp-direct-draft",
+                    "status": "unpublished",
+                    "title": "MCP direct draft",
+                    "updated_at": "<timestamp>",
+                    "updated_by": "ai-bot-01",
+                    "version": 1
+                },
+                "entry_id": "<entry_id>"
+            },
+            "event": "entry.created"
+        }
+    ]
+}

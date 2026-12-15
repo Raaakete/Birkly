@@ -1,6 +1,7 @@
 {
     "response": {
         "status": "error",
+        "error_code": "validation",
         "message": "Please fix the highlighted fields.",
         "field_errors": {
             "title": "Title is required"

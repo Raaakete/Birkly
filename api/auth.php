@@ -101,56 +101,14 @@ function requireAuth($permission = null) {
     }
 }
 
+require_once dirname(__DIR__) . '/core/entry_permissions.php';
+
 function permissionGranted(array $permissions, string $permission): bool
 {
-    if (in_array('*', $permissions, true) || in_array($permission, $permissions, true)) {
-        return true;
-    }
-
-    // Higher privileges imply lower-level read permissions.
-    $impliedBy = [
-        'read_media' => ['manage_media'],
-        'read_private_files' => ['manage_private_files'],
-        'read_settings' => ['manage_settings'],
-        'list_users' => ['manage_users'],
-    ];
-
-    foreach ($impliedBy[$permission] ?? [] as $parent) {
-        if (in_array($parent, $permissions, true)) {
-            return true;
-        }
-    }
-
-    return false;
+    return birkly_permission_granted($permissions, $permission);
 }
 
-function checkPermission($user, $permission) {
-    if (!isset($user['role'])) return false;
-
-    if (isset($user['permissions']) && is_array($user['permissions'])) {
-        if (permissionGranted($user['permissions'], $permission)) {
-            return true;
-        }
-    }
-    
-    // Use getPermissionsForRole from ai_helpers.php if available
-    // Otherwise fall back to legacy hardcoded roles
-    if (function_exists('getPermissionsForRole')) {
-        $userPermissions = getPermissionsForRole($user['role']);
-    } else {
-        // Fallback to legacy hardcoded roles
-        $roles = [
-            'admin' => ['*'], // Admin has all permissions
-            'editor' => [
-                'manage_content', 'manage_media', 'manage_plugins', 'read', 'write', 'delete', 'upload', 'read_media'
-            ],
-            'author' => [
-                'manage_content', 'manage_media', 'read', 'write', 'upload', 'read_media'
-            ],
-            'viewer' => ['read', 'read_media']
-        ];
-        $userPermissions = $roles[$user['role']] ?? [];
-    }
-    
-    return permissionGranted($userPermissions, $permission);
-} 
+function checkPermission($user, $permission)
+{
+    return birkly_check_permission(is_array($user) ? $user : [], $permission);
+}

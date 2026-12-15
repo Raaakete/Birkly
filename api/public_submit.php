@@ -398,9 +398,11 @@ if ($errors) {
 
 // Create entry
 $id = uniqid();
-$cleanData['id'] = $id;
-$cleanData['created_at'] = date('c');
-$cleanData['updated_at'] = date('c');
+$submissionTimestamps = [
+    'created_at' => date('c'),
+    'updated_at' => date('c'),
+];
+unset($cleanData['id'], $cleanData['created_at'], $cleanData['updated_at']);
 $apiSettings = is_array($collectionMeta['api_settings'] ?? null) ? $collectionMeta['api_settings'] : [];
 $autoPublish = !empty($apiSettings['auto_publish']);
 $defaultStatus = $collectionMeta['default_public_status'] ?? null;
@@ -412,19 +414,34 @@ if ($autoPublish) {
     $cleanData['status'] = 'pending';
 }
 
-try {
-    if (function_exists('apply_filters_strict')) {
-        $cleanData = apply_filters_strict('before_entry_create', $cleanData, $collectionSlug);
+require_once __DIR__ . '/../core/entry_save.php';
+$actor = is_array($currentUser) ? $currentUser : [];
+$saveResult = birkly_entry_save($collectionSlug, $cleanData, $actor, [
+    'new_entry_id' => $id,
+    'timestamps' => $submissionTimestamps,
+    'on_slug_conflict' => 'suffix',
+    'origin' => ['type' => 'public_submit'],
+    'origin_channel' => 'visitor',
+]);
+$ok = ($saveResult['status'] ?? '') === 'ok';
+if (!$ok) {
+    $message = (string) ($saveResult['message'] ?? 'Failed to save submission');
+    $errorCode = (string) ($saveResult['error_code'] ?? '');
+    if ($errorCode === 'hook_rejected') {
+        $code = 403;
+    } elseif ($errorCode === 'validation' || !empty($saveResult['field_errors'])) {
+        $code = 422;
+    } else {
+        $code = 500;
     }
-    if (function_exists('do_action_strict')) {
-        do_action_strict('before_entry_create', $collectionSlug, $cleanData);
-    }
-} catch (Exception $e) {
-    respond(['status' => 'error', 'message' => $e->getMessage()], 403);
+    respond(['status' => 'error', 'message' => $message, 'errors' => $saveResult['field_errors'] ?? []], $code);
 }
-
+$id = (string) ($saveResult['data']['id'] ?? $id);
 require_once __DIR__ . '/../core/entry_storage.php';
-$ok = birkly_entry_write_record($collectionSlug, $id, $cleanData);
+$storedEntry = birkly_entry_read_record($collectionSlug, $id);
+if (is_array($storedEntry)) {
+    $cleanData = $storedEntry;
+}
 
 log_security_event('public_submission', ['collection' => $collectionSlug, 'ip' => $ip, 'id' => $id, 'ok' => $ok]);
 
@@ -454,19 +471,6 @@ if ($ok && $notifyTo !== '') {
 }
 
 if ($ok) {
-    if (function_exists('do_action')) {
-        do_action('after_entry_save', $cleanData, $collectionSlug, null);
-        do_action('birkly_entry_saved', [
-            'entry' => $cleanData,
-            'collection' => $collectionSlug,
-            'old_entry' => null,
-            'is_new' => true,
-            'old_status' => '',
-            'new_status' => (string) ($cleanData['status'] ?? ''),
-            'status_changed' => false,
-            'origin_channel' => 'visitor',
-        ]);
-    }
     respond([
         'status' => 'ok',
         'message' => 'Submission received. Thank you!',

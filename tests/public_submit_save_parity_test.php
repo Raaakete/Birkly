@@ -27,6 +27,27 @@ function psp_pass(string $msg): void
     echo "PASS: {$msg}\n";
 }
 
+function psp_deep_ksort(mixed $value): mixed
+{
+    if (!is_array($value)) {
+        return $value;
+    }
+    if (array_is_list($value)) {
+        $out = [];
+        foreach ($value as $item) {
+            $out[] = psp_deep_ksort($item);
+        }
+
+        return $out;
+    }
+    ksort($value);
+    foreach ($value as $key => $nested) {
+        $value[$key] = psp_deep_ksort($nested);
+    }
+
+    return $value;
+}
+
 function psp_normalize_value(mixed $value, int $depth = 0): mixed
 {
     if ($depth > 24) {
@@ -48,6 +69,14 @@ function psp_normalize_value(mixed $value, int $depth = 0): mixed
                 $out[$key] = '<entry_id>';
                 continue;
             }
+            if ($key === 'member_id' && is_string($v) && str_starts_with($v, 'mem_')) {
+                $out[$key] = '<member_id>';
+                continue;
+            }
+            if ($key === 'password' && is_string($v) && (str_starts_with($v, '$2y$') || str_starts_with($v, '$argon2'))) {
+                $out[$key] = '<password_hash>';
+                continue;
+            }
             $out[$key] = psp_normalize_value($v, $depth + 1);
         }
 
@@ -59,7 +88,7 @@ function psp_normalize_value(mixed $value, int $depth = 0): mixed
 
 function psp_normalize_snapshot(array $snap): array
 {
-    return psp_normalize_value($snap);
+    return psp_deep_ksort(psp_normalize_value($snap));
 }
 
 function psp_rrmdir(string $dir): void
@@ -82,6 +111,7 @@ function psp_seed_sandbox_code(string $sandbox): void
     psp_copy_tree(PSP_ROOT . '/api', $sandbox . '/api');
     psp_copy_tree(PSP_ROOT . '/core', $sandbox . '/core');
     psp_copy_tree(PSP_ROOT . '/fieldtypes', $sandbox . '/fieldtypes');
+    copy(PSP_FIXTURE . '/stub_webhooks.php', $sandbox . '/api/webhooks.php');
 }
 
 function psp_copy_tree(string $src, string $dest): void
@@ -153,7 +183,7 @@ function psp_run_submit(string $sandbox, array $post, array $extra = []): array
     }
     $obs = json_decode((string) @file_get_contents($obsLog), true);
     if (!is_array($obs)) {
-        $obs = ['hooks' => [], 'birkly_entry_saved' => [], 'enqueue' => []];
+        $obs = ['hooks' => [], 'birkly_entry_saved' => [], 'enqueue' => [], 'webhooks' => [], 'http_status' => 200];
     }
     if (!is_string($output) || $output === '') {
         return [
@@ -242,11 +272,13 @@ $entries = psp_list_entries($sandbox, 'psp_contact');
 $stored = count($entries) === 1 ? reset($entries) : null;
 $entryId = is_array($stored) ? (string) ($stored['id'] ?? '') : '';
 psp_compare_golden('visitor_create', [
+    'http_status' => (int) ($res['obs']['http_status'] ?? 200),
     'response' => $res['http']['json'],
     'stored' => $stored,
     'hooks' => $res['obs']['hooks'] ?? [],
     'birkly_entry_saved' => $res['obs']['birkly_entry_saved'] ?? [],
     'enqueue' => $res['obs']['enqueue'] ?? [],
+    'webhooks' => $res['obs']['webhooks'] ?? [],
     'entry_count' => count($entries),
 ]);
 
@@ -259,9 +291,11 @@ $missing = psp_run_submit($sandbox, [
 ], ['session_save_path' => $sessionPath, 'ip' => '203.0.113.11']);
 $afterCount = count(psp_list_entries($sandbox, 'psp_contact'));
 psp_compare_golden('required_field_error', [
+    'http_status' => (int) ($missing['obs']['http_status'] ?? 200),
     'response' => $missing['http']['json'],
     'hooks' => $missing['obs']['hooks'] ?? [],
     'enqueue' => $missing['obs']['enqueue'] ?? [],
+    'webhooks' => $missing['obs']['webhooks'] ?? [],
     'entry_count_before' => $beforeCount,
     'entry_count_after' => $afterCount,
 ]);
@@ -275,9 +309,11 @@ $honeypot = psp_run_submit($sandbox, [
     'website' => 'http://spam.test',
 ], ['session_save_path' => $sessionPath, 'ip' => '203.0.113.12']);
 psp_compare_golden('honeypot_rejection', [
+    'http_status' => (int) ($honeypot['obs']['http_status'] ?? 200),
     'response' => $honeypot['http']['json'],
     'hooks' => $honeypot['obs']['hooks'] ?? [],
     'enqueue' => $honeypot['obs']['enqueue'] ?? [],
+    'webhooks' => $honeypot['obs']['webhooks'] ?? [],
 ]);
 
 // 4) Rate limit rejection
@@ -295,9 +331,11 @@ $limited = psp_run_submit($sandbox, [
     'message' => 'Too many',
 ], ['ip' => $rateIp, 'session_save_path' => $sessionPath]);
 psp_compare_golden('rate_limit_rejection', [
+    'http_status' => (int) ($limited['obs']['http_status'] ?? 200),
     'response' => $limited['http']['json'],
     'hooks' => $limited['obs']['hooks'] ?? [],
     'enqueue' => $limited['obs']['enqueue'] ?? [],
+    'webhooks' => $limited['obs']['webhooks'] ?? [],
 ]);
 @unlink($rateDir . '/' . $rateKey . '.json');
 
@@ -320,12 +358,64 @@ $signup = psp_run_submit($signupSandbox, [
 ], ['session_save_path' => $signupSessions, 'session' => ['user' => ['id' => 'site-member-1', 'role' => 'viewer']], 'ip' => '203.0.113.20']);
 $signupEntries = psp_list_entries($signupSandbox, 'psp_signup');
 $signupStored = count($signupEntries) === 1 ? reset($signupEntries) : null;
+$membersSandbox = sys_get_temp_dir() . '/birkly-psp-members-' . getmypid();
+psp_rrmdir($membersSandbox);
+mkdir($membersSandbox . '/content/collections', 0775, true);
+mkdir($membersSandbox . '/settings', 0775, true);
+mkdir($membersSandbox . '/data', 0775, true);
+file_put_contents($membersSandbox . '/settings/plugins.json', '{}');
+psp_copy_tree(PSP_FIXTURE . '/collections/psp_members', $membersSandbox . '/content/collections/psp_members');
+mkdir($membersSandbox . '/content/collections/psp_members/entries', 0775, true);
+psp_seed_sandbox_code($membersSandbox);
+$plainMemberPassword = 'Signup-Plain-Pass-9!';
+$memberSubmit = psp_run_submit($membersSandbox, [
+    'collection' => 'psp_members',
+    'title' => 'Member User',
+    'email' => 'member-password@test.local',
+    'password' => $plainMemberPassword,
+], ['ip' => '203.0.113.44']);
+$memberEntries = psp_list_entries($membersSandbox, 'psp_members');
+$memberStored = count($memberEntries) === 1 ? reset($memberEntries) : null;
+if (($memberSubmit['obs']['http_status'] ?? 0) !== 200) {
+    psp_fail('member signup with password should return HTTP 200');
+} elseif (!is_array($memberStored)) {
+    psp_fail('member signup should create one entry');
+} elseif (trim((string) ($memberStored['password'] ?? '')) === $plainMemberPassword) {
+    psp_fail('stored entry must not retain plain password');
+} elseif (!is_array($memberStored['account'] ?? null) || trim((string) ($memberStored['account']['member_id'] ?? '')) === '') {
+    psp_fail('member signup should create account.member_id');
+}
+psp_compare_golden('member_signup_password_account', [
+    'http_status' => (int) ($memberSubmit['obs']['http_status'] ?? 200),
+    'response' => $memberSubmit['http']['json'],
+    'stored' => $memberStored,
+    'hooks' => $memberSubmit['obs']['hooks'] ?? [],
+    'birkly_entry_saved' => $memberSubmit['obs']['birkly_entry_saved'] ?? [],
+    'webhooks' => $memberSubmit['obs']['webhooks'] ?? [],
+]);
+
 psp_compare_golden('member_signup_before_entry_create', [
+    'http_status' => (int) ($signup['obs']['http_status'] ?? 200),
     'response' => $signup['http']['json'],
     'stored' => $signupStored,
     'hooks' => $signup['obs']['hooks'] ?? [],
     'birkly_entry_saved' => $signup['obs']['birkly_entry_saved'] ?? [],
     'enqueue' => $signup['obs']['enqueue'] ?? [],
+    'webhooks' => $signup['obs']['webhooks'] ?? [],
+]);
+
+$duplicateSignup = psp_run_submit($signupSandbox, [
+    'collection' => 'psp_signup',
+    'email' => 'member@example.com',
+    'display_name' => 'Duplicate',
+], ['session_save_path' => $signupSessions, 'session' => ['user' => ['id' => 'site-member-2', 'role' => 'viewer']], 'ip' => '203.0.113.21']);
+$signupEntriesAfterDup = psp_list_entries($signupSandbox, 'psp_signup');
+psp_compare_golden('member_signup_duplicate_hook_rejected', [
+    'http_status' => (int) ($duplicateSignup['obs']['http_status'] ?? 200),
+    'response' => $duplicateSignup['http']['json'],
+    'hooks' => $duplicateSignup['obs']['hooks'] ?? [],
+    'webhooks' => $duplicateSignup['obs']['webhooks'] ?? [],
+    'entry_count' => count($signupEntriesAfterDup),
 ]);
 
 if ($pspFailures > 0) {
