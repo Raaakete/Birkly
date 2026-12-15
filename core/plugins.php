@@ -649,6 +649,11 @@ function load_plugins($plugins_dir = null) {
     // Re-apply persisted state after discovery (covers reload paths)
     load_plugin_states();
 
+    if (function_exists('birkly_plugin_role_permissions_reset_cache')) {
+        require_once __DIR__ . '/plugin_role_permissions.php';
+        birkly_plugin_role_permissions_reset_cache();
+    }
+
     if (function_exists('birkly_register_plugin_i18n_from_manifests')) {
         birkly_register_plugin_i18n_from_manifests();
     }

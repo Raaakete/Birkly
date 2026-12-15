@@ -4,6 +4,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/plugin_role_permissions.php';
+
 function birkly_permission_granted(array $permissions, string $permission): bool
 {
     if (in_array('*', $permissions, true) || in_array($permission, $permissions, true)) {
@@ -33,6 +35,10 @@ function birkly_check_permission(array $user, string $permission): bool
 {
     if (!isset($user['role'])) {
         return false;
+    }
+
+    if (birkly_is_plugin_role_permission($permission)) {
+        return birkly_check_plugin_role_permission($user, $permission);
     }
 
     if (isset($user['permissions']) && is_array($user['permissions'])) {

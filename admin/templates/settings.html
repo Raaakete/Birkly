@@ -1566,6 +1566,10 @@ include __DIR__ . '/components/sticky-save-bar.php';
             <p class="settings-help"><?= __('admin.settings_role_plugin_visibility_help') ?></p>
             <div class="permissions-grid" id="add-plugin-access-grid"></div>
           </div>
+          <div class="form-group" id="add-plugin-role-permissions-group" hidden>
+            <label><?= __('admin.permissions') ?> — Plugins</label>
+            <div id="add-plugin-role-permissions-container"></div>
+          </div>
         </form>
       </div>
       <div class="modal-footer">
@@ -1603,6 +1607,10 @@ include __DIR__ . '/components/sticky-save-bar.php';
             <label><?= __('admin.settings_plugin_access_label') ?></label>
             <p class="settings-help"><?= __('admin.settings_role_plugin_visibility_help') ?></p>
             <div class="permissions-grid" id="edit-plugin-access-grid"></div>
+          </div>
+          <div class="form-group" id="edit-plugin-role-permissions-group" hidden>
+            <label><?= __('admin.permissions') ?> — Plugins</label>
+            <div id="edit-plugin-role-permissions-container"></div>
           </div>
         </form>
       </div>
