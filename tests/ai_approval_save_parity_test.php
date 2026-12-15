@@ -164,6 +164,13 @@ function aap_list_version_basenames(string $sandbox, string $collection, string 
     return $names;
 }
 
+function aap_reset_observability(): void
+{
+    $GLOBALS['__aap_hook_log'] = [];
+    $GLOBALS['__aap_birkly_entry_saved'] = [];
+    $GLOBALS['__birkly_webhook_test_log'] = [];
+}
+
 $sandbox = sys_get_temp_dir() . '/birkly-aap-' . getmypid();
 aap_rrmdir($sandbox);
 mkdir($sandbox . '/content/collections', 0775, true);
@@ -200,7 +207,7 @@ $logHook = static function (string $name) {
     };
 };
 register_hook('before_entry_create', $logHook('before_entry_create'), 1);
-add_filter('before_entry_create', static function ($data, string $collection) use ($logHook) {
+add_filter('before_entry_create', static function ($data, string $collection) {
     $GLOBALS['__aap_hook_log'][] = ['name' => 'before_entry_create_filter', 'args' => [$data, $collection]];
 
     return $data;
@@ -220,16 +227,15 @@ require_once AAP_ROOT . '/api/ai_approvals.php';
 
 $adminActor = ['id' => 'aap-admin-01', 'role' => 'admin', 'email' => 'admin@aap.test'];
 $aiUser = ['id' => 'ai-bot-01', 'role' => 'ai', 'email' => 'ai@aap.test'];
+$approvalId = 'aapapproval00000001';
 
-// Approved create
-$GLOBALS['__aap_hook_log'] = [];
-$GLOBALS['__aap_birkly_entry_saved'] = [];
-$GLOBALS['__birkly_webhook_test_log'] = [];
+// Approved create (real approval id → ai_approval origin)
+aap_reset_observability();
 $createResult = executeCreateEntry([
     'collection' => 'aap_blog',
     'title' => 'AI draft',
     'body' => 'Created by approval',
-], $aiUser, $adminActor['id']);
+], $aiUser, $adminActor['id'], $approvalId);
 
 $createId = (string) ($createResult['data']['entry_id'] ?? '');
 $createStored = $createId !== ''
@@ -246,26 +252,37 @@ aap_compare_golden('approved_create_entry', [
 ]);
 
 // Approved update
-$GLOBALS['__aap_hook_log'] = [];
-$GLOBALS['__aap_birkly_entry_saved'] = [];
-$GLOBALS['__birkly_webhook_test_log'] = [];
+aap_reset_observability();
 $updateResult = executeUpdateEntry([
     'collection' => 'aap_blog',
     'id' => $existingId,
     'body' => 'Updated by approval',
     'title' => 'Seed post edited',
-], $aiUser, $adminActor['id']);
+], $aiUser, $adminActor['id'], $approvalId);
 
 $updateStored = json_decode((string) file_get_contents($entryDir . '/' . $existingId . '.json'), true);
-$GLOBALS['__aap_hook_log'] = [];
-$GLOBALS['__aap_birkly_entry_saved'] = [];
-$GLOBALS['__birkly_webhook_test_log'] = [];
+$updateHooks = $GLOBALS['__aap_hook_log'];
+$updateSaved = $GLOBALS['__aap_birkly_entry_saved'];
+$updateWebhooks = $GLOBALS['__birkly_webhook_test_log'];
+
+aap_compare_golden('approved_update_entry', [
+    'result_success' => (bool) ($updateResult['success'] ?? false),
+    'stored' => is_array($updateStored) ? $updateStored : null,
+    'hooks' => $updateHooks,
+    'birkly_entry_saved' => $updateSaved,
+    'webhooks' => $updateWebhooks,
+    'version_files' => aap_list_version_basenames($sandbox, 'aap_blog', $existingId),
+]);
+
+// Approved flat multilang create
+aap_reset_observability();
 $i18nCreateResult = executeCreateEntry([
     'collection' => 'aap_i18n',
     'title' => 'AI approved post',
     'excerpt' => 'Flat excerpt for default language',
+    'content' => 'Flat body for default language',
     'status' => 'unpublished',
-], $aiUser, $adminActor['id']);
+], $aiUser, $adminActor['id'], $approvalId);
 
 $i18nId = (string) ($i18nCreateResult['data']['entry_id'] ?? '');
 $i18nStored = $i18nId !== ''
@@ -277,14 +294,44 @@ aap_compare_golden('approved_create_multilang_flat_fields', [
     'stored' => is_array($i18nStored) ? $i18nStored : null,
 ]);
 
-aap_compare_golden('approved_update_entry', [
-    'result_success' => (bool) ($updateResult['success'] ?? false),
-    'stored' => is_array($updateStored) ? $updateStored : null,
+// Direct MCP create (no approval id)
+aap_reset_observability();
+$mcpCreateResult = executeCreateEntry([
+    'collection' => 'aap_blog',
+    'title' => 'MCP direct draft',
+    'body' => 'Created via MCP write path',
+    'status' => 'unpublished',
+], $aiUser, $adminActor['id'], '', ['write_origin' => ['type' => 'mcp']]);
+
+$mcpId = (string) ($mcpCreateResult['data']['entry_id'] ?? '');
+$mcpStored = $mcpId !== ''
+    ? json_decode((string) file_get_contents($entryDir . '/' . $mcpId . '.json'), true)
+    : null;
+
+aap_compare_golden('mcp_create_entry', [
+    'result_success' => (bool) ($mcpCreateResult['success'] ?? false),
+    'stored' => is_array($mcpStored) ? $mcpStored : null,
     'hooks' => $GLOBALS['__aap_hook_log'],
     'birkly_entry_saved' => $GLOBALS['__aap_birkly_entry_saved'],
     'webhooks' => $GLOBALS['__birkly_webhook_test_log'],
-    'version_files' => aap_list_version_basenames($sandbox, 'aap_blog', $existingId),
 ]);
+
+// MCP validation message when required field missing on multilang collection
+$mcpMissingContent = executeCreateEntry([
+    'collection' => 'aap_i18n',
+    'title' => 'Missing body',
+    'excerpt' => 'Only excerpt',
+    'status' => 'unpublished',
+], $aiUser, $adminActor['id'], '', ['write_origin' => ['type' => 'mcp']]);
+
+$expectedMissing = 'Missing required fields: content (en)';
+if (($mcpMissingContent['success'] ?? true) !== false) {
+    aap_fail('MCP create without content should fail');
+} elseif (($mcpMissingContent['message'] ?? '') !== $expectedMissing) {
+    aap_fail('MCP validation message expected "' . $expectedMissing . '", got "' . ($mcpMissingContent['message'] ?? '') . '"');
+} else {
+    aap_pass('mcp_missing_required_field_message');
+}
 
 if ($aapFailures > 0) {
     fwrite(STDERR, "\n{$aapFailures} ai_approval_save_parity failure(s)\n");

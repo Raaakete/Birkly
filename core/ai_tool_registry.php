@@ -580,7 +580,15 @@ function birkly_ai_dispatch_tool_call(string $toolName, array $arguments, array 
     ]);
     unset($GLOBALS['__HARU_INTERNAL_CALL']);
     if (!($result['success'] ?? false)) {
-        return ['isError' => true, 'content' => [['type' => 'text', 'text' => $result['message'] ?? 'Execution failed']]];
+        require_once __DIR__ . '/entry_validation.php';
+        $fieldErrors = is_array($result['field_errors'] ?? null) ? $result['field_errors'] : [];
+        $message = (string) ($result['message'] ?? 'Execution failed');
+        $formatted = birkly_format_entry_field_errors_for_agent($fieldErrors);
+        if ($formatted !== '') {
+            $message = $formatted;
+        }
+
+        return ['isError' => true, 'content' => [['type' => 'text', 'text' => $message]]];
     }
 
     if ($source === 'mcp' && in_array($actionType, ['update_collection', 'create_collection'], true)) {

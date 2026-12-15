@@ -3,17 +3,13 @@
         {
             "collection": "aap_blog",
             "entry": {
-                "author_id": "ai-bot-01",
                 "body": "Created by approval",
                 "created_at": "<timestamp>",
                 "created_by": "ai-bot-01",
                 "id": "<entry_id>",
                 "slug": "ai-draft",
                 "status": "unpublished",
-                "title": "AI draft",
-                "updated_at": "<timestamp>",
-                "updated_by": "ai-bot-01",
-                "version": 1
+                "title": "AI draft"
             },
             "is_new": true,
             "new_status": "unpublished",
@@ -34,8 +30,7 @@
                     "slug": "ai-draft",
                     "status": "unpublished",
                     "title": "AI draft",
-                    "updated_at": "<timestamp>",
-                    "version": 1
+                    "updated_at": "<timestamp>"
                 },
                 "aap_blog"
             ],
@@ -52,8 +47,7 @@
                     "slug": "ai-draft",
                     "status": "unpublished",
                     "title": "AI draft",
-                    "updated_at": "<timestamp>",
-                    "version": 1
+                    "updated_at": "<timestamp>"
                 }
             ],
             "name": "before_entry_create"
@@ -68,8 +62,7 @@
                     "slug": "ai-draft",
                     "status": "unpublished",
                     "title": "AI draft",
-                    "updated_at": "<timestamp>",
-                    "version": 1
+                    "updated_at": "<timestamp>"
                 },
                 "aap_blog"
             ],
@@ -78,17 +71,13 @@
         {
             "args": [
                 {
-                    "author_id": "ai-bot-01",
                     "body": "Created by approval",
                     "created_at": "<timestamp>",
                     "created_by": "ai-bot-01",
                     "id": "<entry_id>",
                     "slug": "ai-draft",
                     "status": "unpublished",
-                    "title": "AI draft",
-                    "updated_at": "<timestamp>",
-                    "updated_by": "ai-bot-01",
-                    "version": 1
+                    "title": "AI draft"
                 },
                 "aap_blog",
                 null
@@ -98,17 +87,13 @@
     ],
     "result_success": true,
     "stored": {
-        "author_id": "ai-bot-01",
         "body": "Created by approval",
         "created_at": "<timestamp>",
         "created_by": "ai-bot-01",
         "id": "<entry_id>",
         "slug": "ai-draft",
         "status": "unpublished",
-        "title": "AI draft",
-        "updated_at": "<timestamp>",
-        "updated_by": "ai-bot-01",
-        "version": 1
+        "title": "AI draft"
     },
     "version_files": [],
     "webhooks": [
@@ -117,17 +102,13 @@
                 "action": "create",
                 "collection": "aap_blog",
                 "entry": {
-                    "author_id": "ai-bot-01",
                     "body": "Created by approval",
                     "created_at": "<timestamp>",
                     "created_by": "ai-bot-01",
                     "id": "<entry_id>",
                     "slug": "ai-draft",
                     "status": "unpublished",
-                    "title": "AI draft",
-                    "updated_at": "<timestamp>",
-                    "updated_by": "ai-bot-01",
-                    "version": 1
+                    "title": "AI draft"
                 },
                 "entry_id": "<entry_id>"
             },

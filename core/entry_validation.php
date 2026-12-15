@@ -81,3 +81,33 @@ function birkly_validate_entry_required_fields(
 
     return $errors;
 }
+
+/**
+ * Human-readable missing-field list for AI/MCP tool responses.
+ *
+ * @param array<string, string> $fieldErrors
+ */
+function birkly_format_entry_field_errors_for_agent(array $fieldErrors): string
+{
+    if ($fieldErrors === []) {
+        return '';
+    }
+
+    $parts = [];
+    foreach ($fieldErrors as $fieldName => $message) {
+        if (!is_string($fieldName) || $fieldName === '') {
+            continue;
+        }
+        if (is_string($message) && preg_match('/\(([a-z]{2}(?:-[a-z]{2})?)\)\s*$/i', $message, $matches)) {
+            $parts[] = $fieldName . ' (' . $matches[1] . ')';
+        } else {
+            $parts[] = $fieldName;
+        }
+    }
+
+    if ($parts === []) {
+        return '';
+    }
+
+    return 'Missing required fields: ' . implode(', ', $parts);
+}

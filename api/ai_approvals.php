@@ -711,12 +711,17 @@ function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null,
         }
 
         error_log("executeCreateEntry: entry_save failed: " . ($saveResult['message'] ?? ''));
+        require_once __DIR__ . '/../core/entry_validation.php';
+        $fieldErrors = is_array($saveResult['field_errors'] ?? null) ? $saveResult['field_errors'] : [];
+        $agentMessage = birkly_format_entry_field_errors_for_agent($fieldErrors);
         $fail = [
             'success' => false,
-            'message' => (string) ($saveResult['message'] ?? 'Failed to write entry file (storage lock timeout, I/O error, or database unreachable). Check server logs.'),
+            'message' => $agentMessage !== ''
+                ? $agentMessage
+                : (string) ($saveResult['message'] ?? 'Failed to write entry file (storage lock timeout, I/O error, or database unreachable). Check server logs.'),
         ];
-        if (!empty($saveResult['field_errors'])) {
-            $fail['field_errors'] = $saveResult['field_errors'];
+        if ($fieldErrors !== []) {
+            $fail['field_errors'] = $fieldErrors;
         }
 
         return $fail;
@@ -877,7 +882,21 @@ function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null,
     }
 
     error_log("executeUpdateEntry: entry_save failed");
-    return ['success' => false, 'message' => (string) ($saveResult['message'] ?? 'Failed to update entry')];
+    require_once __DIR__ . '/../core/entry_validation.php';
+    $fieldErrors = is_array($saveResult['field_errors'] ?? null) ? $saveResult['field_errors'] : [];
+    $agentMessage = birkly_format_entry_field_errors_for_agent($fieldErrors);
+
+    $fail = [
+        'success' => false,
+        'message' => $agentMessage !== ''
+            ? $agentMessage
+            : (string) ($saveResult['message'] ?? 'Failed to update entry'),
+    ];
+    if ($fieldErrors !== []) {
+        $fail['field_errors'] = $fieldErrors;
+    }
+
+    return $fail;
 }
 
 // Execute delete entry

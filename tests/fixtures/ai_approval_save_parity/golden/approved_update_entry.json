@@ -1,31 +1,31 @@
 {
     "birkly_entry_saved": [
         {
-            "collection": "aap_i18n",
+            "collection": "aap_blog",
             "entry": {
-                "author_id": "ai-bot-01",
+                "body": "Updated by approval",
                 "created_at": "<timestamp>",
-                "created_by": "ai-bot-01",
-                "de": [],
-                "en": {
-                    "excerpt": "Flat excerpt for default language",
-                    "title": "AI approved post"
-                },
-                "id": "<entry_id>",
-                "multilang_field_modes": {
-                    "excerpt": "localize"
-                },
-                "slug": "ai-approved-post",
+                "id": "aapentry0000000001",
+                "slug": "seed-post",
                 "status": "unpublished",
-                "title": "AI approved post",
+                "title": "Seed post edited",
                 "updated_at": "<timestamp>",
                 "updated_by": "ai-bot-01",
+                "version": 2
+            },
+            "is_new": false,
+            "new_status": "unpublished",
+            "old_entry": {
+                "body": "Original body",
+                "created_at": "<timestamp>",
+                "id": "aapentry0000000001",
+                "slug": "seed-post",
+                "status": "unpublished",
+                "title": "Seed post",
+                "updated_at": "<timestamp>",
                 "version": 1
             },
-            "is_new": true,
-            "new_status": "unpublished",
-            "old_entry": null,
-            "old_status": "",
+            "old_status": "unpublished",
             "origin_channel": "admin",
             "status_changed": false
         }
@@ -34,99 +34,44 @@
         {
             "args": [
                 {
+                    "body": "Updated by approval",
                     "created_at": "<timestamp>",
-                    "created_by": "ai-bot-01",
-                    "de": [],
-                    "en": {
-                        "excerpt": "Flat excerpt for default language",
-                        "title": "AI approved post"
-                    },
-                    "id": "<entry_id>",
-                    "multilang_field_modes": {
-                        "excerpt": "localize"
-                    },
-                    "slug": "ai-approved-post",
+                    "id": "aapentry0000000001",
+                    "slug": "seed-post",
                     "status": "unpublished",
-                    "title": "AI approved post",
+                    "title": "Seed post edited",
                     "updated_at": "<timestamp>",
-                    "version": 1
+                    "updated_by": "ai-bot-01",
+                    "version": 2
                 },
-                "aap_i18n"
-            ],
-            "name": "before_entry_create_filter"
-        },
-        {
-            "args": [
-                "aap_i18n",
-                {
-                    "created_at": "<timestamp>",
-                    "created_by": "ai-bot-01",
-                    "de": [],
-                    "en": {
-                        "excerpt": "Flat excerpt for default language",
-                        "title": "AI approved post"
-                    },
-                    "id": "<entry_id>",
-                    "multilang_field_modes": {
-                        "excerpt": "localize"
-                    },
-                    "slug": "ai-approved-post",
-                    "status": "unpublished",
-                    "title": "AI approved post",
-                    "updated_at": "<timestamp>",
-                    "version": 1
-                }
-            ],
-            "name": "before_entry_create"
-        },
-        {
-            "args": [
-                {
-                    "created_at": "<timestamp>",
-                    "created_by": "ai-bot-01",
-                    "de": [],
-                    "en": {
-                        "excerpt": "Flat excerpt for default language",
-                        "title": "AI approved post"
-                    },
-                    "id": "<entry_id>",
-                    "multilang_field_modes": {
-                        "excerpt": "localize"
-                    },
-                    "slug": "ai-approved-post",
-                    "status": "unpublished",
-                    "title": "AI approved post",
-                    "updated_at": "<timestamp>",
-                    "version": 1
-                },
-                "aap_i18n"
+                "aap_blog"
             ],
             "name": "before_entry_save_filter"
         },
         {
             "args": [
                 {
-                    "author_id": "ai-bot-01",
+                    "body": "Updated by approval",
                     "created_at": "<timestamp>",
-                    "created_by": "ai-bot-01",
-                    "de": [],
-                    "en": {
-                        "excerpt": "Flat excerpt for default language",
-                        "title": "AI approved post"
-                    },
-                    "id": "<entry_id>",
-                    "multilang_field_modes": {
-                        "excerpt": "localize"
-                    },
-                    "slug": "ai-approved-post",
+                    "id": "aapentry0000000001",
+                    "slug": "seed-post",
                     "status": "unpublished",
-                    "title": "AI approved post",
+                    "title": "Seed post edited",
                     "updated_at": "<timestamp>",
                     "updated_by": "ai-bot-01",
-                    "version": 1
+                    "version": 2
                 },
-                "aap_i18n",
-                null
+                "aap_blog",
+                {
+                    "body": "Original body",
+                    "created_at": "<timestamp>",
+                    "id": "aapentry0000000001",
+                    "slug": "seed-post",
+                    "status": "unpublished",
+                    "title": "Seed post",
+                    "updated_at": "<timestamp>",
+                    "version": 1
+                }
             ],
             "name": "after_entry_save"
         }
@@ -149,31 +94,22 @@
     "webhooks": [
         {
             "data": {
-                "action": "create",
-                "collection": "aap_i18n",
+                "action": "update",
+                "collection": "aap_blog",
                 "entry": {
-                    "author_id": "ai-bot-01",
+                    "body": "Updated by approval",
                     "created_at": "<timestamp>",
-                    "created_by": "ai-bot-01",
-                    "de": [],
-                    "en": {
-                        "excerpt": "Flat excerpt for default language",
-                        "title": "AI approved post"
-                    },
-                    "id": "<entry_id>",
-                    "multilang_field_modes": {
-                        "excerpt": "localize"
-                    },
-                    "slug": "ai-approved-post",
+                    "id": "aapentry0000000001",
+                    "slug": "seed-post",
                     "status": "unpublished",
-                    "title": "AI approved post",
+                    "title": "Seed post edited",
                     "updated_at": "<timestamp>",
                     "updated_by": "ai-bot-01",
-                    "version": 1
+                    "version": 2
                 },
-                "entry_id": "<entry_id>"
+                "entry_id": "aapentry0000000001"
             },
-            "event": "entry.created"
+            "event": "entry.updated"
         }
     ]
 }
