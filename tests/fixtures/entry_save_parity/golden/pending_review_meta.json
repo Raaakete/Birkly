@@ -1,0 +1,152 @@
+{
+    "response": {
+        "status": "ok",
+        "data": {
+            "id": "esppending00000000001",
+            "title": "Review me",
+            "message": "Entry saved successfully"
+        }
+    },
+    "entry_id": "esppending00000000001",
+    "stored_entry": {
+        "id": "esppending00000000001",
+        "title": "Review me",
+        "slug": "review-me",
+        "status": "pending_review",
+        "version": 2,
+        "created_at": "<timestamp>",
+        "updated_at": "<timestamp>",
+        "body": "Body",
+        "author_id": "esp-user-admin",
+        "updated_by": "esp-user-admin",
+        "submitted_by": "esp-user-admin",
+        "submitted_at": "<timestamp>"
+    },
+    "version_files": {
+        "v1.json": {
+            "id": "esppending00000000001",
+            "title": "Review me",
+            "slug": "review-me",
+            "status": "unpublished",
+            "version": 1,
+            "created_at": "<timestamp>",
+            "updated_at": "<timestamp>",
+            "body": "Body",
+            "author_id": "esp-user-admin",
+            "author": "esp-admin@parity.test"
+        }
+    },
+    "hooks": [
+        {
+            "name": "before_entry_save",
+            "kind": "filter",
+            "args": [
+                {
+                    "id": "esppending00000000001",
+                    "title": "Review me",
+                    "slug": "review-me",
+                    "status": "pending_review",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Body"
+                },
+                "esp_posts"
+            ]
+        },
+        {
+            "name": "after_entry_save",
+            "kind": "action",
+            "args": [
+                {
+                    "id": "esppending00000000001",
+                    "title": "Review me",
+                    "slug": "review-me",
+                    "status": "pending_review",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Body",
+                    "author_id": "esp-user-admin",
+                    "updated_by": "esp-user-admin",
+                    "submitted_by": "esp-user-admin",
+                    "submitted_at": "<timestamp>"
+                },
+                "esp_posts",
+                {
+                    "id": "esppending00000000001",
+                    "title": "Review me",
+                    "slug": "review-me",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Body",
+                    "author_id": "esp-user-admin"
+                }
+            ]
+        },
+        {
+            "name": "birkly_entry_saved",
+            "kind": "action",
+            "args": [
+                {
+                    "entry": {
+                        "id": "esppending00000000001",
+                        "title": "Review me",
+                        "slug": "review-me",
+                        "status": "pending_review",
+                        "version": 2,
+                        "created_at": "<timestamp>",
+                        "updated_at": "<timestamp>",
+                        "body": "Body",
+                        "author_id": "esp-user-admin",
+                        "updated_by": "esp-user-admin",
+                        "submitted_by": "esp-user-admin",
+                        "submitted_at": "<timestamp>"
+                    },
+                    "collection": "esp_posts",
+                    "old_entry": {
+                        "id": "esppending00000000001",
+                        "title": "Review me",
+                        "slug": "review-me",
+                        "status": "unpublished",
+                        "version": 1,
+                        "created_at": "<timestamp>",
+                        "updated_at": "<timestamp>",
+                        "body": "Body",
+                        "author_id": "esp-user-admin"
+                    },
+                    "is_new": false,
+                    "old_status": "unpublished",
+                    "new_status": "pending_review",
+                    "status_changed": true
+                }
+            ]
+        }
+    ],
+    "webhooks": [
+        {
+            "event": "entry.updated",
+            "data": {
+                "collection": "esp_posts",
+                "entry_id": "esppending00000000001",
+                "entry": {
+                    "id": "esppending00000000001",
+                    "title": "Review me",
+                    "slug": "review-me",
+                    "status": "pending_review",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Body",
+                    "author_id": "esp-user-admin",
+                    "updated_by": "esp-user-admin",
+                    "submitted_by": "esp-user-admin",
+                    "submitted_at": "<timestamp>"
+                },
+                "action": "update"
+            }
+        }
+    ]
+}

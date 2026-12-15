@@ -1,0 +1,66 @@
+{
+    "response": {
+        "status": "error",
+        "message": "Please fix the highlighted fields.",
+        "field_errors": {
+            "title": "Title is required"
+        }
+    },
+    "entry_id": null,
+    "stored_entry": null,
+    "version_files": [],
+    "hooks": [
+        {
+            "name": "before_entry_create",
+            "kind": "filter_strict",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "title": "",
+                    "slug": "<entry_id>",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "No title"
+                },
+                "esp_posts"
+            ]
+        },
+        {
+            "name": "before_entry_create",
+            "kind": "action_strict",
+            "args": [
+                "esp_posts",
+                {
+                    "id": "<entry_id>",
+                    "title": "",
+                    "slug": "<entry_id>",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "No title"
+                }
+            ]
+        },
+        {
+            "name": "before_entry_save",
+            "kind": "filter",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "title": "",
+                    "slug": "<entry_id>",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "No title"
+                },
+                "esp_posts"
+            ]
+        }
+    ],
+    "webhooks": []
+}

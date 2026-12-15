@@ -1,0 +1,10 @@
+{
+    "slug": "esp_i18n",
+    "id": "esp_i18n",
+    "name": "ESP I18n",
+    "allow_public_read": false,
+    "multilanguage": {
+        "enabled": true,
+        "languages": ["en", "de"]
+    }
+}

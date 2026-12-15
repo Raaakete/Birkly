@@ -1,0 +1,234 @@
+{
+    "response": {
+        "status": "ok",
+        "data": {
+            "id": "<entry_id>",
+            "title": "English title",
+            "message": "Entry saved successfully"
+        }
+    },
+    "entry_id": "<entry_id>",
+    "stored_entry": {
+        "id": "<entry_id>",
+        "title": "English title",
+        "slug": "i18n-post",
+        "status": "unpublished",
+        "version": 2,
+        "created_at": "<timestamp>",
+        "updated_at": "<timestamp>",
+        "multilang_field_modes": {
+            "body": "localize"
+        },
+        "en": {
+            "title": "English title",
+            "body": "English body"
+        },
+        "de": {
+            "title": "Aktualisierter Titel",
+            "body": "Nur DE geändert"
+        },
+        "author_id": "esp-user-admin",
+        "created_by": "esp-user-admin",
+        "updated_by": "esp-user-admin"
+    },
+    "version_files": {
+        "v1.json": {
+            "id": "<entry_id>",
+            "title": "English title",
+            "slug": "i18n-post",
+            "status": "unpublished",
+            "version": 1,
+            "created_at": "<timestamp>",
+            "updated_at": "<timestamp>",
+            "multilang_field_modes": {
+                "body": "localize"
+            },
+            "en": {
+                "title": "English title",
+                "body": "English body"
+            },
+            "de": {
+                "title": "Deutscher Titel",
+                "body": "Deutscher Inhalt"
+            },
+            "author_id": "esp-user-admin",
+            "created_by": "esp-user-admin",
+            "updated_by": "esp-user-admin",
+            "author": "esp-admin@parity.test"
+        }
+    },
+    "hooks": [
+        {
+            "name": "before_entry_save",
+            "kind": "filter",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "title": "English title",
+                    "slug": "i18n-post",
+                    "status": "unpublished",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "multilang_field_modes": {
+                        "body": "localize"
+                    },
+                    "en": {
+                        "title": "English title",
+                        "body": "English body"
+                    },
+                    "de": {
+                        "title": "Aktualisierter Titel",
+                        "body": "Nur DE geändert"
+                    }
+                },
+                "esp_i18n"
+            ]
+        },
+        {
+            "name": "after_entry_save",
+            "kind": "action",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "title": "English title",
+                    "slug": "i18n-post",
+                    "status": "unpublished",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "multilang_field_modes": {
+                        "body": "localize"
+                    },
+                    "en": {
+                        "title": "English title",
+                        "body": "English body"
+                    },
+                    "de": {
+                        "title": "Aktualisierter Titel",
+                        "body": "Nur DE geändert"
+                    },
+                    "author_id": "esp-user-admin",
+                    "created_by": "esp-user-admin",
+                    "updated_by": "esp-user-admin"
+                },
+                "esp_i18n",
+                {
+                    "id": "<entry_id>",
+                    "title": "English title",
+                    "slug": "i18n-post",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "multilang_field_modes": {
+                        "body": "localize"
+                    },
+                    "en": {
+                        "title": "English title",
+                        "body": "English body"
+                    },
+                    "de": {
+                        "title": "Deutscher Titel",
+                        "body": "Deutscher Inhalt"
+                    },
+                    "author_id": "esp-user-admin",
+                    "created_by": "esp-user-admin",
+                    "updated_by": "esp-user-admin"
+                }
+            ]
+        },
+        {
+            "name": "birkly_entry_saved",
+            "kind": "action",
+            "args": [
+                {
+                    "entry": {
+                        "id": "<entry_id>",
+                        "title": "English title",
+                        "slug": "i18n-post",
+                        "status": "unpublished",
+                        "version": 2,
+                        "created_at": "<timestamp>",
+                        "updated_at": "<timestamp>",
+                        "multilang_field_modes": {
+                            "body": "localize"
+                        },
+                        "en": {
+                            "title": "English title",
+                            "body": "English body"
+                        },
+                        "de": {
+                            "title": "Aktualisierter Titel",
+                            "body": "Nur DE geändert"
+                        },
+                        "author_id": "esp-user-admin",
+                        "created_by": "esp-user-admin",
+                        "updated_by": "esp-user-admin"
+                    },
+                    "collection": "esp_i18n",
+                    "old_entry": {
+                        "id": "<entry_id>",
+                        "title": "English title",
+                        "slug": "i18n-post",
+                        "status": "unpublished",
+                        "version": 1,
+                        "created_at": "<timestamp>",
+                        "updated_at": "<timestamp>",
+                        "multilang_field_modes": {
+                            "body": "localize"
+                        },
+                        "en": {
+                            "title": "English title",
+                            "body": "English body"
+                        },
+                        "de": {
+                            "title": "Deutscher Titel",
+                            "body": "Deutscher Inhalt"
+                        },
+                        "author_id": "esp-user-admin",
+                        "created_by": "esp-user-admin",
+                        "updated_by": "esp-user-admin"
+                    },
+                    "is_new": false,
+                    "old_status": "unpublished",
+                    "new_status": "unpublished",
+                    "status_changed": false
+                }
+            ]
+        }
+    ],
+    "webhooks": [
+        {
+            "event": "entry.updated",
+            "data": {
+                "collection": "esp_i18n",
+                "entry_id": "<entry_id>",
+                "entry": {
+                    "id": "<entry_id>",
+                    "title": "English title",
+                    "slug": "i18n-post",
+                    "status": "unpublished",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "multilang_field_modes": {
+                        "body": "localize"
+                    },
+                    "en": {
+                        "title": "English title",
+                        "body": "English body"
+                    },
+                    "de": {
+                        "title": "Aktualisierter Titel",
+                        "body": "Nur DE geändert"
+                    },
+                    "author_id": "esp-user-admin",
+                    "created_by": "esp-user-admin",
+                    "updated_by": "esp-user-admin"
+                },
+                "action": "update"
+            }
+        }
+    ]
+}

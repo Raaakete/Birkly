@@ -1,0 +1,149 @@
+{
+    "response": {
+        "status": "ok",
+        "data": {
+            "id": "<entry_id>",
+            "title": "Hello post",
+            "message": "Entry saved successfully"
+        }
+    },
+    "entry_id": "<entry_id>",
+    "stored_entry": {
+        "id": "<entry_id>",
+        "title": "Hello post",
+        "slug": "hello-post",
+        "status": "unpublished",
+        "version": 1,
+        "created_at": "<timestamp>",
+        "updated_at": "<timestamp>",
+        "body": "Body text",
+        "author_id": "esp-user-admin",
+        "created_by": "esp-user-admin",
+        "updated_by": "esp-user-admin"
+    },
+    "version_files": [],
+    "hooks": [
+        {
+            "name": "before_entry_create",
+            "kind": "filter_strict",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "title": "Hello post",
+                    "slug": "hello-post",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Body text"
+                },
+                "esp_posts"
+            ]
+        },
+        {
+            "name": "before_entry_create",
+            "kind": "action_strict",
+            "args": [
+                "esp_posts",
+                {
+                    "id": "<entry_id>",
+                    "title": "Hello post",
+                    "slug": "hello-post",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Body text"
+                }
+            ]
+        },
+        {
+            "name": "before_entry_save",
+            "kind": "filter",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "title": "Hello post",
+                    "slug": "hello-post",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Body text"
+                },
+                "esp_posts"
+            ]
+        },
+        {
+            "name": "after_entry_save",
+            "kind": "action",
+            "args": [
+                {
+                    "id": "<entry_id>",
+                    "title": "Hello post",
+                    "slug": "hello-post",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Body text",
+                    "author_id": "esp-user-admin",
+                    "created_by": "esp-user-admin",
+                    "updated_by": "esp-user-admin"
+                },
+                "esp_posts",
+                null
+            ]
+        },
+        {
+            "name": "birkly_entry_saved",
+            "kind": "action",
+            "args": [
+                {
+                    "entry": {
+                        "id": "<entry_id>",
+                        "title": "Hello post",
+                        "slug": "hello-post",
+                        "status": "unpublished",
+                        "version": 1,
+                        "created_at": "<timestamp>",
+                        "updated_at": "<timestamp>",
+                        "body": "Body text",
+                        "author_id": "esp-user-admin",
+                        "created_by": "esp-user-admin",
+                        "updated_by": "esp-user-admin"
+                    },
+                    "collection": "esp_posts",
+                    "old_entry": null,
+                    "is_new": true,
+                    "old_status": "",
+                    "new_status": "unpublished",
+                    "status_changed": false
+                }
+            ]
+        }
+    ],
+    "webhooks": [
+        {
+            "event": "entry.created",
+            "data": {
+                "collection": "esp_posts",
+                "entry_id": "<entry_id>",
+                "entry": {
+                    "id": "<entry_id>",
+                    "title": "Hello post",
+                    "slug": "hello-post",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "body": "Body text",
+                    "author_id": "esp-user-admin",
+                    "created_by": "esp-user-admin",
+                    "updated_by": "esp-user-admin"
+                },
+                "action": "create"
+            }
+        }
+    ]
+}
