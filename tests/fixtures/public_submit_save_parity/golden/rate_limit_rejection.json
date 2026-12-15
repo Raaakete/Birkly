@@ -1,0 +1,9 @@
+{
+    "response": {
+        "status": "error",
+        "message": "Too many submissions. Please try again later.",
+        "retry_after": 60
+    },
+    "hooks": [],
+    "enqueue": []
+}

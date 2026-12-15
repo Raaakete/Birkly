@@ -1,0 +1,13 @@
+{
+    "response": {
+        "status": "error",
+        "message": "Validation failed",
+        "errors": [
+            "email is required"
+        ]
+    },
+    "hooks": [],
+    "enqueue": [],
+    "entry_count_before": 1,
+    "entry_count_after": 1
+}

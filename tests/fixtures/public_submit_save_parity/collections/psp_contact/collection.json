@@ -1,0 +1,14 @@
+{
+    "slug": "psp_contact",
+    "id": "psp_contact",
+    "title": "Contact",
+    "entry_method": "public_api",
+    "default_public_status": "published",
+    "api_settings": {
+        "auto_publish": true,
+        "allow_anonymous_submit": true
+    },
+    "anti_spam": {
+        "honeypot": true
+    }
+}

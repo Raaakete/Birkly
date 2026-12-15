@@ -1,0 +1,11 @@
+{
+    "slug": "psp_signup",
+    "id": "psp_signup",
+    "title": "Signup",
+    "entry_method": "public_api",
+    "default_public_status": "pending",
+    "api_settings": {
+        "auto_publish": false,
+        "allow_anonymous_submit": true
+    }
+}

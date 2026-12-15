@@ -1,0 +1,46 @@
+{
+    "result_success": true,
+    "stored": {
+        "id": "aapentry0000000001",
+        "title": "Seed post edited",
+        "body": "Updated by approval",
+        "slug": "seed-post",
+        "status": "unpublished",
+        "version": 2,
+        "created_at": "<timestamp>",
+        "updated_at": "<timestamp>",
+        "updated_by": "ai-bot-01"
+    },
+    "hooks": [
+        {
+            "name": "after_entry_save",
+            "args": [
+                {
+                    "id": "aapentry0000000001",
+                    "title": "Seed post edited",
+                    "body": "Updated by approval",
+                    "slug": "seed-post",
+                    "status": "unpublished",
+                    "version": 2,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>",
+                    "updated_by": "ai-bot-01"
+                },
+                "aap_blog",
+                {
+                    "id": "aapentry0000000001",
+                    "title": "Seed post",
+                    "body": "Original body",
+                    "slug": "seed-post",
+                    "status": "unpublished",
+                    "version": 1,
+                    "created_at": "<timestamp>",
+                    "updated_at": "<timestamp>"
+                }
+            ]
+        }
+    ],
+    "version_files": [
+        "v1.json"
+    ]
+}

@@ -1,0 +1,74 @@
+<?php
+/**
+ * Loaded by run_public_submit_isolated.php before public_submit.php (same PHP process).
+ */
+declare(strict_types=1);
+
+$logFile = getenv('BIRKLY_PSP_OBS_LOG') ?: '';
+if ($logFile === '') {
+    return;
+}
+
+$projectRoot = getenv('BIRKLY_PSP_PROJECT_ROOT') ?: dirname(__DIR__, 2);
+require_once $projectRoot . '/core/plugins.php';
+
+$state = [
+    'hooks' => [],
+    'birkly_entry_saved' => [],
+    'enqueue' => [],
+];
+
+if (!function_exists('enqueue_automation')) {
+    function enqueue_automation($event, $payload = []): void
+    {
+        $logFile = getenv('BIRKLY_PSP_OBS_LOG') ?: '';
+        if ($logFile === '') {
+            return;
+        }
+        $state = json_decode((string) @file_get_contents($logFile), true) ?: ['hooks' => [], 'birkly_entry_saved' => [], 'enqueue' => []];
+        $state['enqueue'][] = ['event' => (string) $event, 'payload' => $payload];
+        file_put_contents($logFile, json_encode($state));
+    }
+}
+
+$writeState = static function () use (&$state, $logFile): void {
+    file_put_contents($logFile, json_encode($state));
+};
+
+$logHook = static function (string $name) use (&$state, $writeState) {
+    return static function (...$args) use (&$state, $name, $writeState) {
+        $state['hooks'][] = ['name' => $name, 'args' => $args];
+        $writeState();
+    };
+};
+
+register_hook('before_entry_create', $logHook('before_entry_create'), 1);
+register_hook('after_entry_save', $logHook('after_entry_save'), 1);
+register_hook('birkly_entry_saved', static function ($payload) use (&$state, $writeState) {
+    $state['birkly_entry_saved'][] = $payload;
+    if (function_exists('enqueue_automation')) {
+        $channel = is_array($payload) ? (string) ($payload['origin_channel'] ?? 'system') : 'system';
+        enqueue_automation('entry_saved', [
+            'collection' => is_array($payload) ? ($payload['collection'] ?? '') : '',
+            'origin_channel' => $channel,
+            'is_new' => is_array($payload) ? (bool) ($payload['is_new'] ?? false) : false,
+        ]);
+    }
+    $writeState();
+}, 1);
+
+add_filter('before_entry_create', static function ($data, string $collection) {
+    if ($collection !== 'psp_signup') {
+        return $data;
+    }
+    $email = strtolower(trim((string) ($data['email'] ?? '')));
+    if ($email === '') {
+        throw new Exception('Signup email is required');
+    }
+    $data['email'] = $email;
+    $data['membership_tier'] = 'free';
+
+    return $data;
+}, 5);
+
+file_put_contents($logFile, json_encode($state));
