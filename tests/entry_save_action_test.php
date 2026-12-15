@@ -63,9 +63,13 @@ assert_true(
 
 $publicSubmit = file_get_contents(__DIR__ . '/../api/public_submit.php');
 assert_true(
-    str_contains($publicSubmit, "do_action('birkly_entry_saved'") &&
-    str_contains($publicSubmit, "'is_new' => true"),
-    'public_submit fires birkly_entry_saved with is_new for automations'
+    str_contains($publicSubmit, 'birkly_entry_save(') &&
+    str_contains($publicSubmit, "'origin_channel' => 'visitor'"),
+    'public_submit saves via core entry_save with visitor origin_channel for automations'
+);
+assert_true(
+    str_contains($coreSave, "'origin_channel'") && str_contains($coreSave, '$savedPayload'),
+    'core entry_save attaches origin_channel on birkly_entry_saved when provided'
 );
 
 if ($failures > 0) {
