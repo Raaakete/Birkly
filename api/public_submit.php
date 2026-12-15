@@ -464,6 +464,7 @@ if ($ok) {
             'old_status' => '',
             'new_status' => (string) ($cleanData['status'] ?? ''),
             'status_changed' => false,
+            'origin_channel' => 'visitor',
         ]);
     }
     respond([

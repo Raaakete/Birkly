@@ -662,6 +662,9 @@ function createSubEntry($parent_collection, $parent_entry_id, $sub_collection, $
         
         // Trigger automation (if automation system is available)
         if (function_exists('enqueue_automation')) {
+            if (!function_exists('birkly_automation_origin_channel_for_request')) {
+                require_once __DIR__ . '/automation_origin_channel.php';
+            }
             enqueue_automation('sub_entry_created', [
                 'entry' => $data,
                 'collection' => $parent_collection,
@@ -669,6 +672,7 @@ function createSubEntry($parent_collection, $parent_entry_id, $sub_collection, $
                 'parent_collection' => $parent_collection,
                 'parent_entry_id' => $parent_entry_id,
                 'is_sub_entry' => true,
+                'origin_channel' => birkly_automation_origin_channel_for_request(),
             ]);
         }
         
@@ -773,6 +777,10 @@ function updateSubEntry($parent_collection, $parent_entry_id, $sub_collection, $
         
         // Trigger automation (if automation system is available)
         if (function_exists('enqueue_automation')) {
+            if (!function_exists('birkly_automation_origin_channel_for_request')) {
+                require_once __DIR__ . '/automation_origin_channel.php';
+            }
+            $originChannel = birkly_automation_origin_channel_for_request();
             $oldStatus = $existing['status'] ?? '';
             $newStatus = $updated['status'] ?? '';
             
@@ -784,6 +792,7 @@ function updateSubEntry($parent_collection, $parent_entry_id, $sub_collection, $
                 'parent_collection' => $parent_collection,
                 'parent_entry_id' => $parent_entry_id,
                 'is_sub_entry' => true,
+                'origin_channel' => $originChannel,
             ]);
             
             // Status changed trigger
@@ -795,7 +804,8 @@ function updateSubEntry($parent_collection, $parent_entry_id, $sub_collection, $
                     'to_status' => $newStatus,
                     'parent_collection' => $parent_collection,
                     'parent_entry_id' => $parent_entry_id,
-                    'is_sub_entry' => true
+                    'is_sub_entry' => true,
+                    'origin_channel' => $originChannel,
                 ]);
                 
                 // Log status change activity
@@ -892,6 +902,9 @@ function deleteSubEntry($parent_collection, $parent_entry_id, $sub_collection, $
         
         // Trigger automation (if automation system is available)
         if (function_exists('enqueue_automation')) {
+            if (!function_exists('birkly_automation_origin_channel_for_request')) {
+                require_once __DIR__ . '/automation_origin_channel.php';
+            }
             enqueue_automation('sub_entry_deleted', [
                 'entry' => $entry,
                 'collection' => $parent_collection,
@@ -899,6 +912,7 @@ function deleteSubEntry($parent_collection, $parent_entry_id, $sub_collection, $
                 'parent_collection' => $parent_collection,
                 'parent_entry_id' => $parent_entry_id,
                 'is_sub_entry' => true,
+                'origin_channel' => birkly_automation_origin_channel_for_request(),
             ]);
         }
     }
