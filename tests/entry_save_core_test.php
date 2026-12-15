@@ -183,7 +183,7 @@ $stripForged = birkly_entry_save(
         'title' => 'No origin field',
         'slug' => 'no-origin-field',
         'status' => 'published',
-        'origin' => ['type' => 'automation', 'run_id' => 'x'],
+        'origin' => ['forged' => 'metadata'],
         '_origin' => ['type' => 'automation'],
     ],
     $actor,

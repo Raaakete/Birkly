@@ -1,0 +1,11 @@
+{
+    "accent_color": "#AABBCC",
+    "event_date": "2026-12-15T19:00:00+00:00",
+    "id": "aectypeseed0000000001",
+    "password": "$2y$10$existinghashvalueplaceholder000000",
+    "quantity": 5,
+    "slug": "types-seed",
+    "status": "published",
+    "title": "Types seed",
+    "workflow_flag": "keep-me"
+}

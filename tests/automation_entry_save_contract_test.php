@@ -234,24 +234,52 @@ function aec_version_history_count(string $sandbox, string $collection, string $
     return count(glob($dir . '/v*.json') ?: []);
 }
 
+function aec_seed_types(string $sandbox): string
+{
+    $id = 'aectypeseed0000000001';
+    aec_write_entry($sandbox, 'aec_types', $id, [
+        'id' => $id,
+        'title' => 'Types seed',
+        'slug' => 'types-seed',
+        'status' => 'published',
+        'author_id' => 'original-author',
+        'accent_color' => '#AABBCC',
+        'quantity' => 5,
+        'password' => '$2y$10$existinghashvalueplaceholder000000',
+        'event_date' => '2020-06-01',
+        'workflow_flag' => 'keep-me',
+    ]);
+
+    return $id;
+}
+
+function aec_seed_entry(string $sandbox, string $collection, ?string $entryId): void
+{
+    if ($entryId === null) {
+        return;
+    }
+    if ($collection === 'aec_flat') {
+        aec_seed_flat($sandbox);
+    } elseif ($collection === 'aec_types') {
+        aec_seed_types($sandbox);
+    } else {
+        aec_seed_i18n_incomplete($sandbox);
+    }
+}
+
 function aec_run_contract(
     string $label,
     string $collection,
     callable $legacyMutator,
     callable $coreMutator,
-    ?string $entryId = null
+    ?string $entryId = null,
+    ?callable $assertCoreDiff = null
 ): void {
     $sandboxA = aec_prepare_sandbox();
     require_once AEC_ROOT . '/core/plugins.php';
     require_once AEC_ROOT . '/core/entry_storage.php';
     require_once AEC_ROOT . '/tests/helpers/automation_legacy_entry_writes.php';
-    if ($entryId !== null) {
-        if ($collection === 'aec_flat') {
-            aec_seed_flat($sandboxA);
-        } else {
-            aec_seed_i18n_incomplete($sandboxA);
-        }
-    }
+    aec_seed_entry($sandboxA, $collection, $entryId);
     $legacyMutator($sandboxA);
     $legacyStored = $entryId !== null
         ? aec_read_entry($collection, $entryId)
@@ -269,13 +297,7 @@ function aec_run_contract(
     register_hook('birkly_entry_saved', static function ($payload): void {
         $GLOBALS['__aec_hook_saved'][] = $payload;
     });
-  if ($entryId !== null) {
-        if ($collection === 'aec_flat') {
-            aec_seed_flat($sandboxB);
-        } else {
-            aec_seed_i18n_incomplete($sandboxB);
-        }
-    }
+    aec_seed_entry($sandboxB, $collection, $entryId);
     $coreMutator($sandboxB);
     $coreId = $entryId ?? (string) ($GLOBALS['__aec_last_entry_id'] ?? '');
     $coreStored = aec_read_entry($collection, $coreId);
@@ -284,7 +306,14 @@ function aec_run_contract(
 
         return;
     }
-    if (aec_normalize_entry($legacyStored) !== aec_normalize_entry($coreStored)) {
+    if ($assertCoreDiff !== null) {
+        try {
+            $assertCoreDiff($legacyStored, $coreStored);
+            aec_pass("{$label}: intended core vs legacy differences");
+        } catch (Throwable $e) {
+            aec_fail("{$label}: " . $e->getMessage());
+        }
+    } elseif (aec_normalize_entry($legacyStored) !== aec_normalize_entry($coreStored)) {
         aec_fail("{$label}: legacy/core stored entry mismatch (normalized)");
     } else {
         aec_pass("{$label}: stored payload parity");
@@ -379,7 +408,7 @@ aec_run_contract(
     'aecflatseed0000000001'
 );
 
-// set_field multilang — incomplete de must survive
+// set_field multilang — legacy keeps top-level body; core writes en.body
 aec_run_contract(
     'set_field_i18n',
     'aec_i18n',
@@ -398,7 +427,124 @@ aec_run_contract(
             ]
         );
     },
-    'aecmlseed00000000001'
+    'aecmlseed00000000001',
+    static function (array $legacy, array $core): void {
+        if (($legacy['body'] ?? '') !== 'Top-level body patch') {
+            throw new RuntimeException('legacy golden expects top-level body');
+        }
+        if (array_key_exists('body', $core)) {
+            throw new RuntimeException('core must store localized body under en, not top-level');
+        }
+        if (($core['en']['body'] ?? '') !== 'Top-level body patch') {
+            throw new RuntimeException('core en.body patch missing');
+        }
+        if (($core['de']['title'] ?? '') !== 'German title only') {
+            throw new RuntimeException('incomplete de block must survive');
+        }
+        if (array_key_exists('body', $core['de'] ?? [])) {
+            throw new RuntimeException('de body must remain untouched');
+        }
+    }
+);
+
+// Field-type processing + protected keys (core differs from legacy Automation writes)
+aec_run_contract(
+    'set_field_types',
+    'aec_types',
+    static function (): void {
+        $id = 'aectypeseed0000000001';
+        $entry = aec_legacy_entry_read('aec_types', $id);
+        if ($entry === null) {
+            throw new RuntimeException('missing seed');
+        }
+        $entry['password'] = 'plain-secret';
+        $entry['accent_color'] = '#aabbcc';
+        $entry['quantity'] = '7';
+        $entry['author_id'] = 'attacker';
+        $entry['workflow_flag'] = 'patched';
+        $entry['updated_at'] = date('c');
+        aec_legacy_entry_write('aec_types', $id, $entry);
+    },
+    static function (): void {
+        birkly_entry_save(
+            'aec_types',
+            [
+                'password' => 'plain-secret',
+                'accent_color' => '#aabbcc',
+                'quantity' => '7',
+                'author_id' => 'attacker',
+                'workflow_flag' => 'patched',
+            ],
+            aec_legacy_actor(),
+            [
+                'entry_id' => 'aectypeseed0000000001',
+                'patch' => true,
+                'origin' => aec_automation_origin(),
+            ]
+        );
+    },
+    'aectypeseed0000000001',
+    static function (array $legacy, array $core): void {
+        if (($legacy['password'] ?? '') !== 'plain-secret') {
+            throw new RuntimeException('legacy stores plaintext password');
+        }
+        $hashed = (string) ($core['password'] ?? '');
+        if ($hashed === 'plain-secret' || (!str_starts_with($hashed, '$2y$') && !str_starts_with($hashed, '$argon2'))) {
+            throw new RuntimeException('core password must be hashed');
+        }
+        if (($legacy['accent_color'] ?? '') !== '#aabbcc') {
+            throw new RuntimeException('legacy color lowercase');
+        }
+        if (($core['accent_color'] ?? '') !== '#AABBCC') {
+            throw new RuntimeException('core color must normalize uppercase');
+        }
+        if (($legacy['quantity'] ?? null) !== '7' && $legacy['quantity'] !== 7) {
+            throw new RuntimeException('legacy quantity raw string');
+        }
+        if (($core['quantity'] ?? null) !== 7) {
+            throw new RuntimeException('core quantity must be int 7');
+        }
+        if (($legacy['author_id'] ?? '') === 'attacker') {
+            // expected legacy quirk
+        }
+        if (($core['author_id'] ?? '') !== 'original-author') {
+            throw new RuntimeException('core must not allow author_id patch');
+        }
+        if (($legacy['workflow_flag'] ?? '') !== 'patched' || ($core['workflow_flag'] ?? '') !== 'patched') {
+            throw new RuntimeException('non-schema workflow_flag must persist raw on both paths');
+        }
+    }
+);
+
+// Date field patch (live-style ISO timestamp)
+aec_run_contract(
+    'set_field_date_iso',
+    'aec_types',
+    static function (): void {
+        aec_legacy_set_field('aec_types', 'aectypeseed0000000001', 'event_date', '2026-12-15T19:00:00+00:00');
+    },
+    static function (): void {
+        birkly_entry_save(
+            'aec_types',
+            ['event_date' => '2026-12-15T19:00:00+00:00'],
+            aec_legacy_actor(),
+            [
+                'entry_id' => 'aectypeseed0000000001',
+                'patch' => true,
+                'origin' => aec_automation_origin(),
+            ]
+        );
+    },
+    'aectypeseed0000000001',
+    static function (array $legacy, array $core): void {
+        $expected = '2026-12-15T19:00:00+00:00';
+        if (($legacy['event_date'] ?? '') !== $expected) {
+            throw new RuntimeException('legacy stores raw ISO date string');
+        }
+        if (($core['event_date'] ?? '') !== $expected) {
+            throw new RuntimeException('core stores admin-normalized date: ' . (string) ($core['event_date'] ?? ''));
+        }
+    }
 );
 
 // apply_field_updates flat
@@ -426,7 +572,7 @@ aec_run_contract(
     'aecflatseed0000000001'
 );
 
-// apply_field_updates i18n — top-level fields like legacy automation_entry_apply_field_updates
+// apply_field_updates i18n — legacy top-level title/body; core localizes into en
 aec_run_contract(
     'apply_updates_i18n',
     'aec_i18n',
@@ -448,7 +594,27 @@ aec_run_contract(
             ]
         );
     },
-    'aecmlseed00000000001'
+    'aecmlseed00000000001',
+    static function (array $legacy, array $core): void {
+        if (($legacy['title'] ?? '') !== 'Patched top title') {
+            throw new RuntimeException('legacy stores patched top-level title');
+        }
+        if (($legacy['body'] ?? '') !== 'Patched top body') {
+            throw new RuntimeException('legacy stores patched top-level body');
+        }
+        if (($core['en']['title'] ?? '') !== 'Patched top title') {
+            throw new RuntimeException('core en.title must hold patched title');
+        }
+        if (($core['en']['body'] ?? '') !== 'Patched top body') {
+            throw new RuntimeException('core en.body must hold patched body');
+        }
+        if (array_key_exists('body', $core)) {
+            throw new RuntimeException('core must not keep top-level localized body');
+        }
+        if (($core['de']['title'] ?? '') !== 'German title only') {
+            throw new RuntimeException('de block must survive');
+        }
+    }
 );
 
 // create flat

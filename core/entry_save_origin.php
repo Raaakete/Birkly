@@ -97,6 +97,59 @@ function birkly_entry_merge_patch_into_existing(array $existing, array $patch): 
 }
 
 /**
+ * @param list<array<string, mixed>> $fields
+ * @return list<string>
+ */
+function birkly_entry_save_patch_blocked_keys(array $fields): array
+{
+    $blocked = [
+        'id',
+        'slug',
+        'version',
+        'created_at',
+        'updated_at',
+        'collection',
+        'author_id',
+        'author_user_id',
+        'created_by',
+        'updated_by',
+        'submitted_by',
+        'submitted_at',
+        'deleted_at',
+    ];
+
+    require_once __DIR__ . '/entry_ownership.php';
+    $ownerField = birkly_get_owner_field_config(['fields' => $fields]);
+    if ($ownerField !== null) {
+        $ownerName = trim((string) ($ownerField['name'] ?? 'owner'));
+        if ($ownerName !== '') {
+            $blocked[] = $ownerName;
+        }
+    }
+
+    return $blocked;
+}
+
+/**
+ * @param array<string, mixed> $patchPayload
+ * @param list<array<string, mixed>> $fields
+ * @return array<string, mixed>
+ */
+function birkly_entry_save_sanitize_patch_payload(array $patchPayload, array $fields): array
+{
+    $blocked = array_fill_keys(birkly_entry_save_patch_blocked_keys($fields), true);
+    $out = [];
+    foreach ($patchPayload as $key => $value) {
+        if (!is_string($key) || $key === '' || isset($blocked[$key])) {
+            continue;
+        }
+        $out[$key] = $value;
+    }
+
+    return $out;
+}
+
+/**
  * @param array<string, mixed> $patchPayload
  * @param list<string> $languageCodes
  * @return array<string, true> map of field names to validate (lang blocks expand to per-lang field keys)

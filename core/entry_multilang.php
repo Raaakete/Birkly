@@ -154,6 +154,65 @@ function birkly_entry_fold_flat_fields_to_primary_language(
 }
 
 /**
+ * Fold flat automation patch keys into the primary language block (translatable fields only).
+ *
+ * @param array<string, mixed> $patchPayload
+ * @param list<array<string, mixed>> $fields
+ * @param list<string> $languages
+ * @param array<string, mixed>|null $existingEntry
+ * @return array<string, mixed>
+ */
+function birkly_entry_fold_automation_patch_to_primary_language(
+    array $patchPayload,
+    array $fields,
+    array $languages,
+    ?array $existingEntry
+): array {
+    if ($languages === []) {
+        return $patchPayload;
+    }
+
+    require_once __DIR__ . '/entry_multilang_field_mode.php';
+
+    $primary = $languages[0] ?? '';
+    if (!is_string($primary) || $primary === '') {
+        return $patchPayload;
+    }
+
+    $entryContext = is_array($existingEntry) ? $existingEntry : [];
+    $out = $patchPayload;
+    if (!isset($out[$primary]) || !is_array($out[$primary])) {
+        $out[$primary] = [];
+    }
+
+    foreach ($fields as $field) {
+        if (!is_array($field)) {
+            continue;
+        }
+        $fieldName = trim((string) ($field['name'] ?? ''));
+        if ($fieldName === '' || $fieldName === 'title' || !array_key_exists($fieldName, $out)) {
+            continue;
+        }
+        if (is_array($out[$fieldName])) {
+            continue;
+        }
+        if (birkly_multilang_field_is_shared_for_entry($field, true, $entryContext)) {
+            continue;
+        }
+        $out[$primary][$fieldName] = $out[$fieldName];
+        unset($out[$fieldName]);
+    }
+
+    $topTitle = trim((string) ($out['title'] ?? ''));
+    if ($topTitle !== '' && trim((string) ($out[$primary]['title'] ?? '')) === '') {
+        $out[$primary]['title'] = $topTitle;
+        unset($out['title']);
+    }
+
+    return $out;
+}
+
+/**
  * Resolve the canonical top-level entry title for multilanguage entries.
  */
 function birkly_entry_resolve_top_level_title(
