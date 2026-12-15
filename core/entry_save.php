@@ -428,22 +428,25 @@ $entryOutput['slug'] = birkly_resolve_entry_slug(
     $entryId
 );
 
-if ($action === 'create') {
-    try {
-        if (function_exists('apply_filters_strict')) {
-            $entryOutput = apply_filters_strict('before_entry_create', $entryOutput, $collectionSlug);
+// dry_run skips before_* hooks (plugins may create users or other side effects).
+// entry_preview reflects core validation/merge only, not plugin before_* transforms.
+if (!$dryRun) {
+    if ($action === 'create') {
+        try {
+            if (function_exists('apply_filters_strict')) {
+                $entryOutput = apply_filters_strict('before_entry_create', $entryOutput, $collectionSlug);
+            }
+            if (function_exists('do_action_strict')) {
+                do_action_strict('before_entry_create', $collectionSlug, $entryOutput);
+            }
+        } catch (Exception $e) {
+            return ['status' => 'error', 'message' => $e->getMessage()];
         }
-        if (function_exists('do_action_strict')) {
-            do_action_strict('before_entry_create', $collectionSlug, $entryOutput);
-        }
-    } catch (Exception $e) {
-        return ['status' => 'error', 'message' => $e->getMessage()];
     }
-}
 
-// Allow plugins to modify entry before save (e.g., auto-create users from profile entries)
-if (function_exists('apply_filters')) {
-    $entryOutput = apply_filters('before_entry_save', $entryOutput, $collectionSlug);
+    if (function_exists('apply_filters')) {
+        $entryOutput = apply_filters('before_entry_save', $entryOutput, $collectionSlug);
+    }
 }
 
 if ($multilanguageEnabled && !empty($multilanguageLanguages)) {

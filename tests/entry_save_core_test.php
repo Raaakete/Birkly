@@ -59,6 +59,19 @@ register_hook('after_entry_save', static function () use (&$hookCount) {
     $hookCount++;
 });
 
+$beforeHookEvents = [];
+add_filter('before_entry_create', static function ($value) use (&$beforeHookEvents) {
+    $beforeHookEvents[] = 'before_entry_create_filter_strict';
+    return $value;
+}, 1);
+register_hook('before_entry_create', static function () use (&$beforeHookEvents) {
+    $beforeHookEvents[] = 'before_entry_create_action_strict';
+}, 1);
+add_filter('before_entry_save', static function ($value) use (&$beforeHookEvents) {
+    $beforeHookEvents[] = 'before_entry_save_filter';
+    return $value;
+}, 1);
+
 $beforeFiles = glob($sandbox . '/content/collections/esp_slug/entries/*.json') ?: [];
 
 $suffixResult = birkly_entry_save(
@@ -98,6 +111,7 @@ if (($errorResult['status'] ?? '') !== 'error') {
 }
 
 $hookCount = 0;
+$beforeHookEvents = [];
 $dry = birkly_entry_save(
     'esp_slug',
     ['title' => 'Dry entry', 'slug' => 'dry-run-slug', 'status' => 'published', 'origin' => ['type' => 'forged']],
@@ -107,12 +121,30 @@ $dry = birkly_entry_save(
 $dryFiles = glob($sandbox . '/content/collections/esp_slug/entries/*.json') ?: [];
 if ($hookCount !== 0) {
     esc_fail('dry_run must not fire after_entry_save');
+} elseif ($beforeHookEvents !== []) {
+    esc_fail('dry_run must not fire before_entry_create/before_entry_save hooks (got: ' . implode(', ', $beforeHookEvents) . ')');
 } elseif (count($dryFiles) !== count($afterSuffix)) {
     esc_fail('dry_run must not create entry files');
 } elseif (empty($dry['valid']) || !isset($dry['entry_preview']) || isset($dry['entry_preview']['origin'])) {
     esc_fail('dry_run preview missing or still contains forged origin');
 } else {
     esc_ok('dry_run validates without writes or hooks');
+}
+
+$beforeHookEvents = [];
+$hookCount = 0;
+$dryCreate = birkly_entry_save(
+    'esp_slug',
+    ['title' => 'Dry create', 'slug' => 'dry-create-only', 'status' => 'published'],
+    $actor,
+    ['dry_run' => true, 'on_slug_conflict' => 'suffix']
+);
+if ($beforeHookEvents !== [] || $hookCount !== 0) {
+    esc_fail('dry_run create path must skip all before_* and after_* entry hooks');
+} elseif (empty($dryCreate['valid'])) {
+    esc_fail('dry_run create should return valid preview');
+} else {
+    esc_ok('dry_run create skips before_entry_create hooks');
 }
 
 $originStrip = birkly_entry_save(
