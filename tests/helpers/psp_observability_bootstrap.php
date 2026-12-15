@@ -60,6 +60,21 @@ register_hook('birkly_entry_saved', static function ($payload) use (&$state, $wr
 }, 1);
 
 add_filter('before_entry_create', static function ($data, string $collection) {
+    if ($collection === 'psp_members') {
+        $plainPassword = is_string($data['password'] ?? null) ? trim((string) $data['password']) : '';
+        if ($plainPassword === '' || str_starts_with($plainPassword, '$2y$') || str_starts_with($plainPassword, '$argon2')) {
+            throw new Exception('Password is required');
+        }
+        $email = strtolower(trim((string) ($data['email'] ?? '')));
+        $data['account'] = [
+            'member_id' => 'mem_' . substr(hash('sha256', $email . $plainPassword), 0, 12),
+            'email' => $email,
+            'password' => password_hash($plainPassword, PASSWORD_DEFAULT),
+        ];
+        unset($data['password']);
+
+        return $data;
+    }
     if ($collection !== 'psp_signup') {
         return $data;
     }

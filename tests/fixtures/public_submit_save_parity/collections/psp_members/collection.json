@@ -1,0 +1,9 @@
+{
+    "slug": "psp_members",
+    "id": "psp_members",
+    "title": "Members signup",
+    "entry_method": "public_api",
+    "api_settings": {
+        "allow_anonymous_submit": true
+    }
+}

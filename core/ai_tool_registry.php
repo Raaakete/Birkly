@@ -576,6 +576,7 @@ function birkly_ai_dispatch_tool_call(string $toolName, array $arguments, array 
         'action_data' => $arguments,
         'ai_user_id' => $aiUser['id'],
         'ai_user' => $aiUser,
+        'write_origin' => ['type' => 'mcp'],
     ]);
     unset($GLOBALS['__HARU_INTERNAL_CALL']);
     if (!($result['success'] ?? false)) {

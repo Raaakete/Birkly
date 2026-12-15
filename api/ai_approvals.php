@@ -309,10 +309,10 @@ function executeAiAction($approval) {
             
         case 'create_entry':
             error_log("executeAiAction: Calling executeCreateEntry with actionData: " . json_encode($actionData));
-            return executeCreateEntry($actionData, $aiUser, $originalUserId, (string) ($approval['id'] ?? ''));
+            return executeCreateEntry($actionData, $aiUser, $originalUserId, (string) ($approval['id'] ?? ''), $approval);
             
         case 'update_entry':
-            return executeUpdateEntry($actionData, $aiUser, $originalUserId, (string) ($approval['id'] ?? ''));
+            return executeUpdateEntry($actionData, $aiUser, $originalUserId, (string) ($approval['id'] ?? ''), $approval);
             
         case 'delete_entry':
             return executeDeleteEntry($actionData, $aiUser, $originalUserId);
@@ -561,7 +561,24 @@ function birkly_ai_after_entry_delete(array $entry, string $collectionSlug): voi
     }
 }
 
-function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null, $approvalId = '')
+/**
+ * @param array<string, mixed> $approvalContext
+ * @return array{type: string, approval_id?: string}
+ */
+function birkly_ai_entry_write_origin(array $approvalContext, string $approvalId): array
+{
+    if (trim($approvalId) !== '') {
+        return ['type' => 'ai_approval', 'approval_id' => $approvalId];
+    }
+    $writeOrigin = $approvalContext['write_origin'] ?? null;
+    if (is_array($writeOrigin) && trim((string) ($writeOrigin['type'] ?? '')) !== '') {
+        return $writeOrigin;
+    }
+
+    return ['type' => 'mcp'];
+}
+
+function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null, $approvalId = '', array $approvalContext = [])
 {
     error_log("executeCreateEntry: FUNCTION CALLED");
     error_log("executeCreateEntry: Received action data: " . json_encode($actionData));
@@ -674,7 +691,7 @@ function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null,
             'new_entry_id' => $entryId,
             'timestamps' => ['created_at' => date('c')],
             'on_slug_conflict' => 'suffix',
-            'origin' => ['type' => 'ai_approval', 'approval_id' => $approvalId],
+            'origin' => birkly_ai_entry_write_origin($approvalContext, $approvalId),
             'origin_channel' => 'admin',
         ]);
         error_log('executeCreateEntry: entry_save total dt='
@@ -711,7 +728,7 @@ function executeCreateEntry($actionData, $aiUser = null, $originalUserId = null,
 }
 
 // Execute update entry
-function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null, $approvalId = '')
+function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null, $approvalId = '', array $approvalContext = [])
 {
     error_log("executeUpdateEntry: FUNCTION CALLED");
     error_log("executeUpdateEntry: Received action data: " . json_encode($actionData));
@@ -838,7 +855,7 @@ function executeUpdateEntry($actionData, $aiUser = null, $originalUserId = null,
     $saveResult = birkly_entry_save($collection, $entry, $actor, [
         'entry_id' => $entryId,
         'timestamps' => ['updated_at' => date('c')],
-        'origin' => ['type' => 'ai_approval', 'approval_id' => $approvalId],
+        'origin' => birkly_ai_entry_write_origin($approvalContext, $approvalId),
         'origin_channel' => 'admin',
     ]);
 

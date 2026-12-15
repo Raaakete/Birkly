@@ -69,6 +69,14 @@ function psp_normalize_value(mixed $value, int $depth = 0): mixed
                 $out[$key] = '<entry_id>';
                 continue;
             }
+            if ($key === 'member_id' && is_string($v) && str_starts_with($v, 'mem_')) {
+                $out[$key] = '<member_id>';
+                continue;
+            }
+            if ($key === 'password' && is_string($v) && (str_starts_with($v, '$2y$') || str_starts_with($v, '$argon2'))) {
+                $out[$key] = '<password_hash>';
+                continue;
+            }
             $out[$key] = psp_normalize_value($v, $depth + 1);
         }
 
@@ -350,6 +358,42 @@ $signup = psp_run_submit($signupSandbox, [
 ], ['session_save_path' => $signupSessions, 'session' => ['user' => ['id' => 'site-member-1', 'role' => 'viewer']], 'ip' => '203.0.113.20']);
 $signupEntries = psp_list_entries($signupSandbox, 'psp_signup');
 $signupStored = count($signupEntries) === 1 ? reset($signupEntries) : null;
+$membersSandbox = sys_get_temp_dir() . '/birkly-psp-members-' . getmypid();
+psp_rrmdir($membersSandbox);
+mkdir($membersSandbox . '/content/collections', 0775, true);
+mkdir($membersSandbox . '/settings', 0775, true);
+mkdir($membersSandbox . '/data', 0775, true);
+file_put_contents($membersSandbox . '/settings/plugins.json', '{}');
+psp_copy_tree(PSP_FIXTURE . '/collections/psp_members', $membersSandbox . '/content/collections/psp_members');
+mkdir($membersSandbox . '/content/collections/psp_members/entries', 0775, true);
+psp_seed_sandbox_code($membersSandbox);
+$plainMemberPassword = 'Signup-Plain-Pass-9!';
+$memberSubmit = psp_run_submit($membersSandbox, [
+    'collection' => 'psp_members',
+    'title' => 'Member User',
+    'email' => 'member-password@test.local',
+    'password' => $plainMemberPassword,
+], ['ip' => '203.0.113.44']);
+$memberEntries = psp_list_entries($membersSandbox, 'psp_members');
+$memberStored = count($memberEntries) === 1 ? reset($memberEntries) : null;
+if (($memberSubmit['obs']['http_status'] ?? 0) !== 200) {
+    psp_fail('member signup with password should return HTTP 200');
+} elseif (!is_array($memberStored)) {
+    psp_fail('member signup should create one entry');
+} elseif (trim((string) ($memberStored['password'] ?? '')) === $plainMemberPassword) {
+    psp_fail('stored entry must not retain plain password');
+} elseif (!is_array($memberStored['account'] ?? null) || trim((string) ($memberStored['account']['member_id'] ?? '')) === '') {
+    psp_fail('member signup should create account.member_id');
+}
+psp_compare_golden('member_signup_password_account', [
+    'http_status' => (int) ($memberSubmit['obs']['http_status'] ?? 200),
+    'response' => $memberSubmit['http']['json'],
+    'stored' => $memberStored,
+    'hooks' => $memberSubmit['obs']['hooks'] ?? [],
+    'birkly_entry_saved' => $memberSubmit['obs']['birkly_entry_saved'] ?? [],
+    'webhooks' => $memberSubmit['obs']['webhooks'] ?? [],
+]);
+
 psp_compare_golden('member_signup_before_entry_create', [
     'http_status' => (int) ($signup['obs']['http_status'] ?? 200),
     'response' => $signup['http']['json'],

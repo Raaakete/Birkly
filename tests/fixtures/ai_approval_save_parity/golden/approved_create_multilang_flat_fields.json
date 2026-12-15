@@ -1,0 +1,23 @@
+{
+    "result_success": true,
+    "stored": {
+        "author_id": "ai-bot-01",
+        "created_at": "<timestamp>",
+        "created_by": "ai-bot-01",
+        "de": [],
+        "en": {
+            "excerpt": "Flat excerpt for default language",
+            "title": "AI approved post"
+        },
+        "id": "<entry_id>",
+        "multilang_field_modes": {
+            "excerpt": "localize"
+        },
+        "slug": "ai-approved-post",
+        "status": "unpublished",
+        "title": "AI approved post",
+        "updated_at": "<timestamp>",
+        "updated_by": "ai-bot-01",
+        "version": 1
+    }
+}

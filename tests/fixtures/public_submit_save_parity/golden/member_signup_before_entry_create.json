@@ -26,14 +26,12 @@
             "args": [
                 "psp_signup",
                 {
-                    "created_at": "<timestamp>",
                     "display_name": "New Member",
                     "email": "member@example.com",
                     "id": "<entry_id>",
                     "membership_tier": "free",
                     "status": "pending",
-                    "title": "New Member",
-                    "updated_at": "<timestamp>"
+                    "title": "New Member"
                 }
             ],
             "name": "before_entry_create"

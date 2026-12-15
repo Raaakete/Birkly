@@ -257,6 +257,26 @@ $updateResult = executeUpdateEntry([
 ], $aiUser, $adminActor['id']);
 
 $updateStored = json_decode((string) file_get_contents($entryDir . '/' . $existingId . '.json'), true);
+$GLOBALS['__aap_hook_log'] = [];
+$GLOBALS['__aap_birkly_entry_saved'] = [];
+$GLOBALS['__birkly_webhook_test_log'] = [];
+$i18nCreateResult = executeCreateEntry([
+    'collection' => 'aap_i18n',
+    'title' => 'AI approved post',
+    'excerpt' => 'Flat excerpt for default language',
+    'status' => 'unpublished',
+], $aiUser, $adminActor['id']);
+
+$i18nId = (string) ($i18nCreateResult['data']['entry_id'] ?? '');
+$i18nStored = $i18nId !== ''
+    ? json_decode((string) file_get_contents($sandbox . '/content/collections/aap_i18n/entries/' . $i18nId . '.json'), true)
+    : null;
+
+aap_compare_golden('approved_create_multilang_flat_fields', [
+    'result_success' => (bool) ($i18nCreateResult['success'] ?? false),
+    'stored' => is_array($i18nStored) ? $i18nStored : null,
+]);
+
 aap_compare_golden('approved_update_entry', [
     'result_success' => (bool) ($updateResult['success'] ?? false),
     'stored' => is_array($updateStored) ? $updateStored : null,

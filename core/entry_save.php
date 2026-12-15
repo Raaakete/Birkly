@@ -150,6 +150,39 @@ $entryOutput = [
     'updated_at' => $updatedAt,
 ];
 
+$publicSubmitBeforeCreateApplied = false;
+if ($originType === 'public_submit' && $action === 'create' && !$dryRun) {
+    $hookPayload = $entryData;
+    $hookPayload['id'] = $entryId;
+    if (!array_key_exists('status', $hookPayload) || $hookPayload['status'] === '') {
+        $hookPayload['status'] = $status;
+    }
+    try {
+        if (function_exists('apply_filters_strict')) {
+            $hookPayload = apply_filters_strict('before_entry_create', $hookPayload, $collectionSlug);
+        }
+        if (function_exists('do_action_strict')) {
+            do_action_strict('before_entry_create', $collectionSlug, $hookPayload);
+        }
+    } catch (Exception $e) {
+        return [
+            'status' => 'error',
+            'error_code' => 'hook_rejected',
+            'message' => $e->getMessage(),
+        ];
+    }
+    $entryData = $hookPayload;
+    $publicSubmitBeforeCreateApplied = true;
+    $title = trim((string) ($entryData['title'] ?? ''));
+    if (isset($entryData['status']) && is_string($entryData['status']) && $entryData['status'] !== '') {
+        $status = $entryData['status'];
+        $entryOutput['status'] = $status;
+    }
+    if ($title !== '') {
+        $entryOutput['title'] = $title;
+    }
+}
+
 // Handle language and translations
 if (isset($entryData['language']) && !empty($entryData['language'])) {
     $entryOutput['language'] = $entryData['language'];
@@ -278,12 +311,20 @@ if (isset($entryData['expires_at']) && !empty($entryData['expires_at'])) {
 $collectionData = birkly_entry_read_collection_meta($collectionSlug) ?? [];
 $multilanguageEnabled = !empty($collectionData['multilanguage']['enabled']);
 $multilanguageLanguages = $collectionData['multilanguage']['languages'] ?? [];
+$fields = $schema['fields'] ?? [];
+
+if ($multilanguageEnabled && in_array($originType, ['ai_approval', 'mcp'], true)) {
+    $entryData = birkly_entry_fold_flat_fields_to_primary_language(
+        $entryData,
+        $fields,
+        $multilanguageLanguages
+    );
+}
 
 // Process fieldtypes to save values properly
 // Set flag to prevent admin_fieldtypes.php from executing its switch statement
 $GLOBALS['__HARU_INTERNAL_CALL'] = true;
 require_once dirname(__DIR__) . '/api' . '/admin_fieldtypes.php';
-$fields = $schema['fields'] ?? [];
 
 // Handle multi-language content structure
 if ($multilanguageEnabled && !empty($multilanguageLanguages)) {
@@ -467,7 +508,7 @@ if ($originType === 'public_submit') {
 // dry_run skips before_* hooks (plugins may create users or other side effects).
 // entry_preview reflects core validation/merge only, not plugin before_* transforms.
 if (!$dryRun) {
-    if ($action === 'create') {
+    if ($action === 'create' && !($originType === 'public_submit' && $publicSubmitBeforeCreateApplied)) {
         try {
             if (function_exists('apply_filters_strict')) {
                 $entryOutput = apply_filters_strict('before_entry_create', $entryOutput, $collectionSlug);
@@ -510,9 +551,24 @@ $entryOutput = birkly_strip_non_persisting_entry_fields(
     $multilanguageLanguages
 );
 
-$validateOnlySubmittedLanguages = ($originType === 'ai_approval');
+$validateOnlySubmittedLanguages = in_array($originType, ['ai_approval', 'mcp'], true);
+$fieldsForValidation = $fields;
+if ($originType === 'public_submit') {
+    $accountPayload = $entryOutput['account'] ?? $entryData['account'] ?? null;
+    $memberReady = is_array($accountPayload) && trim((string) ($accountPayload['member_id'] ?? '')) !== '';
+    if ($memberReady) {
+        foreach ($fieldsForValidation as $idx => $field) {
+            if (!is_array($field)) {
+                continue;
+            }
+            if (($field['name'] ?? '') === 'password') {
+                $fieldsForValidation[$idx]['required'] = false;
+            }
+        }
+    }
+}
 $fieldErrors = birkly_validate_entry_required_fields(
-    $fields,
+    $fieldsForValidation,
     $entryOutput,
     $entryData,
     $multilanguageEnabled,

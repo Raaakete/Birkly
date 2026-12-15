@@ -27,13 +27,11 @@
             "args": [
                 "psp_contact",
                 {
-                    "created_at": "<timestamp>",
                     "email": "visitor@example.com",
                     "id": "<entry_id>",
                     "message": "Need help",
                     "status": "published",
                     "title": "Hello",
-                    "updated_at": "<timestamp>",
                     "website": ""
                 }
             ],

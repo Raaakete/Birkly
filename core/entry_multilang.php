@@ -85,6 +85,75 @@ function birkly_entry_strip_legacy_multilang_flat_fields(array $entryOutput, arr
 }
 
 /**
+ * Whether the request included a non-empty language block for any configured language.
+ *
+ * @param array<string, mixed> $entryData
+ * @param list<string> $languages
+ */
+function birkly_entry_data_has_submitted_language_blocks(array $entryData, array $languages): bool
+{
+    foreach ($languages as $langCode) {
+        if (!is_string($langCode) || $langCode === '') {
+            continue;
+        }
+        $payload = $entryData[$langCode] ?? null;
+        if (is_array($payload) && $payload !== []) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Fold top-level schema field values into the primary language block (AI/MCP flat payloads).
+ *
+ * @param array<string, mixed> $entryData
+ * @param list<array<string, mixed>> $fields
+ * @param list<string> $languages
+ * @return array<string, mixed>
+ */
+function birkly_entry_fold_flat_fields_to_primary_language(
+    array $entryData,
+    array $fields,
+    array $languages
+): array {
+    if ($languages === [] || birkly_entry_data_has_submitted_language_blocks($entryData, $languages)) {
+        return $entryData;
+    }
+
+    $primary = $languages[0] ?? '';
+    if (!is_string($primary) || $primary === '') {
+        return $entryData;
+    }
+
+    if (!isset($entryData[$primary]) || !is_array($entryData[$primary])) {
+        $entryData[$primary] = [];
+    }
+
+    foreach ($fields as $field) {
+        if (!is_array($field)) {
+            continue;
+        }
+        $fieldName = (string) ($field['name'] ?? '');
+        if ($fieldName === '') {
+            continue;
+        }
+        if (!array_key_exists($fieldName, $entryData) || is_array($entryData[$fieldName])) {
+            continue;
+        }
+        $entryData[$primary][$fieldName] = $entryData[$fieldName];
+    }
+
+    $topTitle = trim((string) ($entryData['title'] ?? ''));
+    if ($topTitle !== '' && trim((string) ($entryData[$primary]['title'] ?? '')) === '') {
+        $entryData[$primary]['title'] = $topTitle;
+    }
+
+    return $entryData;
+}
+
+/**
  * Resolve the canonical top-level entry title for multilanguage entries.
  */
 function birkly_entry_resolve_top_level_title(
