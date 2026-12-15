@@ -4,6 +4,7 @@ require_once __DIR__ . '/../core/csrf.php';
 require_once __DIR__ . '/../core/roles.php';
 require_once __DIR__ . '/../core/plugin_role_permissions.php';
 require_once __DIR__ . '/../core/plugin_role_permissions_legacy.php';
+require_once __DIR__ . '/../core/rights_cap_hooks.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/log.php';
@@ -120,7 +121,15 @@ if ($action === 'update_role') {
         }
     }
     unset($role);
-    $storage->write($rolesFile, $roles);
+    $roleContext = birkly_rights_cap_context_admin();
+    if ($storage->write($rolesFile, $roles)) {
+        birkly_rights_cap_after_role_saved(
+            $roleId,
+            is_array($existingRole) ? $existingRole : null,
+            $incoming,
+            $roleContext
+        );
+    }
     log_security_event('role_updated', [
         'role_id' => (string) ($input['role']['id'] ?? ''),
         'user' => $_SESSION['user']['email'] ?? 'unknown',
@@ -138,10 +147,21 @@ if ($action === 'delete_role') {
         exit;
     }
     $roles = $storage->read($rolesFile) ?: [];
+    $deletedRole = null;
+    foreach ($roles as $role) {
+        if (($role['id'] ?? '') === ($input['id'] ?? '')) {
+            $deletedRole = $role;
+            break;
+        }
+    }
+    $roleId = (string) ($input['id'] ?? '');
     $roles = array_filter($roles, function($role) use ($input) {
         return $role['id'] !== $input['id'];
     });
-    $storage->write($rolesFile, array_values($roles));
+    $roleContext = birkly_rights_cap_context_admin();
+    if ($storage->write($rolesFile, array_values($roles))) {
+        birkly_rights_cap_after_role_saved($roleId, is_array($deletedRole) ? $deletedRole : null, null, $roleContext);
+    }
     log_security_event('role_deleted', [
         'role_id' => (string) ($input['id'] ?? ''),
         'user' => $_SESSION['user']['email'] ?? 'unknown',

@@ -559,10 +559,12 @@ function cms_mcp_handler_users(string $subAction, array $input, array $aiUser): 
                 return cms_mcp_error('User id and updates required');
             }
             $storage = new Storage(birkly_users_write_dir());
+            require_once __DIR__ . '/rights_cap_hooks.php';
             $user = $storage->read($userId . '.json');
             if (!is_array($user)) {
                 return cms_mcp_error('User not found');
             }
+            $userBefore = $user;
             foreach (['role', 'email', '2fa_grace_until'] as $field) {
                 if (array_key_exists($field, $updates)) {
                     $user[$field] = $updates[$field];
@@ -581,7 +583,13 @@ function cms_mcp_handler_users(string $subAction, array $input, array $aiUser): 
             $user = birkly_save_user_with_2fa_policy($user);
             $user['updated_at'] = date('c');
             $user['updated_by'] = (string) ($aiUser['id'] ?? 'mcp');
-            if (!$storage->write($userId . '.json', $user)) {
+            if (!birkly_human_user_persist(
+                $storage,
+                $userId,
+                $user,
+                $userBefore,
+                birkly_rights_cap_context_mcp($aiUser)
+            )) {
                 return cms_mcp_error('Failed to update user');
             }
             unset($user['password'], $user['password_hash']);
@@ -596,7 +604,17 @@ function cms_mcp_handler_users(string $subAction, array $input, array $aiUser): 
                 return cms_mcp_error('Cannot delete your own account');
             }
             $storage = new Storage(birkly_users_write_dir());
-            if (!$storage->delete($userId . '.json')) {
+            require_once __DIR__ . '/rights_cap_hooks.php';
+            $userBefore = $storage->read($userId . '.json');
+            if (!is_array($userBefore)) {
+                return cms_mcp_error('User not found');
+            }
+            if (!birkly_human_user_remove(
+                $storage,
+                $userId,
+                $userBefore,
+                birkly_rights_cap_context_mcp($aiUser)
+            )) {
                 return cms_mcp_error('Failed to delete user');
             }
             return cms_mcp_ok(['deleted' => true]);
@@ -657,6 +675,7 @@ function cms_mcp_handler_roles(string $subAction, array $input, array $aiUser): 
             $storage->write($rolesFile, $roles);
             return cms_mcp_ok(['role' => $role]);
         case 'update':
+            require_once __DIR__ . '/rights_cap_hooks.php';
             $role = is_array($input['role'] ?? null) ? $input['role'] : $input;
             $roleId = (string) ($role['id'] ?? '');
             if ($roleId === '') {
@@ -667,8 +686,10 @@ function cms_mcp_handler_roles(string $subAction, array $input, array $aiUser): 
                 $roles = birkly_ensure_default_roles();
             }
             $found = false;
+            $existingRole = null;
             foreach ($roles as &$existing) {
                 if (($existing['id'] ?? '') === $roleId) {
+                    $existingRole = $existing;
                     $existing = birkly_sanitize_role_for_save($role, $existing);
                     $role = $existing;
                     $found = true;
@@ -679,18 +700,38 @@ function cms_mcp_handler_roles(string $subAction, array $input, array $aiUser): 
             if (!$found) {
                 return cms_mcp_error('Role not found');
             }
-            $storage->write($rolesFile, $roles);
+            $roleContext = birkly_rights_cap_context_mcp($aiUser);
+            if ($storage->write($rolesFile, $roles)) {
+                birkly_rights_cap_after_role_saved(
+                    $roleId,
+                    is_array($existingRole) ? $existingRole : null,
+                    $role,
+                    $roleContext
+                );
+            }
             return cms_mcp_ok(['role' => $role]);
         case 'delete':
+            require_once __DIR__ . '/rights_cap_hooks.php';
             $roleId = (string) ($input['id'] ?? '');
             if ($roleId === '') {
                 return cms_mcp_error('id required');
             }
+            $allRoles = $storage->read($rolesFile) ?: [];
+            $deletedRole = null;
+            foreach ($allRoles as $roleRow) {
+                if (($roleRow['id'] ?? '') === $roleId) {
+                    $deletedRole = $roleRow;
+                    break;
+                }
+            }
             $roles = array_values(array_filter(
-                $storage->read($rolesFile) ?: [],
+                $allRoles,
                 static fn (array $role): bool => ($role['id'] ?? '') !== $roleId
             ));
-            $storage->write($rolesFile, $roles);
+            $roleContext = birkly_rights_cap_context_mcp($aiUser);
+            if ($storage->write($rolesFile, $roles)) {
+                birkly_rights_cap_after_role_saved($roleId, is_array($deletedRole) ? $deletedRole : null, null, $roleContext);
+            }
             return cms_mcp_ok(['deleted' => true]);
         default:
             return cms_mcp_error('Unknown roles action: ' . $subAction);

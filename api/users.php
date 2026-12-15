@@ -23,6 +23,7 @@ if (!headers_sent() && !isset($GLOBALS['__HARU_INTERNAL_CALL'])) {
 }
 require_once 'rate_limit.php';
 require_once 'log.php';
+require_once __DIR__ . '/../core/rights_cap_hooks.php';
 require_once __DIR__ . '/../core/csrf.php';
 require_once __DIR__ . '/../core/birkly_users.php';
 require_once __DIR__ . '/../core/avatar_upload.php';
@@ -304,6 +305,8 @@ if ($action === 'update_user') {
         echo json_encode(['status' => 'error', 'message' => 'User not found']);
         exit;
     }
+
+    $userBefore = $user;
     
     // Update allowed fields
     $allowedFields = ['role', 'email', '2fa_grace_until'];
@@ -326,7 +329,13 @@ if ($action === 'update_user') {
     $user['updated_at'] = date('c');
     $user['updated_by'] = $_SESSION['user']['id'];
     
-    $result = $storage->write($userId . '.json', $user);
+    $result = birkly_human_user_persist(
+        $storage,
+        $userId,
+        $user,
+        $userBefore,
+        birkly_rights_cap_context_admin()
+    );
     
     echo json_encode([
         'status' => $result ? 'ok' : 'error',
@@ -425,8 +434,19 @@ if ($action === 'delete_user') {
         echo json_encode(['status' => 'error', 'message' => 'Cannot delete your own account']);
         exit;
     }
+
+    $userBefore = $storage->read($userId . '.json');
+    if (!is_array($userBefore)) {
+        echo json_encode(['status' => 'error', 'message' => 'User not found']);
+        exit;
+    }
     
-    $result = $storage->delete($userId . '.json');
+    $result = birkly_human_user_remove(
+        $storage,
+        $userId,
+        $userBefore,
+        birkly_rights_cap_context_admin()
+    );
     
     echo json_encode([
         'status' => $result ? 'ok' : 'error',

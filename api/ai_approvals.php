@@ -1448,13 +1448,15 @@ function executeDeletePage($actionData, $aiUser = null, $originalUserId = null) 
 function executeUpdateUser($actionData, $aiUser = null, $originalUserId = null) {
     require_once __DIR__ . '/storage.php';
     require_once __DIR__ . '/../core/ai_write_validation.php';
+    require_once __DIR__ . '/../core/birkly_users.php';
+    require_once __DIR__ . '/../core/rights_cap_hooks.php';
 
     $unknownKeys = birkly_ai_reject_unknown_keys($actionData, birkly_ai_update_user_allowed_keys(), 'update_user');
     if ($unknownKeys !== null) {
         return ['success' => false, 'message' => $unknownKeys];
     }
 
-    $usersStorage = new Storage('../users');
+    $usersStorage = new Storage(birkly_users_write_dir());
     
     $userId = $actionData['id'] ?? $actionData['email'] ?? '';
     if (empty($userId)) {
@@ -1479,20 +1481,31 @@ function executeUpdateUser($actionData, $aiUser = null, $originalUserId = null) 
     if (!$user) {
         return ['success' => false, 'message' => 'User not found'];
     }
+
+    $userBefore = $user;
+    $userId = (string) ($user['id'] ?? preg_replace('/\.json$/', '', $userFile));
     
     if (isset($actionData['email'])) $user['email'] = $actionData['email'];
     if (isset($actionData['role'])) $user['role'] = $actionData['role'];
     if (isset($actionData['name'])) $user['name'] = $actionData['name'];
     // Never update password through AI
     
-    $result = $usersStorage->write($userFile, $user);
+    $result = birkly_human_user_persist(
+        $usersStorage,
+        $userId,
+        $user,
+        $userBefore,
+        birkly_rights_cap_context_ai_approval()
+    );
     return $result ? ['success' => true, 'data' => ['user' => $user]] : ['success' => false, 'message' => 'Failed to update user'];
 }
 
 // Execute delete user
 function executeDeleteUser($actionData, $aiUser = null, $originalUserId = null) {
     require_once __DIR__ . '/storage.php';
-    $usersStorage = new Storage('../users');
+    require_once __DIR__ . '/../core/birkly_users.php';
+    require_once __DIR__ . '/../core/rights_cap_hooks.php';
+    $usersStorage = new Storage(birkly_users_write_dir());
     
     $userId = $actionData['id'] ?? $actionData['email'] ?? '';
     if (empty($userId)) {
@@ -1505,7 +1518,17 @@ function executeDeleteUser($actionData, $aiUser = null, $originalUserId = null) 
     }
     
     $userFile = $userId . '.json';
-    $result = $usersStorage->delete($userFile);
+    $userBefore = $usersStorage->read($userFile);
+    if (!is_array($userBefore)) {
+        return ['success' => false, 'message' => 'User not found'];
+    }
+    $userId = (string) ($userBefore['id'] ?? preg_replace('/\.json$/', '', $userFile));
+    $result = birkly_human_user_remove(
+        $usersStorage,
+        $userId,
+        $userBefore,
+        birkly_rights_cap_context_ai_approval()
+    );
     return $result ? ['success' => true, 'data' => []] : ['success' => false, 'message' => 'Failed to delete user'];
 }
 
@@ -1546,6 +1569,7 @@ function executeCreateRole($actionData, $aiUser = null, $originalUserId = null) 
 // Execute update role
 function executeUpdateRole($actionData, $aiUser = null, $originalUserId = null) {
     require_once __DIR__ . '/storage.php';
+    require_once __DIR__ . '/../core/rights_cap_hooks.php';
     $settingsStorage = new Storage('../settings');
     
     $roleId = $actionData['id'] ?? '';
@@ -1555,9 +1579,11 @@ function executeUpdateRole($actionData, $aiUser = null, $originalUserId = null) 
     
     $roles = $settingsStorage->read('roles.json') ?: [];
     $roleFound = false;
+    $existingRole = null;
     
     foreach ($roles as &$role) {
         if (($role['id'] ?? '') === $roleId) {
+            $existingRole = $role;
             if (isset($actionData['name'])) $role['name'] = $actionData['name'];
             if (isset($actionData['description'])) $role['description'] = $actionData['description'];
             if (isset($actionData['permissions'])) $role['permissions'] = $actionData['permissions'];
@@ -1571,12 +1597,21 @@ function executeUpdateRole($actionData, $aiUser = null, $originalUserId = null) 
     }
     
     $result = $settingsStorage->write('roles.json', $roles);
+    if ($result) {
+        birkly_rights_cap_after_role_saved(
+            $roleId,
+            is_array($existingRole) ? $existingRole : null,
+            $role,
+            birkly_rights_cap_context_ai_approval()
+        );
+    }
     return $result ? ['success' => true, 'data' => ['role' => $role]] : ['success' => false, 'message' => 'Failed to update role'];
 }
 
 // Execute delete role
 function executeDeleteRole($actionData, $aiUser = null, $originalUserId = null) {
     require_once __DIR__ . '/storage.php';
+    require_once __DIR__ . '/../core/rights_cap_hooks.php';
     $settingsStorage = new Storage('../settings');
     
     $roleId = $actionData['id'] ?? '';
@@ -1585,11 +1620,26 @@ function executeDeleteRole($actionData, $aiUser = null, $originalUserId = null) 
     }
     
     $roles = $settingsStorage->read('roles.json') ?: [];
+    $deletedRole = null;
+    foreach ($roles as $role) {
+        if (($role['id'] ?? '') === $roleId) {
+            $deletedRole = $role;
+            break;
+        }
+    }
     $roles = array_filter($roles, function($role) use ($roleId) {
         return ($role['id'] ?? '') !== $roleId;
     });
     
     $result = $settingsStorage->write('roles.json', array_values($roles));
+    if ($result) {
+        birkly_rights_cap_after_role_saved(
+            $roleId,
+            is_array($deletedRole) ? $deletedRole : null,
+            null,
+            birkly_rights_cap_context_ai_approval()
+        );
+    }
     return $result ? ['success' => true, 'data' => []] : ['success' => false, 'message' => 'Failed to delete role'];
 }
 
