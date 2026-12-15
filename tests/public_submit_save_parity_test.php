@@ -73,6 +73,13 @@ function psp_rrmdir(string $dir): void
     @rmdir($dir);
 }
 
+function psp_seed_sandbox_code(string $sandbox): void
+{
+    psp_copy_tree(PSP_ROOT . '/api', $sandbox . '/api');
+    psp_copy_tree(PSP_ROOT . '/core', $sandbox . '/core');
+    psp_copy_tree(PSP_ROOT . '/fieldtypes', $sandbox . '/fieldtypes');
+}
+
 function psp_copy_tree(string $src, string $dest): void
 {
     if (!is_dir($dest)) {
@@ -109,9 +116,7 @@ function psp_prepare_sandbox(): string
     mkdir($sandbox . '/data', 0775, true);
     file_put_contents($sandbox . '/settings/plugins.json', '{}');
     psp_copy_tree(PSP_FIXTURE . '/collections', $sandbox . '/content/collections');
-    exec('cp -a ' . escapeshellarg(PSP_ROOT . '/api') . ' ' . escapeshellarg($sandbox . '/api'));
-    exec('cp -a ' . escapeshellarg(PSP_ROOT . '/core') . ' ' . escapeshellarg($sandbox . '/core'));
-    exec('cp -a ' . escapeshellarg(PSP_ROOT . '/fieldtypes') . ' ' . escapeshellarg($sandbox . '/fieldtypes'));
+    psp_seed_sandbox_code($sandbox);
 
     return $sandbox;
 }
@@ -301,9 +306,7 @@ mkdir($signupSandbox . '/plugins', 0775, true);
 mkdir($signupSandbox . '/data', 0775, true);
 file_put_contents($signupSandbox . '/settings/plugins.json', '{}');
 psp_copy_tree(PSP_FIXTURE . '/collections', $signupSandbox . '/content/collections');
-exec('cp -a ' . escapeshellarg(PSP_ROOT . '/api') . ' ' . escapeshellarg($signupSandbox . '/api'));
-exec('cp -a ' . escapeshellarg(PSP_ROOT . '/core') . ' ' . escapeshellarg($signupSandbox . '/core'));
-exec('cp -a ' . escapeshellarg(PSP_ROOT . '/fieldtypes') . ' ' . escapeshellarg($signupSandbox . '/fieldtypes'));
+psp_seed_sandbox_code($signupSandbox);
 $signupSessions = $signupSandbox . '/sessions';
 mkdir($signupSessions, 0775, true);
 $signup = psp_run_submit($signupSandbox, [
