@@ -45,15 +45,20 @@ assert_true(
     'present entry_id is update'
 );
 
-$source = file_get_contents(__DIR__ . '/../api/admin_entries.php');
+$coreSave = file_get_contents(__DIR__ . '/../core/entry_save.php');
 assert_true(
-    str_contains($source, 'birkly_resolve_entry_save_action'),
-    'saveEntry uses resolve helper'
+    str_contains($coreSave, 'birkly_resolve_entry_save_action'),
+    'birkly_entry_save uses resolve helper'
 );
 assert_true(
-    str_contains($source, "do_action('birkly_entry_saved'") &&
-    str_contains($source, '$isNewEntry'),
+    str_contains($coreSave, "do_action('birkly_entry_saved'") &&
+    str_contains($coreSave, '$isNewEntry'),
     'birkly_entry_saved action includes is_new from isNewEntry'
+);
+$adminEntries = file_get_contents(__DIR__ . '/../api/admin_entries.php');
+assert_true(
+    str_contains($adminEntries, 'birkly_entry_save('),
+    'saveEntry delegates to birkly_entry_save'
 );
 
 $publicSubmit = file_get_contents(__DIR__ . '/../api/public_submit.php');

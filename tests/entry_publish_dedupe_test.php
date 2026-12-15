@@ -20,13 +20,13 @@ function assert_true(bool $cond, string $msg): void
 
 echo "Entry publish dedupe tests\n\n";
 
-$adminEntries = file_get_contents(__DIR__ . '/../api/admin_entries.php');
+$coreEntrySave = file_get_contents(__DIR__ . '/../core/entry_save.php');
 $entryEditorJs = file_get_contents(__DIR__ . '/../admin/js/entry-editor.js');
 $entryEditorTemplate = file_get_contents(__DIR__ . '/../admin/templates/entry-editor.html');
 
 assert_true(
-    str_contains($adminEntries, 'birkly_entry_matches_slug'),
-    'saveEntry upgrades duplicate slug creates to updates'
+    str_contains($coreEntrySave, 'birkly_entry_matches_slug'),
+    'admin save pipeline upgrades duplicate slug creates to updates'
 );
 assert_true(
     str_contains($entryEditorJs, 'knownEntryId'),
