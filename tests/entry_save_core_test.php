@@ -1,0 +1,143 @@
+<?php
+/**
+ * C1-1 core entry save options: suffix/error slug conflict, dry_run, origin stripping.
+ */
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+$failures = 0;
+
+function esc_fail(string $msg): void
+{
+    global $failures;
+    $failures++;
+    fwrite(STDERR, "FAIL: {$msg}\n");
+}
+
+function esc_ok(string $msg): void
+{
+    echo "PASS: {$msg}\n";
+}
+
+$sandbox = sys_get_temp_dir() . '/birkly-esc-' . getmypid();
+@mkdir($sandbox . '/content/collections/esp_slug/entries', 0775, true);
+@mkdir($sandbox . '/settings', 0775, true);
+file_put_contents($sandbox . '/settings/plugins.json', '{}');
+file_put_contents($sandbox . '/content/collections/esp_slug/collection.json', json_encode([
+    'slug' => 'esp_slug',
+    'id' => 'esp_slug',
+]));
+file_put_contents($sandbox . '/content/collections/esp_slug/schema.json', json_encode([
+    'fields' => [
+        ['name' => 'title', 'type' => 'text', 'label' => 'Title', 'required' => true],
+    ],
+]));
+
+$GLOBALS['__birkly_project_root'] = $sandbox;
+$GLOBALS['__birkly_plugin_state_settings_dir'] = $sandbox . '/settings';
+putenv('BIRKLY_DATA=' . $sandbox);
+
+require_once $root . '/core/plugins.php';
+require_once $root . '/core/entry_save.php';
+
+$actor = ['id' => 'core-test-admin', 'role' => 'admin', 'email' => 'core@test'];
+
+$existingId = 'existingslugentry0000001';
+file_put_contents(
+    $sandbox . '/content/collections/esp_slug/entries/' . $existingId . '.json',
+    json_encode([
+        'id' => $existingId,
+        'title' => 'First',
+        'slug' => 'taken-slug',
+        'status' => 'published',
+        'version' => 1,
+    ], JSON_PRETTY_PRINT)
+);
+
+$hookCount = 0;
+register_hook('after_entry_save', static function () use (&$hookCount) {
+    $hookCount++;
+});
+
+$beforeFiles = glob($sandbox . '/content/collections/esp_slug/entries/*.json') ?: [];
+
+$suffixResult = birkly_entry_save(
+    'esp_slug',
+    ['title' => 'Second', 'slug' => 'taken-slug', 'status' => 'published'],
+    $actor,
+    ['on_slug_conflict' => 'suffix']
+);
+$suffixId = (string) ($suffixResult['data']['id'] ?? '');
+$afterSuffix = glob($sandbox . '/content/collections/esp_slug/entries/*.json') ?: [];
+if (($suffixResult['status'] ?? '') !== 'ok' || $suffixId === '') {
+    esc_fail('suffix save returned ok with new id');
+} else {
+    $stored = json_decode((string) file_get_contents($sandbox . '/content/collections/esp_slug/entries/' . $suffixId . '.json'), true);
+    if (($stored['slug'] ?? '') !== 'taken-slug-2') {
+        esc_fail('suffix assigned taken-slug-2, got ' . ($stored['slug'] ?? ''));
+    } elseif ($suffixId === $existingId) {
+        esc_fail('suffix must not overwrite existing entry id');
+    } else {
+        esc_ok('suffix creates new entry with suffixed slug');
+    }
+}
+if (count($afterSuffix) !== count($beforeFiles) + 1) {
+    esc_fail('suffix should add exactly one entry file');
+}
+
+$errorResult = birkly_entry_save(
+    'esp_slug',
+    ['title' => 'Third', 'slug' => 'taken-slug', 'status' => 'published'],
+    $actor,
+    ['on_slug_conflict' => 'error']
+);
+if (($errorResult['status'] ?? '') !== 'error') {
+    esc_fail('error mode should reject slug collision');
+} else {
+    esc_ok('error mode rejects slug collision');
+}
+
+$hookCount = 0;
+$dry = birkly_entry_save(
+    'esp_slug',
+    ['title' => 'Dry entry', 'slug' => 'dry-run-slug', 'status' => 'published', 'origin' => ['type' => 'forged']],
+    $actor,
+    ['dry_run' => true, 'on_slug_conflict' => 'suffix']
+);
+$dryFiles = glob($sandbox . '/content/collections/esp_slug/entries/*.json') ?: [];
+if ($hookCount !== 0) {
+    esc_fail('dry_run must not fire after_entry_save');
+} elseif (count($dryFiles) !== count($afterSuffix)) {
+    esc_fail('dry_run must not create entry files');
+} elseif (empty($dry['valid']) || !isset($dry['entry_preview']) || isset($dry['entry_preview']['origin'])) {
+    esc_fail('dry_run preview missing or still contains forged origin');
+} else {
+    esc_ok('dry_run validates without writes or hooks');
+}
+
+$originStrip = birkly_entry_save(
+    'esp_slug',
+    [
+        'title' => 'Origin strip',
+        'slug' => 'origin-strip',
+        'status' => 'published',
+        '_origin' => 'ignored',
+        'origin' => ['channel' => 'forged'],
+    ],
+    $actor,
+    ['dry_run' => true]
+);
+$preview = $originStrip['entry_preview'] ?? [];
+if (isset($preview['origin']) || isset($preview['_origin'])) {
+    esc_fail('forged origin keys must be stripped from saved data');
+} else {
+    esc_ok('origin keys stripped from input data');
+}
+
+if ($failures > 0) {
+    fwrite(STDERR, "\n{$failures} failure(s)\n");
+    exit(1);
+}
+
+echo "\nAll entry_save_core_test checks passed.\n";
+exit(0);
