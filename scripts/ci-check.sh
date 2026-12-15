@@ -58,6 +58,7 @@ php tests/multilang_field_mode_test.php
 echo "==> Admin entry save parity (golden)"
 php tests/entry_save_parity_test.php
 php tests/entry_save_core_test.php
+php tests/sub_entry_dotted_id_test.php
 
 echo "==> MCP update_collection multilanguage tests"
 php tests/ai_update_collection_multilang_test.php

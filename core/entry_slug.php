@@ -311,13 +311,18 @@ function birkly_validate_content_entry_id(string $entryId): bool
         return false;
     }
 
+    if ($entryId[0] === '.') {
+        return false;
+    }
+
     if (strpos($entryId, '..') !== false
         || strpos($entryId, '/') !== false
         || strpos($entryId, '\\') !== false) {
         return false;
     }
 
-    return preg_match('/^[a-zA-Z0-9_-]+$/', $entryId) === 1;
+    // Allow uniqid-style ids (e.g. sub_6b214ac1066789.98271844) while blocking traversal.
+    return preg_match('/^[a-zA-Z0-9_.-]+$/', $entryId) === 1;
 }
 
 /**
