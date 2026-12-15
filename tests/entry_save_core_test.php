@@ -30,6 +30,7 @@ file_put_contents($sandbox . '/content/collections/esp_slug/collection.json', js
 file_put_contents($sandbox . '/content/collections/esp_slug/schema.json', json_encode([
     'fields' => [
         ['name' => 'title', 'type' => 'text', 'label' => 'Title', 'required' => true],
+        ['name' => 'origin', 'type' => 'text', 'label' => 'Origin'],
     ],
 ]));
 
@@ -114,7 +115,7 @@ $hookCount = 0;
 $beforeHookEvents = [];
 $dry = birkly_entry_save(
     'esp_slug',
-    ['title' => 'Dry entry', 'slug' => 'dry-run-slug', 'status' => 'published', 'origin' => ['type' => 'forged']],
+    ['title' => 'Dry entry', 'slug' => 'dry-run-slug', 'status' => 'published'],
     $actor,
     ['dry_run' => true, 'on_slug_conflict' => 'suffix']
 );
@@ -125,8 +126,8 @@ if ($hookCount !== 0) {
     esc_fail('dry_run must not fire before_entry_create/before_entry_save hooks (got: ' . implode(', ', $beforeHookEvents) . ')');
 } elseif (count($dryFiles) !== count($afterSuffix)) {
     esc_fail('dry_run must not create entry files');
-} elseif (empty($dry['valid']) || !isset($dry['entry_preview']) || isset($dry['entry_preview']['origin'])) {
-    esc_fail('dry_run preview missing or still contains forged origin');
+} elseif (empty($dry['valid']) || !isset($dry['entry_preview'])) {
+    esc_fail('dry_run preview missing');
 } else {
     esc_ok('dry_run validates without writes or hooks');
 }
@@ -147,23 +148,25 @@ if ($beforeHookEvents !== [] || $hookCount !== 0) {
     esc_ok('dry_run create skips before_entry_create hooks');
 }
 
-$originStrip = birkly_entry_save(
+$originField = birkly_entry_save(
     'esp_slug',
     [
-        'title' => 'Origin strip',
-        'slug' => 'origin-strip',
+        'title' => 'Origin field',
+        'slug' => 'origin-field',
         'status' => 'published',
+        'origin' => 'Ethiopia',
         '_origin' => 'ignored',
-        'origin' => ['channel' => 'forged'],
     ],
     $actor,
     ['dry_run' => true]
 );
-$preview = $originStrip['entry_preview'] ?? [];
-if (isset($preview['origin']) || isset($preview['_origin'])) {
-    esc_fail('forged origin keys must be stripped from saved data');
+$preview = $originField['entry_preview'] ?? [];
+if (isset($preview['_origin'])) {
+    esc_fail('_origin must be stripped from saved data');
+} elseif (($preview['origin'] ?? '') !== 'Ethiopia') {
+    esc_fail('schema field origin must be preserved on save');
 } else {
-    esc_ok('origin keys stripped from input data');
+    esc_ok('origin field preserved; _origin stripped');
 }
 
 if ($failures > 0) {

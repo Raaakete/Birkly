@@ -60,7 +60,7 @@ function birkly_entry_save_slug_suffix(string $collectionSlug, string $baseSlug,
  */
 function birkly_entry_save(string $collectionSlug, array $data, array $actor, array $options = []): array
 {
-    unset($data['origin'], $data['_origin']);
+    unset($data['_origin']);
     $entryData = $data;
     $entryId = trim((string) ($options['entry_id'] ?? ''));
     $action = birkly_resolve_entry_save_action($entryId);

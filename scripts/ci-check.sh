@@ -58,6 +58,7 @@ php tests/multilang_field_mode_test.php
 echo "==> Admin entry save parity (golden)"
 php tests/entry_save_parity_test.php
 php tests/entry_save_core_test.php
+php tests/sub_entry_save_core_test.php
 
 echo "==> Sub-entry save parity (golden)"
 php tests/sub_entry_save_parity_test.php
