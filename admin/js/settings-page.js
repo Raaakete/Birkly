@@ -197,6 +197,8 @@ function collectPermissions(form) {
 let activePluginsForRoles = [];
 let rolePluginPermissionsCatalog = [];
 let editingRolePluginPermissions = null;
+let editingRolePluginAccess = null;
+let editingRoleForPluginUi = null;
 
 async function loadRolePluginPermissionsCatalog() {
     try {
@@ -276,7 +278,8 @@ function populatePluginRolePermissions(containerId, groupId, role) {
             if (!permId) {
                 return;
             }
-            const checked = effectivePluginRolePermission(role, pluginId, permId, perm.defaults || {});
+            const effectiveChecked = effectivePluginRolePermission(role, pluginId, permId, perm.defaults || {});
+            const displayChecked = denied ? false : effectiveChecked;
             const explicit = role
                 && role.plugin_role_permissions
                 && role.plugin_role_permissions[pluginId]
@@ -284,8 +287,9 @@ function populatePluginRolePermissions(containerId, groupId, role) {
             const label = perm.label || permId;
             const desc = perm.description ? ' title="' + escapeHtml(perm.description) + '"' : '';
             const name = 'plugin_role_permissions[' + pluginId + '][' + permId + ']';
-            html += '<label class="check"><input type="checkbox" name="' + escapeHtml(name) + '" value="1"'
-                + (checked ? ' checked' : '')
+            const labelClass = denied ? ' check u-fg-secondary' : ' check';
+            html += '<label class="' + labelClass.trim() + '"><input type="checkbox" name="' + escapeHtml(name) + '" value="1"'
+                + (displayChecked ? ' checked' : '')
                 + (denied ? ' disabled' : '')
                 + (explicit ? ' data-explicit="1"' : '')
                 + ' data-plugin-id="' + escapeHtml(pluginId) + '" data-perm-id="' + escapeHtml(permId) + '"'
@@ -349,14 +353,15 @@ async function loadActivePluginsForRoles() {
     }
 }
 
-function populatePluginAccessGrid(gridId, role) {
+function populatePluginAccessGrid(gridId, role, options) {
     const grid = document.getElementById(gridId);
     if (!grid) {
         return;
     }
-    const denyList = role && role.plugin_access && Array.isArray(role.plugin_access.deny)
-        ? role.plugin_access.deny
-        : [];
+    const access = role && role.plugin_access ? role.plugin_access : null;
+    const mode = access && access.mode ? String(access.mode) : 'all';
+    const denyList = access && Array.isArray(access.deny) ? access.deny : [];
+    const allowList = access && Array.isArray(access.allow) ? access.allow : [];
     if (!activePluginsForRoles.length) {
         grid.innerHTML = '<p class="u-text-sm u-fg-secondary">' + escapeHtml(stT('settings_js_no_active_plugins', 'No active plugins')) + '</p>';
         return;
@@ -364,26 +369,77 @@ function populatePluginAccessGrid(gridId, role) {
     grid.innerHTML = activePluginsForRoles.map(function (plugin) {
         const id = plugin.id || '';
         const name = plugin.name || id;
-        const allowed = denyList.indexOf(id) === -1;
+        let allowed = denyList.indexOf(id) === -1;
+        if (mode === 'only') {
+            allowed = allowList.indexOf(id) !== -1;
+        }
         return '<label class="check"><input type="checkbox" name="plugin_access_allow" value="'
             + escapeHtml(id) + '"' + (allowed ? ' checked' : '') + '> '
             + escapeHtml(name) + '</label>';
     }).join('');
+    if (options && options.onAccessChange && options.form) {
+        grid.querySelectorAll('input[name="plugin_access_allow"]').forEach(function (input) {
+            input.addEventListener('change', options.onAccessChange);
+        });
+    }
 }
 
-function collectPluginAccess(form) {
-    if (!form || !activePluginsForRoles.length) {
+function roleForPluginUiFromForm(form) {
+    const base = editingRoleForPluginUi ? Object.assign({}, editingRoleForPluginUi) : { id: '' };
+    const access = collectPluginAccess(form, editingRolePluginAccess);
+    if (access) {
+        base.plugin_access = access;
+    } else if (editingRolePluginAccess) {
+        base.plugin_access = editingRolePluginAccess;
+    } else {
+        base.plugin_access = { mode: 'all' };
+    }
+    return base;
+}
+
+function collectPluginAccess(form, baselineAccess) {
+    if (!form) {
         return null;
     }
+    const activeIds = activePluginsForRoles.map(function (plugin) { return plugin.id; }).filter(Boolean);
+    const baseline = baselineAccess && typeof baselineAccess === 'object' ? baselineAccess : null;
+    const baselineMode = baseline && baseline.mode ? String(baseline.mode) : '';
+    const baselineDeny = baseline && Array.isArray(baseline.deny) ? baseline.deny.slice() : [];
+    const baselineAllow = baseline && Array.isArray(baseline.allow) ? baseline.allow.slice() : [];
+
+    if (!activePluginsForRoles.length) {
+        if (baselineMode === 'only' && baselineAllow.length) {
+            return { mode: 'only', allow: baselineAllow };
+        }
+        if (baselineDeny.length) {
+            return { mode: 'all_except', deny: baselineDeny };
+        }
+        return null;
+    }
+
     const allowed = Array.from(form.querySelectorAll('input[name="plugin_access_allow"]:checked'))
         .map(function (input) { return input.value; });
-    const deny = activePluginsForRoles
-        .map(function (plugin) { return plugin.id; })
-        .filter(function (id) { return id && allowed.indexOf(id) === -1; });
-    if (!deny.length) {
+
+    if (baselineMode === 'only') {
+        const inactiveAllow = baselineAllow.filter(function (id) { return activeIds.indexOf(id) === -1; });
+        const mergedAllow = allowed.concat(inactiveAllow).filter(function (id, index, all) {
+            return id && all.indexOf(id) === index;
+        });
+        if (!mergedAllow.length) {
+            return { mode: 'only', allow: [] };
+        }
+        return { mode: 'only', allow: mergedAllow };
+    }
+
+    const denyActive = activeIds.filter(function (id) { return id && allowed.indexOf(id) === -1; });
+    const inactiveDeny = baselineDeny.filter(function (id) { return activeIds.indexOf(id) === -1; });
+    const mergedDeny = denyActive.concat(inactiveDeny).filter(function (id, index, all) {
+        return id && all.indexOf(id) === index;
+    });
+    if (!mergedDeny.length) {
         return null;
     }
-    return { mode: 'all_except', deny: deny };
+    return { mode: 'all_except', deny: mergedDeny };
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -404,10 +460,25 @@ function openAddRoleModal() {
     if (form) form.reset();
     createPermissionsGrid('add-permissions-grid');
     editingRolePluginPermissions = null;
+    editingRolePluginAccess = null;
+    editingRoleForPluginUi = null;
     loadActivePluginsForRoles().then(function () {
         return loadRolePluginPermissionsCatalog();
     }).then(function () {
-        populatePluginAccessGrid('add-plugin-access-grid', null);
+        const form = document.getElementById('add-role-form');
+        populatePluginAccessGrid('add-plugin-access-grid', null, {
+            form: form,
+            onAccessChange: function () {
+                if (!form) {
+                    return;
+                }
+                populatePluginRolePermissions(
+                    'add-plugin-role-permissions-container',
+                    'add-plugin-role-permissions-group',
+                    roleForPluginUiFromForm(form)
+                );
+            },
+        });
         populatePluginRolePermissions('add-plugin-role-permissions-container', 'add-plugin-role-permissions-group', { id: '' });
     });
 }
@@ -452,7 +523,28 @@ async function editRole(roleId) {
             editingRolePluginPermissions = role.plugin_role_permissions
                 ? JSON.parse(JSON.stringify(role.plugin_role_permissions))
                 : {};
-            populatePluginAccessGrid('edit-plugin-access-grid', role);
+            editingRolePluginAccess = role.plugin_access
+                ? JSON.parse(JSON.stringify(role.plugin_access))
+                : null;
+            editingRoleForPluginUi = {
+                id: role.id,
+                plugin_role_permissions: editingRolePluginPermissions,
+                plugin_access: editingRolePluginAccess,
+            };
+            const editForm = document.getElementById('edit-role-form');
+            populatePluginAccessGrid('edit-plugin-access-grid', role, {
+                form: editForm,
+                onAccessChange: function () {
+                    if (!editForm) {
+                        return;
+                    }
+                    populatePluginRolePermissions(
+                        'edit-plugin-role-permissions-container',
+                        'edit-plugin-role-permissions-group',
+                        roleForPluginUiFromForm(editForm)
+                    );
+                },
+            });
             populatePluginRolePermissions('edit-plugin-role-permissions-container', 'edit-plugin-role-permissions-group', role);
 
         } else {
@@ -497,8 +589,8 @@ async function updateRole() {
     
     // Collect permissions
     const permissions = collectPermissions(form);
-    const pluginAccess = collectPluginAccess(form);
-    
+    const pluginAccess = collectPluginAccess(form, editingRolePluginAccess);
+
     const rolePayload = {
         id: roleId,
         name: roleName,
@@ -507,6 +599,8 @@ async function updateRole() {
     };
     if (pluginAccess) {
         rolePayload.plugin_access = pluginAccess;
+    } else if (editingRolePluginAccess) {
+        rolePayload.plugin_access = editingRolePluginAccess;
     } else {
         rolePayload.plugin_access = { mode: 'all' };
     }
@@ -566,7 +660,7 @@ async function createRole() {
     
     // Collect permissions
     const permissions = collectPermissions(form);
-    const pluginAccess = collectPluginAccess(form);
+    const pluginAccess = collectPluginAccess(form, null);
 
     const rolePayload = {
         id: roleName.toLowerCase().replace(/[^a-z0-9]/g, '-'),

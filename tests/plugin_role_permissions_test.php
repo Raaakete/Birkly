@@ -17,7 +17,7 @@ function c3_assert(bool $ok, string $label): void
     echo "OK: {$label}\n";
 }
 
-$fixtureDir = $root . '/tests/fixtures/c3_role_permissions_fixture';
+$fixtureDir = $root . '/tests/fixtures/c3_fixture';
 
 // --- Manifest validation ---
 $good = birkly_validate_plugin_role_permissions_manifest('c3_fixture', [
@@ -224,5 +224,50 @@ foreach ($coreRoles as $roleId) {
         c3_assert($now === $tableBefore[$roleId][$perm], "core permission unchanged {$roleId}/{$perm}");
     }
 }
+
+// plugin_access: inactive plugin deny survives save when not shown in the form
+birkly_plugin_role_permissions_reset_cache();
+$GLOBALS['birkly_plugins'] = [
+    'commerce' => [
+        'id' => 'commerce',
+        'name' => 'Commerce',
+        'active' => false,
+        'path' => $fixtureDir,
+    ],
+    'c3_fixture' => [
+        'id' => 'c3_fixture',
+        'name' => 'C3 fixture',
+        'active' => true,
+        'path' => $fixtureDir,
+        'role_permissions' => json_decode((string) file_get_contents($fixtureDir . '/plugin.json'), true)['role_permissions'],
+    ],
+];
+$editorWithCommerceDeny = [
+    'id' => 'editor',
+    'permissions' => ['collections' => ['view']],
+    'plugin_access' => ['mode' => 'all_except', 'deny' => ['commerce', 'c3_fixture']],
+];
+$uiAllAccess = birkly_sanitize_role_for_save([
+    'id' => 'editor',
+    'permissions' => ['collections' => ['view']],
+    'plugin_access' => ['mode' => 'all'],
+], $editorWithCommerceDeny);
+c3_assert(
+    in_array('commerce', $uiAllAccess['plugin_access']['deny'] ?? [], true),
+    'sanitize preserves deny for inactive commerce when UI sends mode all'
+);
+c3_assert(
+    !in_array('c3_fixture', $uiAllAccess['plugin_access']['deny'] ?? [], true),
+    'active plugin deny may be cleared when UI allows all active plugins'
+);
+$uiEmptyDeny = birkly_sanitize_role_for_save([
+    'id' => 'editor',
+    'permissions' => ['collections' => ['view']],
+    'plugin_access' => ['mode' => 'all_except', 'deny' => []],
+], $editorWithCommerceDeny);
+c3_assert(
+    in_array('commerce', $uiEmptyDeny['plugin_access']['deny'] ?? [], true),
+    'sanitize merges inactive commerce into empty deny list'
+);
 
 echo "plugin_role_permissions_test: PASS\n";

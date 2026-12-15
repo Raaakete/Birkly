@@ -439,5 +439,13 @@ function birkly_sanitize_role_for_save(array $role, ?array $existing = null): ar
         unset($role['plugin_role_permissions']);
     }
 
+    if (array_key_exists('plugin_access', $role)) {
+        $incomingAccess = is_array($role['plugin_access']) ? $role['plugin_access'] : ['mode' => 'all'];
+        $existingAccess = is_array($existing['plugin_access'] ?? null) ? $existing['plugin_access'] : null;
+        $role['plugin_access'] = birkly_merge_role_plugin_access($incomingAccess, $existingAccess);
+    } elseif (is_array($existing['plugin_access'] ?? null)) {
+        $role['plugin_access'] = $existing['plugin_access'];
+    }
+
     return $role;
 }

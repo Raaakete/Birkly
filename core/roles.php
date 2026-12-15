@@ -165,3 +165,67 @@ function birkly_user_plugin_allowed(array $user, string $pluginId): bool
     $role = (string) ($user['role'] ?? 'viewer');
     return birkly_role_plugin_allowed($role, $pluginId);
 }
+
+/**
+ * Merge plugin_access on role save: keep deny/allow entries for plugins not shown in the admin form (inactive).
+ *
+ * @param array<string, mixed> $incomingAccess
+ * @param array<string, mixed>|null $existingAccess
+ * @return array<string, mixed>
+ */
+function birkly_merge_role_plugin_access(array $incomingAccess, ?array $existingAccess): array
+{
+    if (!function_exists('get_all_plugins')) {
+        require_once __DIR__ . '/plugins.php';
+    }
+
+    $activeIds = [];
+    foreach (get_all_plugins() as $id => $plugin) {
+        if (!empty($plugin['active'])) {
+            $activeIds[] = (string) $id;
+        }
+    }
+
+    $mode = (string) ($incomingAccess['mode'] ?? 'all');
+    $existingAccess = is_array($existingAccess) ? $existingAccess : null;
+
+    if ($mode === 'only') {
+        $allow = array_map('strval', is_array($incomingAccess['allow'] ?? null) ? $incomingAccess['allow'] : []);
+        $existingAllow = is_array($existingAccess['allow'] ?? null) ? array_map('strval', $existingAccess['allow']) : [];
+        foreach ($existingAllow as $pluginId) {
+            if (!in_array($pluginId, $activeIds, true) && !in_array($pluginId, $allow, true)) {
+                $allow[] = $pluginId;
+            }
+        }
+        $allow = array_values(array_unique($allow));
+
+        return ['mode' => 'only', 'allow' => $allow];
+    }
+
+    $deny = array_map('strval', is_array($incomingAccess['deny'] ?? null) ? $incomingAccess['deny'] : []);
+    if ($mode === 'all' && $deny === []) {
+        $existingDeny = is_array($existingAccess['deny'] ?? null) ? array_map('strval', $existingAccess['deny']) : [];
+        $inactiveDeny = array_values(array_filter(
+            $existingDeny,
+            static fn (string $id): bool => !in_array($id, $activeIds, true)
+        ));
+        if ($inactiveDeny !== []) {
+            return ['mode' => 'all_except', 'deny' => $inactiveDeny];
+        }
+
+        return ['mode' => 'all'];
+    }
+
+    $existingDeny = is_array($existingAccess['deny'] ?? null) ? array_map('strval', $existingAccess['deny']) : [];
+    foreach ($existingDeny as $pluginId) {
+        if (!in_array($pluginId, $activeIds, true) && !in_array($pluginId, $deny, true)) {
+            $deny[] = $pluginId;
+        }
+    }
+    $deny = array_values(array_unique($deny));
+    if ($deny === []) {
+        return ['mode' => 'all'];
+    }
+
+    return ['mode' => 'all_except', 'deny' => $deny];
+}
