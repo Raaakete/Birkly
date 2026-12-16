@@ -24,14 +24,20 @@ function birkly_mail_transport_log(array $payload, array $connection): array
         'to' => $payload['to'] ?? [],
         'from' => $payload['from'] ?? '',
         'subject' => $payload['subject'] ?? '',
-        'body_preview' => substr(strip_tags((string) ($payload['html'] ?? $payload['text'] ?? '')), 0, 240),
+        'body_preview' => function_exists('mb_substr')
+            ? mb_substr(strip_tags((string) ($payload['html'] ?? $payload['text'] ?? '')), 0, 240, 'UTF-8')
+            : substr(strip_tags((string) ($payload['html'] ?? $payload['text'] ?? '')), 0, 240),
         'attachments' => array_map(static fn(array $att): string => (string) ($att['filename'] ?? ''), is_array($payload['attachments'] ?? null) ? $payload['attachments'] : []),
         'tags' => $payload['tags'] ?? [],
         'metadata' => $payload['metadata'] ?? [],
     ];
 
     $file = $logDir . '/mail.jsonl';
-    file_put_contents($file, json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX);
+    $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+        $jsonFlags |= JSON_INVALID_UTF8_SUBSTITUTE;
+    }
+    file_put_contents($file, json_encode($entry, $jsonFlags) . "\n", FILE_APPEND | LOCK_EX);
 
     return birkly_mail_result('logged', 'log', $connection['id'] ?? null, $connection['alias'] ?? null, null, [
         'logged_at' => $entry['timestamp'],
