@@ -208,6 +208,17 @@ function birkly_mcp_generate_key(): string
     return bin2hex(random_bytes(32));
 }
 
+/**
+ * @throws InvalidArgumentException When the human may not assign this endpoint role.
+ */
+function birkly_mcp_assert_human_can_assign_endpoint_role(array $human, string $role): void
+{
+    require_once __DIR__ . '/ai_permissions.php';
+    if (!birkly_ai_user_can_assign_connection_role($human, $role)) {
+        throw new InvalidArgumentException('You cannot assign this role to an MCP endpoint');
+    }
+}
+
 function birkly_mcp_endpoint_to_ai_user(array $endpoint): array
 {
     return [

@@ -706,11 +706,11 @@
         ];
 
         try {
-            const response = await fetch(birklyApiUrl('/api/roles.php?action=list_roles'));
+            const response = await fetch(birklyApiUrl('/api/ai_connections.php?action=assignable_roles'));
             const result = await response.json();
             const roles = (result.status === 'ok' && Array.isArray(result.roles) && result.roles.length > 0)
                 ? result.roles
-                : legacyRoles;
+                : legacyRoles.filter(role => role.id === 'viewer');
 
             select.innerHTML = roles.map(role => {
                 const roleId = role.id || role.name || '';

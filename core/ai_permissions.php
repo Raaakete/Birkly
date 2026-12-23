@@ -190,3 +190,168 @@ function birkly_ai_enforce_action_permission(array $aiUser, string $actionType):
 
     return null;
 }
+
+/**
+ * Flat permission list for a role id (settings roles or legacy fallback).
+ *
+ * @return string[]
+ */
+function birkly_ai_flat_permissions_for_role(string $roleId): array
+{
+    if (!function_exists('getPermissionsForRole')) {
+        require_once __DIR__ . '/../api/ai_helpers.php';
+    }
+
+    return getPermissionsForRole($roleId);
+}
+
+/**
+ * Whether a human may assign an AI connection role (target permissions ⊆ assigner).
+ */
+function birkly_ai_user_can_assign_connection_role(array $user, string $roleId): bool
+{
+    $roleId = trim($roleId);
+    if ($roleId === '') {
+        return false;
+    }
+
+    if (checkPermission($user, '*')) {
+        return true;
+    }
+
+    $targetPerms = birkly_ai_flat_permissions_for_role($roleId);
+    if (in_array('*', $targetPerms, true)) {
+        return false;
+    }
+
+    foreach ($targetPerms as $permission) {
+        if (!is_string($permission) || $permission === '') {
+            continue;
+        }
+        if (!checkPermission($user, $permission)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Role records the session user may assign to an outbound AI connection.
+ *
+ * @return list<array<string, mixed>>
+ */
+function birkly_ai_assignable_connection_roles_for_user(array $user): array
+{
+    require_once __DIR__ . '/../core/roles.php';
+
+    $roles = birkly_ensure_default_roles();
+    $out = [];
+    foreach ($roles as $role) {
+        if (!is_array($role)) {
+            continue;
+        }
+        $roleId = (string) ($role['id'] ?? $role['name'] ?? '');
+        if ($roleId === '') {
+            continue;
+        }
+        if (birkly_ai_user_can_assign_connection_role($user, $roleId)) {
+            $out[] = $role;
+        }
+    }
+
+    if ($out === []) {
+        $legacy = [
+            ['id' => 'viewer', 'name' => 'Viewer', 'description' => 'Read-only'],
+            ['id' => 'author', 'name' => 'Author', 'description' => 'Create content'],
+            ['id' => 'editor', 'name' => 'Editor', 'description' => 'Create & Edit'],
+            ['id' => 'admin', 'name' => 'Admin', 'description' => 'Full access'],
+        ];
+        foreach ($legacy as $legacyRole) {
+            if (birkly_ai_user_can_assign_connection_role($user, (string) $legacyRole['id'])) {
+                $out[] = $legacyRole;
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Resolve the human account executing an AI action (session, reviewer, or MCP authorizer).
+ *
+ * @return array<string, mixed>|null
+ */
+function birkly_ai_resolve_acting_human_user(?array $approval = null, ?array $aiUser = null): ?array
+{
+    if (!empty($_SESSION['user']) && is_array($_SESSION['user'])) {
+        $sessionId = function_exists('birkly_ai_resolve_session_user_id')
+            ? birkly_ai_resolve_session_user_id($_SESSION['user'])
+            : trim((string) ($_SESSION['user']['id'] ?? ''));
+        if ($sessionId !== '') {
+            return $_SESSION['user'];
+        }
+    }
+
+    $userId = '';
+    if (is_array($approval)) {
+        $reviewedBy = trim((string) ($approval['reviewed_by'] ?? ''));
+        if ($reviewedBy !== '') {
+            $userId = $reviewedBy;
+        }
+    }
+    if ($userId === '' && is_array($aiUser)) {
+        $userId = trim((string) ($aiUser['authorized_by'] ?? ''));
+    }
+
+    if ($userId === '') {
+        return null;
+    }
+
+    require_once __DIR__ . '/ai_agents.php';
+
+    return birkly_ai_agents_load_authorizer_user($userId);
+}
+
+/**
+ * API-key inbound MCP: the endpoint record is the principal (no OAuth authorizer on the actor).
+ */
+function birkly_ai_is_api_key_mcp_endpoint_principal(array $aiUser): bool
+{
+    return ($aiUser['type'] ?? '') === 'mcp_endpoint'
+        && trim((string) ($aiUser['authorized_by'] ?? '')) === '';
+}
+
+/**
+ * Enforce connection role and acting human may both run the action.
+ *
+ * @return array{success: false, message: string}|null
+ */
+function birkly_ai_enforce_dual_action_permission(
+    array $aiUser,
+    string $actionType,
+    ?array $humanUser = null,
+    ?array $approval = null
+): ?array {
+    $denied = birkly_ai_enforce_action_permission($aiUser, $actionType);
+    if ($denied !== null) {
+        return $denied;
+    }
+
+    if ($humanUser === null) {
+        $humanUser = birkly_ai_resolve_acting_human_user($approval, $aiUser);
+    }
+
+    if ($humanUser === null) {
+        if (birkly_ai_is_api_key_mcp_endpoint_principal($aiUser)) {
+            return null;
+        }
+
+        return [
+            'success' => false,
+            'message' => 'Permission denied for action ' . $actionType . ' (no acting user)',
+        ];
+    }
+
+    return birkly_ai_enforce_action_permission($humanUser, $actionType);
+}
