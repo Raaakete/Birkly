@@ -22,6 +22,7 @@ require_once 'validate.php';
 require_once __DIR__ . '/../core/csrf.php';
 require_once 'ai_helpers.php';
 require_once __DIR__ . '/../core/ai_tool_registry.php';
+require_once __DIR__ . '/../core/ai_permissions.php';
 
 ensureEncryptionKeyBootstrapped();
 
@@ -39,6 +40,19 @@ $action = $input['action'] ?? $_GET['action'] ?? '';
 
 // All actions require authentication (but not a specific permission)
 requireAuth();
+
+// Roles the current user may assign to a new or updated connection
+if ($action === 'assignable_roles') {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    if (!headers_sent()) {
+        header('Content-Type: application/json');
+    }
+    $roles = birkly_ai_assignable_connection_roles_for_user($_SESSION['user'] ?? []);
+    echo json_encode(['status' => 'ok', 'roles' => $roles]);
+    exit;
+}
 
 // List AI connections
 if ($action === 'list') {
@@ -126,6 +140,15 @@ if ($action === 'create') {
             header('Content-Type: application/json');
         }
         echo json_encode(['status' => 'error', 'message' => 'API key is required']);
+        exit;
+    }
+
+    $sessionUser = $_SESSION['user'] ?? [];
+    if (!birkly_ai_user_can_assign_connection_role($sessionUser, (string) $role)) {
+        if (!headers_sent()) {
+            header('Content-Type: application/json');
+        }
+        echo json_encode(['status' => 'error', 'message' => 'You cannot assign this role to a connection']);
         exit;
     }
 
@@ -276,6 +299,14 @@ if ($action === 'update') {
                     $aiUser[$field] = (bool)$value;
                 }
                 error_log("AI Connection Update: Setting require_approval to " . var_export($aiUser[$field], true) . " (from " . var_export($value, true) . ")");
+            } elseif ($field === 'role') {
+                $newRole = (string) $updates[$field];
+                if (!birkly_ai_user_can_assign_connection_role($_SESSION['user'] ?? [], $newRole)) {
+                    echo json_encode(['status' => 'error', 'message' => 'You cannot assign this role to a connection']);
+                    exit;
+                }
+                $aiUser[$field] = $newRole;
+                error_log("AI Connection Update: Setting $field to " . var_export($newRole, true));
             } else {
                 $aiUser[$field] = $updates[$field];
                 error_log("AI Connection Update: Setting $field to " . var_export($updates[$field], true));

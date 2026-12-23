@@ -32,6 +32,14 @@ p70_assert(
 );
 
 // V7 — built-in assistant approval copy (no personal connector toggle reference)
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+$_SESSION['user'] = [
+    'id' => 'p70_admin',
+    'role' => 'admin',
+    'email' => 'p70-admin@test.local',
+];
 $adminUser = [
     'id' => 'ai_chat_1',
     'role' => 'admin',
@@ -58,9 +66,16 @@ $mcpUser['require_approval'] = true;
 $testRoot = sys_get_temp_dir() . '/birkly-p70-mcp-' . uniqid();
 mkdir($testRoot . '/settings', 0755, true);
 mkdir($testRoot . '/logs', 0755, true);
+mkdir($testRoot . '/users', 0755, true);
+file_put_contents($testRoot . '/users/p70_admin.json', json_encode([
+    'id' => 'p70_admin',
+    'email' => 'p70-admin@test.local',
+    'role' => 'admin',
+], JSON_THROW_ON_ERROR));
 $GLOBALS['__birkly_project_root'] = $testRoot;
 putenv('BIRKLY_SECRETS_KEY=' . bin2hex(random_bytes(32)));
 
+$mcpUser['authorized_by'] = 'p70_admin';
 $mcpResult = birkly_ai_dispatch_tool_call('connections_health', [], $mcpUser, 'mcp');
 $mcpText = $mcpResult['content'][0]['text'] ?? '';
 $mcpData = json_decode($mcpText, true);
