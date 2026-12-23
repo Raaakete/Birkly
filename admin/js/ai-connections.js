@@ -771,7 +771,7 @@
                         usersList.innerHTML = result.data.users.map(user => `
                             <label style="display: block; padding: 0.5rem; cursor: pointer;">
                                 <input type="checkbox" name="allowed_users[]" value="${escapeHtml(user.id)}" class="user-checkbox">
-                                <span>${escapeHtml(user.name || user.email)} (${escapeHtml(user.role)})</span>
+                                <span>${escapeHtml(user.name || user.email)}${user.role ? ` (${escapeHtml(user.role)})` : ''}</span>
                             </label>
                         `).join('');
                     } else {

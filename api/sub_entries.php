@@ -386,7 +386,7 @@ if ($action === 'delete') {
         exit;
     }
     
-    requireAuth('manage_content');
+    requireAuth('delete');
     
     $parent_collection = $input['parent_collection'] ?? '';
     $parent_entry_id = $input['parent_entry_id'] ?? '';

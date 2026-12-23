@@ -105,6 +105,23 @@ function birkly_list_role_ids(): array
 }
 
 /**
+ * Whether a role may sign in to the CMS admin panel (distinct from public site member roles).
+ */
+function birkly_role_can_use_admin_panel(string $roleId): bool
+{
+    $roleId = strtolower(trim($roleId));
+    if ($roleId === '' || $roleId === 'superadmin') {
+        return $roleId === 'superadmin';
+    }
+
+    if (in_array($roleId, ['admin', 'editor', 'author', 'viewer'], true)) {
+        return true;
+    }
+
+    return birkly_role_find($roleId) !== null;
+}
+
+/**
  * @return array<string, mixed>|null
  */
 function birkly_role_find(string $idOrName): ?array

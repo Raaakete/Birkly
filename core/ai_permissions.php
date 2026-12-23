@@ -49,16 +49,16 @@ function birkly_ai_action_permission_map(): array
         // Sub-entry writes
         'create_sub_entry' => ['write', 'manage_content'],
         'update_sub_entry' => ['write', 'manage_content'],
-        'delete_sub_entry' => ['delete', 'manage_content'],
+        'delete_sub_entry' => ['delete'],
 
         // Content writes
         'create_collection' => ['manage_content', 'write'],
         'update_collection' => ['manage_content', 'write'],
         'save_collection_groups' => ['manage_content', 'write'],
-        'delete_collection' => ['delete', 'manage_content'],
+        'delete_collection' => ['delete'],
         'create_entry' => ['write', 'manage_content'],
         'update_entry' => ['write', 'manage_content'],
-        'delete_entry' => ['delete', 'manage_content'],
+        'delete_entry' => ['delete'],
 
         // Media writes
         'upload_media' => ['upload', 'manage_media'],

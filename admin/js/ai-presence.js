@@ -2700,18 +2700,29 @@
                 refreshAllRenders(data);
                 state.publishState = data.publish_state || getPublishState(data);
                 maybeShowSetup(data);
-                if (!state.canEdit) {
+                if (!state.canEdit || discoverySettingsReadOnly()) {
                     var saveBtn = document.getElementById('ai-presence-save-draft');
                     var pubBtn = document.getElementById('ai-presence-publish-btn');
                     if (saveBtn) saveBtn.disabled = true;
                     if (pubBtn) pubBtn.disabled = true;
                 }
+                if (discoverySettingsReadOnly() && typeof global.refreshDiscoveryReadOnlyControls === 'function') {
+                    global.refreshDiscoveryReadOnlyControls();
+                }
                 return loadVersions();
             });
     }
 
+    function discoverySettingsReadOnly() {
+        return window.DiscoveryPageCanManageSettings === false;
+    }
+
     function saveDraft(options) {
         options = options || {};
+        if (discoverySettingsReadOnly()) {
+            toast(t('discovery_settings_readonly', 'Only admins can change site-wide Discovery and SEO settings.'), 'error');
+            return Promise.reject(new Error('readonly'));
+        }
         return postJson({ action: 'save_draft', draft: state.draft }).then(function (res) {
             if (res.status !== 'ok') throw new Error(res.message || 'Save failed');
             state.draft = res.data.draft;
@@ -2730,6 +2741,10 @@
     }
 
     function publishInternal(showFeedback) {
+        if (discoverySettingsReadOnly()) {
+            toast(t('discovery_settings_readonly', 'Only admins can change site-wide Discovery and SEO settings.'), 'error');
+            return Promise.reject(new Error('readonly'));
+        }
         if (state.publishingInProgress) return Promise.reject(new Error(t('ag_publish_in_progress', 'Publish already in progress')));
         state.publishingInProgress = true;
         var wasNeverPublished = getPublishState({ publish_state: state.publishState, meta: state.meta }).never_published;
@@ -2764,6 +2779,10 @@
     }
 
     function unpublish() {
+        if (discoverySettingsReadOnly()) {
+            toast(t('discovery_settings_readonly', 'Only admins can change site-wide Discovery and SEO settings.'), 'error');
+            return Promise.reject(new Error('readonly'));
+        }
         if (state.publishingInProgress) {
             return Promise.reject(new Error(t('ag_publish_in_progress', 'Publish already in progress')));
         }
@@ -4233,6 +4252,10 @@
     }
 
     function saveWebmcp() {
+        if (window.DiscoveryPageCanManageSettings === false) {
+            toast(t('discovery_settings_readonly', 'Only admins can change this'), 'error');
+            return Promise.resolve();
+        }
         if (state.webmcpSaving) return Promise.resolve();
         state.webmcpSaving = true;
         return postJsonTo(webmcpApiUrl(), { action: 'save', config: state.webmcpConfig })

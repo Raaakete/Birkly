@@ -1360,6 +1360,7 @@
         "discovery_js_redirect_saved": "Redirect guardado",
         "discovery_js_save_failed": "Guardar failed",
         "discovery_js_saved": "Guardard",
+        "discovery_settings_readonly": "Solo los administradores pueden cambiar la configuración de Discovery y SEO del sitio. Puede seguir consultando la configuración actual.",
         "discovery_js_scan_found_pages": "encontrado {n} main page(s)",
         "discovery_js_scan_posts_from_collections": "{n} publicación(es) de colecciones",
         "discovery_js_scan_templates_detected": "{n} plantilla(s) repetida(s) detectada(s)",

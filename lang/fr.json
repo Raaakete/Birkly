@@ -1360,6 +1360,7 @@
         "discovery_js_redirect_saved": "Redirection enregistrée",
         "discovery_js_save_failed": "Échec de l’enregistrement",
         "discovery_js_saved": "Enregistré",
+        "discovery_settings_readonly": "Seuls les administrateurs peuvent modifier les paramètres Discovery et SEO du site. Vous pouvez toujours consulter la configuration actuelle.",
         "discovery_js_scan_found_pages": "{n} page(s) principale(s) trouvée(s)",
         "discovery_js_scan_posts_from_collections": "{n} publication(s) depuis les collections",
         "discovery_js_scan_templates_detected": "{n} modèle(s) répétitif(s) détecté(s)",

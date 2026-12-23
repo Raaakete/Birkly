@@ -630,6 +630,9 @@ if ($action === 'create_test_notification') {
         echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
         exit;
     }
+
+    require_once __DIR__ . '/../core/api_mutation_guard.php';
+    birkly_api_require_manage_settings();
     
     $userId = $_SESSION['user']['id'] ?? '';
     $userEmail = $_SESSION['user']['email'] ?? '';
