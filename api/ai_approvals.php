@@ -64,6 +64,13 @@ if ($action === 'create') {
         echo json_encode(['status' => 'error', 'message' => 'You do not have permission to queue actions for this connection']);
         exit;
     }
+
+    require_once __DIR__ . '/../core/ai_permissions.php';
+    $queueDenied = birkly_ai_enforce_dual_action_permission($aiConnection, $actionType, $currentUser);
+    if ($queueDenied !== null) {
+        echo json_encode(['status' => 'error', 'message' => $queueDenied['message']]);
+        exit;
+    }
     
     $approvalId = 'approval_' . bin2hex(random_bytes(8));
     $approval = [

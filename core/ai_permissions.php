@@ -314,6 +314,15 @@ function birkly_ai_resolve_acting_human_user(?array $approval = null, ?array $ai
 }
 
 /**
+ * API-key inbound MCP: the endpoint record is the principal (no OAuth authorizer on the actor).
+ */
+function birkly_ai_is_api_key_mcp_endpoint_principal(array $aiUser): bool
+{
+    return ($aiUser['type'] ?? '') === 'mcp_endpoint'
+        && trim((string) ($aiUser['authorized_by'] ?? '')) === '';
+}
+
+/**
  * Enforce connection role and acting human may both run the action.
  *
  * @return array{success: false, message: string}|null
@@ -334,6 +343,10 @@ function birkly_ai_enforce_dual_action_permission(
     }
 
     if ($humanUser === null) {
+        if (birkly_ai_is_api_key_mcp_endpoint_principal($aiUser)) {
+            return null;
+        }
+
         return [
             'success' => false,
             'message' => 'Permission denied for action ' . $actionType . ' (no acting user)',

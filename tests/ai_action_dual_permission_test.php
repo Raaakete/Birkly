@@ -148,4 +148,83 @@ $assignableIds = array_map(static fn ($r) => (string) ($r['id'] ?? ''), $assigna
 ai_perm_assert(!in_array('admin', $assignableIds, true), 'assignable roles for viewer exclude admin');
 ai_perm_assert(in_array('viewer', $assignableIds, true), 'assignable roles for viewer include viewer');
 
+$apiKeyEndpoint = [
+    'id' => 'mcp_ep_apikey',
+    'type' => 'mcp_endpoint',
+    'role' => 'admin',
+];
+ai_perm_assert(
+    birkly_ai_is_api_key_mcp_endpoint_principal($apiKeyEndpoint),
+    'api-key MCP endpoint is principal-only actor'
+);
+ai_perm_assert(
+    birkly_ai_enforce_dual_action_permission($apiKeyEndpoint, 'create_entry') === null,
+    'admin api-key endpoint runs create_entry without a human session'
+);
+ai_perm_assert(
+    birkly_ai_enforce_dual_action_permission($apiKeyEndpoint, 'cms_admin_action') === null,
+    'admin api-key endpoint runs cms_admin_action without a human session'
+);
+
+$viewerEndpoint = [
+    'id' => 'mcp_ep_viewer',
+    'type' => 'mcp_endpoint',
+    'role' => 'viewer',
+];
+ai_perm_assert(
+    birkly_ai_enforce_dual_action_permission($viewerEndpoint, 'create_entry') !== null,
+    'viewer api-key endpoint cannot run create_entry'
+);
+
+$oauthEndpointActor = [
+    'id' => 'mcp_ep_oauth',
+    'type' => 'mcp_endpoint',
+    'role' => 'admin',
+    'authorized_by' => 'missing_authorizer',
+];
+ai_perm_assert(
+    !birkly_ai_is_api_key_mcp_endpoint_principal($oauthEndpointActor),
+    'OAuth MCP actor is not treated as api-key principal'
+);
+$sessionBackupForOauth = $_SESSION;
+$_SESSION = [];
+ai_perm_assert(
+    birkly_ai_enforce_dual_action_permission($oauthEndpointActor, 'create_entry') !== null,
+    'OAuth MCP actor still requires a resolvable human for dual check'
+);
+$_SESSION = $sessionBackupForOauth;
+
+$mcpRoleRejected = false;
+try {
+    require_once $root . '/core/mcp_endpoints.php';
+    birkly_mcp_assert_human_can_assign_endpoint_role($viewer, 'admin');
+} catch (InvalidArgumentException) {
+    $mcpRoleRejected = true;
+}
+ai_perm_assert($mcpRoleRejected, 'viewer cannot assign admin role on MCP endpoint create');
+
+$queueAtCreateDenied = birkly_ai_enforce_dual_action_permission(
+    ['id' => 'ai_conn', 'type' => 'ai', 'role' => 'admin'],
+    'update_user',
+    $viewer
+);
+ai_perm_assert($queueAtCreateDenied !== null, 'viewer refused to queue update_user at create time');
+
+$savedSession = $_SESSION;
+$_SESSION = [];
+require_once $root . '/core/ai_tool_registry.php';
+$connRoot = sys_get_temp_dir() . '/birkly-ai-mcp-dispatch-' . bin2hex(random_bytes(4));
+mkdir($connRoot . '/settings', 0755, true);
+mkdir($connRoot . '/logs', 0755, true);
+$GLOBALS['__birkly_project_root'] = $connRoot;
+putenv('BIRKLY_SECRETS_KEY=' . bin2hex(random_bytes(32)));
+$dispatch = birkly_ai_dispatch_tool_call('connections_health', [], $apiKeyEndpoint, 'mcp');
+$dispatchText = $dispatch['content'][0]['text'] ?? '';
+$dispatchData = json_decode($dispatchText, true);
+ai_perm_assert(
+    is_array($dispatchData) && ($dispatchData['status'] ?? '') === 'ok',
+    'api-key endpoint dispatch connections_health without session'
+);
+$_SESSION = $savedSession;
+
 echo "ai_action_dual_permission_test: PASS ({$aiPermCheckCount} checks)\n";

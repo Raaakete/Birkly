@@ -11,13 +11,6 @@ $testRoot = sys_get_temp_dir() . '/birkly-mcp-conn-test-' . uniqid();
 mkdir($testRoot, 0755, true);
 mkdir($testRoot . '/settings', 0755, true);
 mkdir($testRoot . '/logs', 0755, true);
-mkdir($testRoot . '/users', 0755, true);
-$humanAdminId = 'human_mcp_admin';
-file_put_contents($testRoot . '/users/' . $humanAdminId . '.json', json_encode([
-    'id' => $humanAdminId,
-    'email' => 'mcp-admin@test.local',
-    'role' => 'admin',
-], JSON_THROW_ON_ERROR));
 
 $GLOBALS['__birkly_project_root'] = $testRoot;
 putenv('BIRKLY_SECRETS_KEY=' . bin2hex(random_bytes(32)));
@@ -55,7 +48,6 @@ $adminUser = [
     'role' => 'admin',
     'require_approval' => false,
     'name' => 'Admin',
-    'authorized_by' => $humanAdminId,
 ];
 
 $viewerUser = [
