@@ -706,11 +706,11 @@
         ];
 
         try {
-            const response = await fetch(birklyApiUrl('/api/roles.php?action=list_roles'));
+            const response = await fetch(birklyApiUrl('/api/ai_connections.php?action=assignable_roles'));
             const result = await response.json();
             const roles = (result.status === 'ok' && Array.isArray(result.roles) && result.roles.length > 0)
                 ? result.roles
-                : legacyRoles;
+                : legacyRoles.filter(role => role.id === 'viewer');
 
             select.innerHTML = roles.map(role => {
                 const roleId = role.id || role.name || '';
@@ -771,7 +771,7 @@
                         usersList.innerHTML = result.data.users.map(user => `
                             <label style="display: block; padding: 0.5rem; cursor: pointer;">
                                 <input type="checkbox" name="allowed_users[]" value="${escapeHtml(user.id)}" class="user-checkbox">
-                                <span>${escapeHtml(user.name || user.email)} (${escapeHtml(user.role)})</span>
+                                <span>${escapeHtml(user.name || user.email)}${user.role ? ` (${escapeHtml(user.role)})` : ''}</span>
                             </label>
                         `).join('');
                     } else {

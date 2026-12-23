@@ -23,9 +23,7 @@ require_once __DIR__ . '/../core/csrf.php';
 require_once __DIR__ . '/../core/discovery.php';
 require_once __DIR__ . '/../core/site_seo.php';
 require_once __DIR__ . '/../core/site_seo_url_map.php';
-
-// Same permission as the Discovery, Agent Guide, and AI Presence screens.
-requireAuth('read');
+require_once __DIR__ . '/../core/api_mutation_guard.php';
 
 $raw = $GLOBALS['__birkly_discovery_test_raw_body'] ?? file_get_contents('php://input');
 if (!is_string($raw)) {
@@ -37,6 +35,10 @@ if (!is_array($input)) {
 }
 $input = sanitize_input($input);
 $action = $input['action'] ?? $_GET['action'] ?? 'get';
+
+if (in_array($action, birkly_api_discovery_read_actions(), true)) {
+    requireAuth('read');
+}
 
 if ($action === 'get') {
     try {
@@ -54,6 +56,15 @@ if ($action === 'get') {
     }
     echo $payload;
     exit;
+}
+
+if (!in_array($action, birkly_api_discovery_read_actions(), true)) {
+    if (!isset($_SESSION['user'])) {
+        http_response_code(401);
+        echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+        exit;
+    }
+    birkly_api_require_manage_settings();
 }
 
 $csrf = $input['_csrf'] ?? '';

@@ -108,7 +108,21 @@
         return meta ? meta.getAttribute('content') || '' : '';
     }
 
+    function discoveryCanManageSettings() {
+        return global.DiscoveryPageCanManageSettings !== false;
+    }
+
+    function discoveryReadOnlyMessage() {
+        return t(
+            'discovery_settings_readonly',
+            'Only admins can change site-wide Discovery and SEO settings. You can still review the current configuration.'
+        );
+    }
+
     function postJson(body) {
+        if (!discoveryCanManageSettings()) {
+            return Promise.reject(new Error(discoveryReadOnlyMessage()));
+        }
         return fetch(apiUrl('/api/discovery.php'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -632,6 +646,9 @@
     }
 
     function savePack(packId, patch) {
+        if (!discoveryCanManageSettings()) {
+            return Promise.reject(new Error(discoveryReadOnlyMessage()));
+        }
         return postJson({ action: 'save_pack', pack: packId, patch: patch }).then(function (res) {
             if (res.status !== 'ok') throw new Error(res.message || t('discovery_js_save_failed', 'Save failed'));
             state.status = res.data;
@@ -900,6 +917,7 @@
                 meta.hidden = true;
             }
         }
+        refreshDiscoveryReadOnlyControls();
     }
 
     function buildUrlMapRowsFromSeo(seo) {
@@ -1018,6 +1036,7 @@
                 + escapeHtml(binding.id || '') + '">' + escapeHtml(t('discovery_seo_bindings_remove', 'Remove')) + '</button>';
             list.appendChild(card);
         });
+        refreshDiscoveryReadOnlyControls();
     }
 
     function escapeHtml(str) {
@@ -1414,6 +1433,78 @@
         }
     }
 
+    var discoveryReadOnlyObserver = null;
+
+    function refreshDiscoveryReadOnlyControls() {
+        if (discoveryCanManageSettings()) {
+            return;
+        }
+        var page = document.querySelector('.discovery-page');
+        if (page) {
+            page.setAttribute('data-disc-settings-readonly', '1');
+            if (!page.querySelector('.disc-settings-readonly-note')) {
+                var note = document.createElement('div');
+                note.className = 'callout callout-info disc-settings-readonly-note u-mb-4';
+                note.textContent = discoveryReadOnlyMessage();
+                var hub = page.querySelector('.disc-hub');
+                if (hub && hub.parentNode) {
+                    hub.parentNode.insertBefore(note, hub);
+                } else {
+                    page.insertBefore(note, page.firstChild);
+                }
+            }
+        }
+        document.querySelectorAll('.disc-hub, #disc-ap-embed, .disc-page-bars').forEach(function (scope) {
+            scope.querySelectorAll('input, select, textarea, button.button, button.btn, a.button').forEach(function (el) {
+                if (el.closest('[role="tablist"]')) {
+                    return;
+                }
+                if (el.tagName === 'A' && el.getAttribute('target') === '_blank') {
+                    return;
+                }
+                el.disabled = true;
+                el.setAttribute('aria-disabled', 'true');
+            });
+        });
+        [
+            'disc-seo-save',
+            'disc-seo-publish-btn',
+            'disc-seo-unpublish',
+            'disc-save-bar-save',
+            'disc-save-bar-publish',
+            'ai-presence-save-draft',
+            'ai-presence-publish-btn',
+            'ai-presence-unpublish-btn',
+        ].forEach(function (id) {
+            var btn = document.getElementById(id);
+            if (btn) {
+                btn.hidden = true;
+            }
+        });
+    }
+
+    function applyDiscoverySettingsReadOnly() {
+        if (discoveryCanManageSettings()) {
+            return;
+        }
+        refreshDiscoveryReadOnlyControls();
+        if (discoveryReadOnlyObserver || typeof MutationObserver !== 'function') {
+            return;
+        }
+        var roots = document.querySelectorAll('.discovery-page, .disc-page-bars, #disc-ap-embed');
+        if (!roots.length) {
+            return;
+        }
+        discoveryReadOnlyObserver = new MutationObserver(function () {
+            refreshDiscoveryReadOnlyControls();
+        });
+        roots.forEach(function (root) {
+            discoveryReadOnlyObserver.observe(root, { childList: true, subtree: true });
+        });
+    }
+
+    global.refreshDiscoveryReadOnlyControls = refreshDiscoveryReadOnlyControls;
+
     function init() {
         if (global.__DISCOVERY_INIT_DONE__) {
             return;
@@ -1424,6 +1515,7 @@
             return;
         }
         global.__DISCOVERY_INIT_DONE__ = true;
+        applyDiscoverySettingsReadOnly();
         var jsGuard = document.getElementById('disc-js-guard');
         if (jsGuard) jsGuard.hidden = true;
         if (typeof global.resetAgentGuideUiChrome === 'function') {

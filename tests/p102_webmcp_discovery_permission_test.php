@@ -1,9 +1,7 @@
 <?php
 /**
- * P102-M9 — WebMCP and Discovery use the screen permission (read).
- * A viewer who can open those screens can still load and save.
- * A session that only has manage_settings cannot.
- * Saves go to a temporary project root so live settings files stay untouched.
+ * Discovery and WebMCP API permissions — read for all signed-in roles with `read`;
+ * writes require manage_settings. Uses a temporary project root for saves.
  */
 
 declare(strict_types=1);
@@ -91,6 +89,7 @@ PHP);
 
 $viewer = ['email' => 'viewer@example.com', 'role' => 'viewer', 'permissions' => ['read', 'read_media']];
 $settingsOnly = ['email' => 'ops@example.com', 'role' => 'billing', 'permissions' => ['manage_settings']];
+$admin = ['email' => 'admin@example.com', 'role' => 'admin', 'permissions' => ['*']];
 
 $webmcpGet = p102_settings_run($root, $project, 'api/webmcp.php', '__birkly_webmcp_test_raw_body', $viewer, '');
 $webmcpDecoded = json_decode($webmcpGet, true);
@@ -100,7 +99,7 @@ if (!is_array($webmcpDecoded) || ($webmcpDecoded['status'] ?? '') !== 'ok' || !i
 
 $webmcpDenied = p102_settings_run($root, $project, 'api/webmcp.php', '__birkly_webmcp_test_raw_body', $settingsOnly, '');
 if (!str_contains($webmcpDenied, 'Forbidden')) {
-    p102_settings_fail('manage_settings-only WebMCP get was not forbidden: ' . $webmcpDenied, $errors);
+    p102_settings_fail('manage_settings-only WebMCP get without read was not forbidden: ' . $webmcpDenied, $errors);
 }
 
 $webmcpAnon = p102_settings_run($root, $project, 'api/webmcp.php', '__birkly_webmcp_test_raw_body', null, '');
@@ -108,19 +107,7 @@ if (!str_contains($webmcpAnon, 'Unauthorized')) {
     p102_settings_fail('anonymous WebMCP get was not unauthorized: ' . $webmcpAnon, $errors);
 }
 
-$webmcpNoCsrf = p102_settings_run(
-    $root,
-    $project,
-    'api/webmcp.php',
-    '__birkly_webmcp_test_raw_body',
-    $viewer,
-    json_encode(['action' => 'save', 'config' => ['enabled' => true]])
-);
-if (!str_contains($webmcpNoCsrf, 'Invalid CSRF token') || is_file($project . '/settings/webmcp.json')) {
-    p102_settings_fail('WebMCP save without CSRF was accepted: ' . $webmcpNoCsrf, $errors);
-}
-
-$webmcpSave = p102_settings_run(
+$webmcpViewerSave = p102_settings_run(
     $root,
     $project,
     'api/webmcp.php',
@@ -132,31 +119,30 @@ $webmcpSave = p102_settings_run(
         'config' => ['enabled' => true, 'form_allowlist' => ['contact']],
     ])
 );
-$webmcpSaveDecoded = json_decode($webmcpSave, true);
-$webmcpStored = is_file($project . '/settings/webmcp.json')
-    ? json_decode((string) file_get_contents($project . '/settings/webmcp.json'), true)
-    : null;
-if (!is_array($webmcpSaveDecoded) || ($webmcpSaveDecoded['status'] ?? '') !== 'ok') {
-    p102_settings_fail('viewer WebMCP save failed: ' . $webmcpSave, $errors);
-} elseif (!is_array($webmcpStored) || empty($webmcpStored['enabled']) || ($webmcpStored['form_allowlist'] ?? []) !== ['contact']) {
-    p102_settings_fail('viewer WebMCP save did not persist the allowlist', $errors);
+if (!str_contains($webmcpViewerSave, 'Forbidden') || is_file($project . '/settings/webmcp.json')) {
+    p102_settings_fail('viewer WebMCP save must be forbidden: ' . $webmcpViewerSave, $errors);
 }
 
-$webmcpDeniedSave = p102_settings_run(
+$webmcpAdminSave = p102_settings_run(
     $root,
     $project,
     'api/webmcp.php',
     '__birkly_webmcp_test_raw_body',
-    $settingsOnly,
+    $admin,
     json_encode([
         'action' => 'save',
         '_csrf' => 'p102-csrf',
-        'config' => ['enabled' => false, 'form_allowlist' => ['stolen']],
+        'config' => ['enabled' => true, 'form_allowlist' => ['contact']],
     ])
 );
-$webmcpAfterDeny = json_decode((string) file_get_contents($project . '/settings/webmcp.json'), true);
-if (!str_contains($webmcpDeniedSave, 'Forbidden') || ($webmcpAfterDeny['form_allowlist'] ?? []) !== ['contact']) {
-    p102_settings_fail('manage_settings-only WebMCP save changed config: ' . $webmcpDeniedSave, $errors);
+$webmcpSaveDecoded = json_decode($webmcpAdminSave, true);
+$webmcpStored = is_file($project . '/settings/webmcp.json')
+    ? json_decode((string) file_get_contents($project . '/settings/webmcp.json'), true)
+    : null;
+if (!is_array($webmcpSaveDecoded) || ($webmcpSaveDecoded['status'] ?? '') !== 'ok') {
+    p102_settings_fail('admin WebMCP save failed: ' . $webmcpAdminSave, $errors);
+} elseif (!is_array($webmcpStored) || empty($webmcpStored['enabled']) || ($webmcpStored['form_allowlist'] ?? []) !== ['contact']) {
+    p102_settings_fail('admin WebMCP save did not persist the allowlist', $errors);
 }
 
 $discoveryGet = p102_settings_run($root, $project, 'api/discovery.php', '__birkly_discovery_test_raw_body', $viewer, '');
@@ -167,10 +153,10 @@ if (!is_array($discoveryDecoded) || ($discoveryDecoded['status'] ?? '') !== 'ok'
 
 $discoveryDenied = p102_settings_run($root, $project, 'api/discovery.php', '__birkly_discovery_test_raw_body', $settingsOnly, '');
 if (!str_contains($discoveryDenied, 'Forbidden')) {
-    p102_settings_fail('manage_settings-only Discovery get was not forbidden: ' . $discoveryDenied, $errors);
+    p102_settings_fail('manage_settings-only Discovery get without read was not forbidden: ' . $discoveryDenied, $errors);
 }
 
-$discoverySave = p102_settings_run(
+$discoveryViewerSave = p102_settings_run(
     $root,
     $project,
     'api/discovery.php',
@@ -183,30 +169,30 @@ $discoverySave = p102_settings_run(
         'patch' => ['delivery' => ['mode' => 'manual']],
     ])
 );
-$discoverySaveDecoded = json_decode($discoverySave, true);
+if (!str_contains($discoveryViewerSave, 'Forbidden')) {
+    p102_settings_fail('viewer Discovery save must be forbidden: ' . $discoveryViewerSave, $errors);
+}
+
+$discoveryAdminSave = p102_settings_run(
+    $root,
+    $project,
+    'api/discovery.php',
+    '__birkly_discovery_test_raw_body',
+    $admin,
+    json_encode([
+        'action' => 'save_pack',
+        '_csrf' => 'p102-csrf',
+        'pack' => 'agent_guide',
+        'patch' => ['delivery' => ['mode' => 'manual']],
+    ])
+);
+$discoverySaveDecoded = json_decode($discoveryAdminSave, true);
 $discoveryStored = is_file($project . '/settings/discovery.json')
     ? json_decode((string) file_get_contents($project . '/settings/discovery.json'), true)
     : null;
 $savedMode = $discoveryStored['packs']['agent_guide']['delivery']['mode'] ?? '';
 if (!is_array($discoverySaveDecoded) || ($discoverySaveDecoded['status'] ?? '') !== 'ok' || $savedMode !== 'manual') {
-    p102_settings_fail('viewer Discovery save failed: ' . $discoverySave, $errors);
-}
-
-$discoveryNoCsrf = p102_settings_run(
-    $root,
-    $project,
-    'api/discovery.php',
-    '__birkly_discovery_test_raw_body',
-    $viewer,
-    json_encode([
-        'action' => 'save_pack',
-        'pack' => 'agent_guide',
-        'patch' => ['delivery' => ['mode' => 'download']],
-    ])
-);
-$discoveryAfter = json_decode((string) file_get_contents($project . '/settings/discovery.json'), true);
-if (!str_contains($discoveryNoCsrf, 'Invalid CSRF token') || ($discoveryAfter['packs']['agent_guide']['delivery']['mode'] ?? '') !== 'manual') {
-    p102_settings_fail('Discovery save without CSRF changed the pack: ' . $discoveryNoCsrf, $errors);
+    p102_settings_fail('admin Discovery save failed: ' . $discoveryAdminSave, $errors);
 }
 
 foreach ($liveFiles as $path) {

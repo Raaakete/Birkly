@@ -197,6 +197,7 @@ switch ($action) {
         exit;
         
     case 'delete':
+        requireAuth('delete');
         // Delete demo content and website
         $deleteContent = $input['delete_content'] ?? true;
         $deleteWebsite = $input['delete_website'] ?? true;

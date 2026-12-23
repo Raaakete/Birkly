@@ -66,6 +66,8 @@ if (!validate_csrf_token($csrf)) {
 
 try {
     if ($action === 'create') {
+        $role = (string) ($input['role'] ?? 'viewer');
+        birkly_mcp_assert_human_can_assign_endpoint_role($_SESSION['user'] ?? [], $role);
         $endpoint = birkly_mcp_create_endpoint($input, $_SESSION['user']['id'] ?? 'unknown');
         log_security_event('mcp_endpoint_created', ['endpoint_id' => $endpoint['id']]);
         echo json_encode([
@@ -82,6 +84,9 @@ try {
 
     if ($action === 'update') {
         $id = $input['id'] ?? '';
+        if (isset($input['role'])) {
+            birkly_mcp_assert_human_can_assign_endpoint_role($_SESSION['user'] ?? [], (string) $input['role']);
+        }
         $endpoint = birkly_mcp_update_endpoint($id, $input);
         if (!$endpoint) {
             http_response_code(404);

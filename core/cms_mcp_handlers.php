@@ -436,6 +436,11 @@ function cms_mcp_handler_mcp_endpoints(string $subAction, array $input, array $a
             $endpoint = birkly_mcp_find_endpoint($id);
             return $endpoint ? cms_mcp_ok(['endpoint' => birkly_mcp_scrub_endpoint($endpoint)]) : cms_mcp_error('Endpoint not found');
         case 'create':
+            $newRole = (string) ($input['role'] ?? 'viewer');
+            require_once __DIR__ . '/ai_permissions.php';
+            if (!birkly_ai_user_can_assign_connection_role($aiUser, $newRole)) {
+                return cms_mcp_error('You cannot assign this role to an MCP endpoint');
+            }
             $created = birkly_mcp_create_endpoint($input, (string) ($aiUser['id'] ?? 'mcp'));
             $plainKey = (string) ($created['mcp_api_key'] ?? '');
             unset($created['mcp_api_key']);
@@ -445,6 +450,12 @@ function cms_mcp_handler_mcp_endpoints(string $subAction, array $input, array $a
             ]);
         case 'update':
             $id = (string) ($input['id'] ?? '');
+            if (isset($input['role'])) {
+                require_once __DIR__ . '/ai_permissions.php';
+                if (!birkly_ai_user_can_assign_connection_role($aiUser, (string) $input['role'])) {
+                    return cms_mcp_error('You cannot assign this role to an MCP endpoint');
+                }
+            }
             $updated = birkly_mcp_update_endpoint($id, $input);
             return $updated ? cms_mcp_ok(['endpoint' => birkly_mcp_scrub_endpoint($updated)]) : cms_mcp_error('Update failed');
         case 'rotate':

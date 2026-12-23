@@ -362,7 +362,7 @@ function birkly_ai_dispatch_tool_call(string $toolName, array $arguments, array 
         $arguments = ['slug' => $arguments['slug']];
     }
 
-    $denied = birkly_ai_enforce_action_permission($aiUser, $actionType);
+    $denied = birkly_ai_enforce_dual_action_permission($aiUser, $actionType);
     if ($denied !== null) {
         return ['isError' => true, 'content' => [['type' => 'text', 'text' => $denied['message']]]];
     }

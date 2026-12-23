@@ -3233,9 +3233,15 @@ function getUsersData() {
     require_once __DIR__ . '/../core/settings_secret_redaction.php';
     $users = array_map('birkly_redact_user_for_admin_response', $users);
 
+    require_once __DIR__ . '/../core/roles.php';
+    $assignableRoles = array_values(array_filter(
+        birkly_list_role_ids(),
+        static fn (string $roleId): bool => birkly_role_can_use_admin_panel($roleId)
+    ));
+
     return [
         'users' => $users,
-        'roles' => ['admin', 'editor', 'viewer']
+        'roles' => $assignableRoles !== [] ? $assignableRoles : ['admin', 'editor', 'author', 'viewer'],
     ];
 }
 

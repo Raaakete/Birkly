@@ -1387,6 +1387,7 @@
         "discovery_js_redirect_saved": "Weiterleitung gespeichert",
         "discovery_js_save_failed": "Speichern fehlgeschlagen",
         "discovery_js_saved": "Gespeichert",
+        "discovery_settings_readonly": "Nur Administratoren können die site-weiten Discovery- und SEO-Einstellungen ändern. Sie können die aktuelle Konfiguration weiterhin einsehen.",
         "discovery_js_scan_found_pages": "{n} Hauptseite(n) gefunden",
         "discovery_js_scan_posts_from_collections": "{n} Beitrag/Beiträge aus Sammlungen",
         "discovery_js_scan_templates_detected": "{n} wiederholende Vorlage(n) erkannt",

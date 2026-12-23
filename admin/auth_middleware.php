@@ -61,10 +61,10 @@ function requireAdminAuth() {
 
     require_once __DIR__ . '/../core/security_policy.php';
     birkly_enforce_2fa_policy_for_admin_page();
-    
-    // Check if user has admin access
-    $userRole = $_SESSION['user']['role'] ?? 'viewer';
-    if (!in_array($userRole, ['admin', 'editor', 'viewer'])) {
+
+    require_once __DIR__ . '/../core/roles.php';
+    $userRole = (string) ($_SESSION['user']['role'] ?? 'viewer');
+    if (!birkly_role_can_use_admin_panel($userRole)) {
         header('Location: ' . birkly_url('/admin/login.php?error=access_denied'));
         exit;
     }
