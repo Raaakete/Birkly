@@ -33,10 +33,10 @@ function is_plugins_tab_active(string $tab): bool {
 
 // Helper function to get active plugin navigation
 function get_active_plugin_navigation(): array {
-    if (function_exists('birkly_plugin_admin_sidebar_navigation')) {
-        $shelfNav = birkly_plugin_admin_sidebar_navigation();
-        if ($shelfNav !== []) {
-            return $shelfNav;
+    if (function_exists('birkly_plugin_admin_sidebar_navigation_resolved')) {
+        $resolved = birkly_plugin_admin_sidebar_navigation_resolved();
+        if ($resolved !== null) {
+            return $resolved;
         }
     }
 

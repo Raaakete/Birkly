@@ -278,6 +278,31 @@ function birkly_plugin_admin_sidebar_navigation(): array
     return $nav;
 }
 
+/**
+ * Shelf-backed plugin sidebar links when the admin shelf has active plugin meta.
+ * Returns null only when the caller should use legacy plugins.json navigation (no shelf meta).
+ *
+ * @return list<array<string, mixed>>|null
+ */
+function birkly_plugin_admin_sidebar_navigation_resolved(): ?array
+{
+    if (!function_exists('birkly_plugin_admin_sidebar_navigation')) {
+        return null;
+    }
+
+    $activeMeta = get_active_plugin_admin_meta();
+    if ($activeMeta !== []) {
+        return birkly_plugin_admin_sidebar_navigation();
+    }
+
+    $shelfNav = birkly_plugin_admin_sidebar_navigation();
+    if ($shelfNav !== []) {
+        return $shelfNav;
+    }
+
+    return null;
+}
+
 function birkly_plugin_admin_page_permission(string $page_slug): ?string
 {
     $meta = get_plugin_admin_meta_for_page($page_slug);
