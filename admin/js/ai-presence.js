@@ -4233,6 +4233,10 @@
     }
 
     function saveWebmcp() {
+        if (window.DiscoveryPageCanManageSettings === false) {
+            toast(t('discovery_settings_readonly', 'Only admins can change this'), 'error');
+            return Promise.resolve();
+        }
         if (state.webmcpSaving) return Promise.resolve();
         state.webmcpSaving = true;
         return postJsonTo(webmcpApiUrl(), { action: 'save', config: state.webmcpConfig })

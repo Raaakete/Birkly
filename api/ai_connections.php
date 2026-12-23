@@ -562,6 +562,9 @@ if ($action === 'get_users') {
     while (ob_get_level() > 0) {
         ob_end_clean();
     }
+
+    $canManageSettings = isset($_SESSION['user'])
+        && checkPermission($_SESSION['user'], 'manage_settings');
     
     $userList = [];
     
@@ -573,12 +576,15 @@ if ($action === 'get_users') {
             if ($user && (!isset($user['type']) || $user['type'] !== 'ai')) {
                 // Only return human users, not AI users
                 unset($user['password']);
-                $userList[] = [
+                $row = [
                     'id' => $user['id'] ?? md5($user['email'] ?? ''),
-                    'email' => $user['email'] ?? '',
                     'name' => $user['name'] ?? $user['email'] ?? '',
-                    'role' => $user['role'] ?? 'viewer'
                 ];
+                if ($canManageSettings) {
+                    $row['email'] = $user['email'] ?? '';
+                    $row['role'] = $user['role'] ?? 'viewer';
+                }
+                $userList[] = $row;
             }
         }
     }

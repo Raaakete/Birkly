@@ -61,6 +61,14 @@ if (\$mode === 'editor') {
     ];
     \$_SESSION['csrf_token'] = 'p102-csrf';
     \$_SESSION['last_activity'] = time();
+} elseif (\$mode === 'author') {
+    \$_SESSION['user'] = [
+        'id' => 'p102-author',
+        'role' => 'author',
+        'permissions' => ['read', 'manage_content'],
+    ];
+    \$_SESSION['csrf_token'] = 'p102-csrf';
+    \$_SESSION['last_activity'] = time();
 }
 require \$root . '/api/components.php';
 PHP);
@@ -162,6 +170,14 @@ try {
     $getJson = json_decode($get, true);
     if (!is_array($getJson) || ($getJson['component']['name'] ?? '') !== 'P102 Probe') {
         p102_components_fail('editor get should return the saved component: ' . $get, $errors);
+    }
+
+    $authorDelete = p102_components_run($root, 'author', ['action' => 'delete', 'slug' => $slug], json_encode([
+        'slug' => $slug,
+        '_csrf' => 'p102-csrf',
+    ], JSON_THROW_ON_ERROR));
+    if (!str_contains($authorDelete, 'Forbidden')) {
+        p102_components_fail('author delete must be forbidden: ' . $authorDelete, $errors);
     }
 
     $delete = p102_components_run($root, 'editor', ['action' => 'delete', 'slug' => $slug], json_encode([

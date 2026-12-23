@@ -64,6 +64,7 @@ $__birklyCanManageSettings = isset($_SESSION['user']) && function_exists('checkP
     require_once __DIR__ . '/../../core/discovery_admin_assets.php';
     birkly_echo_discovery_admin_script_tags();
     ?>
+    <script<?= $__birklyScriptNonceAttr ?>>window.DiscoveryPageCanManageSettings = <?= $__birklyCanManageSettings ? 'true' : 'false' ?>;</script>
     <?php endif; ?>
     <script<?= $__birklyScriptNonceAttr ?>>
     (function () {

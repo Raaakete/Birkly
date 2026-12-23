@@ -1414,6 +1414,45 @@
         }
     }
 
+    function applyDiscoverySettingsReadOnly() {
+        if (global.DiscoveryPageCanManageSettings !== false) {
+            return;
+        }
+        var page = document.querySelector('.discovery-page');
+        if (page) {
+            page.setAttribute('data-disc-settings-readonly', '1');
+            if (!page.querySelector('.disc-settings-readonly-note')) {
+                var note = document.createElement('div');
+                note.className = 'callout callout-info disc-settings-readonly-note u-mb-4';
+                note.textContent = t(
+                    'discovery_settings_readonly',
+                    'Only admins can change site-wide Discovery and SEO settings. You can still review the current configuration.'
+                );
+                var hub = page.querySelector('.disc-hub');
+                if (hub && hub.parentNode) {
+                    hub.parentNode.insertBefore(note, hub);
+                } else {
+                    page.insertBefore(note, page.firstChild);
+                }
+            }
+        }
+        document.querySelectorAll(
+            '.disc-hub input, .disc-hub select, .disc-hub textarea, .disc-hub button.button'
+        ).forEach(function (el) {
+            if (el.closest('[role="tablist"]')) {
+                return;
+            }
+            el.disabled = true;
+            el.setAttribute('aria-disabled', 'true');
+        });
+        ['disc-seo-publish-btn', 'disc-seo-unpublish', 'disc-save-bar-save', 'disc-save-bar-publish'].forEach(function (id) {
+            var btn = document.getElementById(id);
+            if (btn) {
+                btn.hidden = true;
+            }
+        });
+    }
+
     function init() {
         if (global.__DISCOVERY_INIT_DONE__) {
             return;
@@ -1424,6 +1463,7 @@
             return;
         }
         global.__DISCOVERY_INIT_DONE__ = true;
+        applyDiscoverySettingsReadOnly();
         var jsGuard = document.getElementById('disc-js-guard');
         if (jsGuard) jsGuard.hidden = true;
         if (typeof global.resetAgentGuideUiChrome === 'function') {
