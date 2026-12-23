@@ -68,3 +68,19 @@ function birkly_api_require_manage_settings(): void
         exit;
     }
 }
+
+/**
+ * @return list<string>
+ */
+function birkly_api_discovery_read_actions(): array
+{
+    return ['get'];
+}
+
+/**
+ * @return list<string>
+ */
+function birkly_api_webmcp_read_actions(): array
+{
+    return ['get'];
+}

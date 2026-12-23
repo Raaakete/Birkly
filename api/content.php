@@ -27,7 +27,14 @@ haru_secure_session_start();
 requireAuth('manage_content');
 
 $storage = get_storage('../content');
-$input = json_decode(file_get_contents('php://input'), true);
+$rawBody = $GLOBALS['__birkly_content_test_raw_body'] ?? file_get_contents('php://input');
+if (!is_string($rawBody)) {
+    $rawBody = '';
+}
+$input = json_decode($rawBody !== '' ? $rawBody : '{}', true);
+if (!is_array($input)) {
+    $input = [];
+}
 $action = $input['action'] ?? $_GET['action'] ?? '';
 
 // Handle collections
@@ -287,7 +294,7 @@ if ($action === 'delete_collection') {
         echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
         exit;
     }
-    requireAuth('manage_content');
+    requireAuth('delete');
     $id = $input['id'] ?? '';
     if (empty($id)) {
         echo json_encode(['status' => 'error', 'message' => 'Collection id required']);
@@ -813,7 +820,7 @@ if ($action === 'delete_entry') {
         echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
         exit;
     }
-    requireAuth('manage_content');
+    requireAuth('delete');
     $collection = $input['collection'] ?? '';
     $id = $input['id'] ?? '';
     $dir = '';

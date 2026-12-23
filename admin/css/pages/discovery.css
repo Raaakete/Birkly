@@ -608,3 +608,29 @@ body[data-admin-page="discovery"]:not([data-admin-tab="agent-guide"]) #ag-wizard
 }
 
 .ap-hub--discovery-embed .ai-presence-item-list .btn-link:hover { text-decoration: underline; }
+
+/* Non-admins: review-only Discovery / Agent Guide / WebMCP (controls may mount after first paint). */
+.discovery-page[data-disc-settings-readonly="1"] .main-actions-bar--sticky,
+.discovery-page[data-disc-settings-readonly="1"] .disc-page-bars .main-actions-bar {
+  pointer-events: none;
+}
+
+.discovery-page[data-disc-settings-readonly="1"] #disc-seo-save,
+.discovery-page[data-disc-settings-readonly="1"] #disc-seo-publish-btn,
+.discovery-page[data-disc-settings-readonly="1"] #disc-seo-unpublish,
+.discovery-page[data-disc-settings-readonly="1"] #ai-presence-save-draft,
+.discovery-page[data-disc-settings-readonly="1"] #ai-presence-publish-btn,
+.discovery-page[data-disc-settings-readonly="1"] #ai-presence-unpublish-btn,
+.discovery-page[data-disc-settings-readonly="1"] [data-binding-delete],
+.discovery-page[data-disc-settings-readonly="1"] [data-binding-edit],
+.discovery-page[data-disc-settings-readonly="1"] [data-url-edit],
+.discovery-page[data-disc-settings-readonly="1"] [data-redirect-edit],
+.discovery-page[data-disc-settings-readonly="1"] [data-redirect-delete],
+.discovery-page[data-disc-settings-readonly="1"] .disc-binding-card__remove {
+  display: none !important;
+}
+
+.discovery-page[data-disc-settings-readonly="1"] .disc-hub :is(input, select, textarea, button.button):not([role="tablist"] *),
+.discovery-page[data-disc-settings-readonly="1"] #disc-ap-embed :is(input, select, textarea, button.button):not([role="tablist"] *) {
+  pointer-events: none;
+}

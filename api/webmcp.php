@@ -23,9 +23,7 @@ require_once 'auth.php';
 require_once 'validate.php';
 require_once __DIR__ . '/../core/csrf.php';
 require_once __DIR__ . '/../core/webmcp.php';
-
-// Same permission as the Agent Guide and Discovery screens (admin/index.php).
-requireAuth('read');
+require_once __DIR__ . '/../core/api_mutation_guard.php';
 
 $raw = $GLOBALS['__birkly_webmcp_test_raw_body'] ?? file_get_contents('php://input');
 if (!is_string($raw)) {
@@ -37,6 +35,16 @@ if (!is_array($input)) {
 }
 $input = sanitize_input($input);
 $action = $input['action'] ?? $_GET['action'] ?? 'get';
+
+if (in_array($action, birkly_api_webmcp_read_actions(), true)) {
+    requireAuth('read');
+} elseif (!isset($_SESSION['user'])) {
+    http_response_code(401);
+    echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+    exit;
+} else {
+    birkly_api_require_manage_settings();
+}
 
 /**
  * @deprecated Use birkly_webmcp_admin_catalog() in core/webmcp.php

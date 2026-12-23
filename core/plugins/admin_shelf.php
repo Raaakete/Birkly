@@ -238,6 +238,18 @@ function birkly_plugin_admin_sidebar_navigation(): array
             && !birkly_user_plugin_allowed($sessionUser, (string) $plugin_id)) {
             continue;
         }
+        if (is_array($sessionUser) && function_exists('checkPermission')) {
+            $rootPage = (string) ($meta['root_page'] ?? $meta['page'] ?? $plugin_id);
+            $pagePerm = function_exists('birkly_plugin_admin_page_permission')
+                ? birkly_plugin_admin_page_permission($rootPage)
+                : null;
+            if ($pagePerm === null || $pagePerm === '') {
+                $pagePerm = is_string($meta['permission'] ?? null) ? (string) $meta['permission'] : null;
+            }
+            if (is_string($pagePerm) && $pagePerm !== '' && !checkPermission($sessionUser, $pagePerm)) {
+                continue;
+            }
+        }
         $sidebar = $meta['sidebar'] ?? [];
         if ($sidebar !== [] && array_key_exists('show', $sidebar) && $sidebar['show'] === false) {
             continue;
@@ -264,6 +276,31 @@ function birkly_plugin_admin_sidebar_navigation(): array
     usort($nav, fn ($a, $b) => ($a['order'] <=> $b['order']) ?: strcmp($a['name'], $b['name']));
 
     return $nav;
+}
+
+/**
+ * Shelf-backed plugin sidebar links when the admin shelf has active plugin meta.
+ * Returns null only when the caller should use legacy plugins.json navigation (no shelf meta).
+ *
+ * @return list<array<string, mixed>>|null
+ */
+function birkly_plugin_admin_sidebar_navigation_resolved(): ?array
+{
+    if (!function_exists('birkly_plugin_admin_sidebar_navigation')) {
+        return null;
+    }
+
+    $activeMeta = get_active_plugin_admin_meta();
+    if ($activeMeta !== []) {
+        return birkly_plugin_admin_sidebar_navigation();
+    }
+
+    $shelfNav = birkly_plugin_admin_sidebar_navigation();
+    if ($shelfNav !== []) {
+        return $shelfNav;
+    }
+
+    return null;
 }
 
 function birkly_plugin_admin_page_permission(string $page_slug): ?string

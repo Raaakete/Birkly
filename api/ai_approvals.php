@@ -49,6 +49,28 @@ if ($action === 'create') {
         echo json_encode(['status' => 'error', 'message' => 'Missing required fields']);
         exit;
     }
+
+    $usersStorage = new Storage('../users');
+    $aiConnection = $usersStorage->read($aiUserId . '.json');
+    if (!$aiConnection || ($aiConnection['type'] ?? '') !== 'ai') {
+        echo json_encode(['status' => 'error', 'message' => 'AI connection not found']);
+        exit;
+    }
+
+    $currentUser = $_SESSION['user'] ?? [];
+    $currentUserId = birkly_ai_resolve_session_user_id($currentUser);
+    if (!birkly_ai_user_can_access_connection($aiConnection, $currentUserId, $currentUser)
+        && !birkly_ai_user_can_manage_connection($aiConnection, $currentUserId, $currentUser)) {
+        echo json_encode(['status' => 'error', 'message' => 'You do not have permission to queue actions for this connection']);
+        exit;
+    }
+
+    require_once __DIR__ . '/../core/ai_permissions.php';
+    $queueDenied = birkly_ai_enforce_dual_action_permission($aiConnection, $actionType, $currentUser);
+    if ($queueDenied !== null) {
+        echo json_encode(['status' => 'error', 'message' => $queueDenied['message']]);
+        exit;
+    }
     
     $approvalId = 'approval_' . bin2hex(random_bytes(8));
     $approval = [
@@ -284,7 +306,7 @@ function executeAiAction($approval) {
         return ['success' => false, 'message' => 'AI user not found'];
     }
 
-    $denied = birkly_ai_enforce_action_permission($aiUser, $actionType);
+    $denied = birkly_ai_enforce_dual_action_permission($aiUser, $actionType, null, is_array($approval) ? $approval : null);
     if ($denied !== null) {
         return $denied;
     }
@@ -1446,13 +1468,15 @@ function executeDeletePage($actionData, $aiUser = null, $originalUserId = null) 
 function executeUpdateUser($actionData, $aiUser = null, $originalUserId = null) {
     require_once __DIR__ . '/storage.php';
     require_once __DIR__ . '/../core/ai_write_validation.php';
+    require_once __DIR__ . '/../core/birkly_paths.php';
 
     $unknownKeys = birkly_ai_reject_unknown_keys($actionData, birkly_ai_update_user_allowed_keys(), 'update_user');
     if ($unknownKeys !== null) {
         return ['success' => false, 'message' => $unknownKeys];
     }
 
-    $usersStorage = new Storage('../users');
+    $usersDir = birkly_project_root() . '/users';
+    $usersStorage = new Storage($usersDir);
     
     $userId = $actionData['id'] ?? $actionData['email'] ?? '';
     if (empty($userId)) {
@@ -1463,7 +1487,7 @@ function executeUpdateUser($actionData, $aiUser = null, $originalUserId = null) 
     $user = $usersStorage->read($userFile);
     if (!$user) {
         // Try to find by email
-        $userFiles = glob('../users/*.json');
+        $userFiles = glob($usersDir . '/*.json');
         foreach ($userFiles as $file) {
             $userData = json_decode(file_get_contents($file), true);
             if ($userData && $userData['email'] === $userId) {

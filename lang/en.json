@@ -1387,6 +1387,7 @@
         "discovery_js_redirect_saved": "Redirect saved",
         "discovery_js_save_failed": "Save failed",
         "discovery_js_saved": "Saved",
+        "discovery_settings_readonly": "Only admins can change site-wide Discovery and SEO settings. You can still review the current configuration.",
         "discovery_js_scan_found_pages": "Found {n} main page(s)",
         "discovery_js_scan_posts_from_collections": "{n} post(s) from collections",
         "discovery_js_scan_templates_detected": "{n} repeating template(s) detected",

@@ -21,6 +21,7 @@ require_once 'validate.php';
 require_once __DIR__ . '/../core/csrf.php';
 require_once __DIR__ . '/../core/cloud_account.php';
 require_once __DIR__ . '/../core/birkly_paths.php';
+require_once __DIR__ . '/../core/api_mutation_guard.php';
 
 requireAuth();
 
@@ -49,6 +50,7 @@ if ($action === 'status') {
 }
 
 if ($action === 'start_link') {
+    birkly_api_require_manage_settings();
     $csrf = $input['_csrf'] ?? $_POST['_csrf'] ?? '';
     if (!validate_csrf_token($csrf)) {
         http_response_code(403);
@@ -75,6 +77,7 @@ if ($action === 'start_link') {
 }
 
 if ($action === 'callback') {
+    birkly_api_require_manage_settings();
     $code = trim((string) ($input['code'] ?? $_GET['code'] ?? ''));
     $state = trim((string) ($input['state'] ?? $_GET['state'] ?? ''));
 
@@ -104,6 +107,7 @@ if ($action === 'callback') {
 }
 
 if ($action === 'unlink') {
+    birkly_api_require_manage_settings();
     $csrf = $input['_csrf'] ?? $_POST['_csrf'] ?? '';
     if (!validate_csrf_token($csrf)) {
         http_response_code(403);

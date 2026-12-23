@@ -1360,6 +1360,7 @@
         "discovery_js_redirect_saved": "リダイレクトが保存されました",
         "discovery_js_save_failed": "保存に失敗しました",
         "discovery_js_saved": "保存済み",
+        "discovery_settings_readonly": "サイト全体の Discovery と SEO 設定を変更できるのは管理者のみです。現在の構成は引き続き確認できます。",
         "discovery_js_scan_found_pages": "{n} メイン ページが見つかりました",
         "discovery_js_scan_posts_from_collections": "コレクションからの{n}件の投稿",
         "discovery_js_scan_templates_detected": "{n}繰り返しテンプレートが検出されました",

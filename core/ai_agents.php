@@ -386,9 +386,18 @@ function birkly_ai_agents_load_authorizer_user(string $userId): ?array
         return null;
     }
 
-    $storage = new Storage(__DIR__ . '/../users');
-    $user = $storage->read($userId . '.json');
-    return is_array($user) ? $user : null;
+    require_once __DIR__ . '/birkly_users.php';
+    require_once __DIR__ . '/../api/storage.php';
+
+    foreach (birkly_users_search_dirs() as $dir) {
+        $storage = new Storage($dir);
+        $user = $storage->read($userId . '.json');
+        if (is_array($user)) {
+            return $user;
+        }
+    }
+
+    return null;
 }
 
 function birkly_ai_agents_permissions_for_user(array $user): array
@@ -490,6 +499,14 @@ function birkly_ai_agents_create(array $input, string $createdBy): array
         throw new InvalidArgumentException('Invalid role');
     }
 
+    require_once __DIR__ . '/ai_permissions.php';
+    $creator = birkly_ai_agents_load_authorizer_user($createdBy);
+    if (is_array($creator)) {
+        if (!birkly_ai_user_can_assign_connection_role($creator, $role)) {
+            throw new InvalidArgumentException('You cannot assign this role to an MCP endpoint');
+        }
+    }
+
     $endpoint = birkly_mcp_create_endpoint([
         'name' => $name,
         'role' => $role,
@@ -553,6 +570,10 @@ function birkly_ai_agents_update(string $id, array $input, ?array $currentUser =
             $role = (string) $input['role'];
             if (!in_array($role, birkly_ai_agents_valid_roles(), true)) {
                 throw new InvalidArgumentException('Invalid role');
+            }
+            require_once __DIR__ . '/ai_permissions.php';
+            if (is_array($currentUser) && !birkly_ai_user_can_assign_connection_role($currentUser, $role)) {
+                throw new InvalidArgumentException('You cannot assign this role to an MCP endpoint');
             }
             $agent['role'] = $role;
         }

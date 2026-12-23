@@ -228,6 +228,7 @@ try {
             break;
 
         case 'delete':
+            requireAuth('delete');
             $slug = $_GET['slug'] ?? $_POST['slug'] ?? ($jsonBody['slug'] ?? '');
             if (empty($slug)) {
                 echo json_encode(['success' => false, 'error' => 'Slug is required']);

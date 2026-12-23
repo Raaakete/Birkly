@@ -638,8 +638,9 @@ function birkly_mcp_oauth_validate_authorize_params(array $params): void
 
 function birkly_mcp_oauth_user_has_admin_access(array $user): bool
 {
-    $role = (string) ($user['role'] ?? '');
-    return in_array($role, ['admin', 'editor', 'viewer', 'author'], true);
+    require_once __DIR__ . '/roles.php';
+
+    return birkly_role_can_use_admin_panel((string) ($user['role'] ?? ''));
 }
 
 function birkly_mcp_oauth_issue_authorization_redirect(array $params, array $endpoint, array $user): void

@@ -11,7 +11,8 @@ function executeReadAction($actionData, $aiUser) {
     require_once __DIR__ . '/../core/ai_permissions.php';
 
     $actionType = $actionData['type'] ?? '';
-    $denied = birkly_ai_enforce_action_permission($aiUser, $actionType);
+    $sessionUser = (!empty($_SESSION['user']) && is_array($_SESSION['user'])) ? $_SESSION['user'] : null;
+    $denied = birkly_ai_enforce_dual_action_permission($aiUser, $actionType, $sessionUser);
     if ($denied !== null) {
         return $denied;
     }

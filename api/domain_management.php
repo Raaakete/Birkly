@@ -31,7 +31,7 @@ $domainAuth = new DomainAuth();
 // Handle actions with if/elseif chain - only one will execute
 if ($action === 'list_licenses' || $action === 'list_domains') {
     // Check admin authentication
-    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_content')) {
+    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_settings')) {
         http_response_code(401);
         echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
         exit;
@@ -68,7 +68,7 @@ if ($action === 'list_licenses' || $action === 'list_domains') {
     exit;
 } else if ($action === 'register_domain') {
     // Check admin authentication
-    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_content')) {
+    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_settings')) {
         http_response_code(401);
         echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
         exit;
@@ -171,7 +171,7 @@ if ($action === 'list_licenses' || $action === 'list_domains') {
     exit;
 } else if ($action === 'update_license' || $action === 'update_domain') {
     // Check admin authentication
-    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_content')) {
+    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_settings')) {
         http_response_code(401);
         echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
         exit;
@@ -260,7 +260,7 @@ if ($action === 'list_licenses' || $action === 'list_domains') {
     }
 } else if ($action === 'delete_license' || $action === 'delete_domain' || $action === 'revoke_license') {
     // Check admin authentication
-    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_content')) {
+    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_settings')) {
         http_response_code(401);
         echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
         exit;
@@ -307,7 +307,7 @@ if ($action === 'list_licenses' || $action === 'list_domains') {
     exit;
 } else if ($action === 'generate_api_key') {
     // Check admin authentication
-    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_content')) {
+    if (!isset($_SESSION['user']) || !checkPermission($_SESSION['user'], 'manage_settings')) {
         http_response_code(401);
         echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
         exit;
