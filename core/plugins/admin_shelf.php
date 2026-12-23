@@ -238,6 +238,18 @@ function birkly_plugin_admin_sidebar_navigation(): array
             && !birkly_user_plugin_allowed($sessionUser, (string) $plugin_id)) {
             continue;
         }
+        if (is_array($sessionUser) && function_exists('checkPermission')) {
+            $rootPage = (string) ($meta['root_page'] ?? $meta['page'] ?? $plugin_id);
+            $pagePerm = function_exists('birkly_plugin_admin_page_permission')
+                ? birkly_plugin_admin_page_permission($rootPage)
+                : null;
+            if ($pagePerm === null || $pagePerm === '') {
+                $pagePerm = is_string($meta['permission'] ?? null) ? (string) $meta['permission'] : null;
+            }
+            if (is_string($pagePerm) && $pagePerm !== '' && !checkPermission($sessionUser, $pagePerm)) {
+                continue;
+            }
+        }
         $sidebar = $meta['sidebar'] ?? [];
         if ($sidebar !== [] && array_key_exists('show', $sidebar) && $sidebar['show'] === false) {
             continue;

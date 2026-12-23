@@ -75,6 +75,16 @@ function get_active_plugin_navigation(): array {
 
 $activePluginNavigation = get_active_plugin_navigation();
 
+$sidebarSessionUser = $_SESSION['user'] ?? null;
+$sidebarCan = static function (string $permission) use ($sidebarSessionUser): bool {
+    return is_array($sidebarSessionUser)
+        && function_exists('checkPermission')
+        && checkPermission($sidebarSessionUser, $permission);
+};
+$sidebarShowMarketplace = $sidebarCan('manage_plugins');
+$sidebarShowPlugins = $sidebarShowMarketplace || $activePluginNavigation !== [];
+$sidebarShowSettings = $sidebarCan('read_settings') || $sidebarCan('manage_settings');
+
 // Load settings to get project name and logo
 require_once __DIR__ . '/../../api/storage.php';
 $storage = new Storage(__DIR__ . '/../../settings');
@@ -160,6 +170,7 @@ if (empty($userAvatar)) {
                 ?>
                 
                 <!-- Second Section: Plugins — Hub + installed plugin pages -->
+                <?php if ($sidebarShowPlugins): ?>
                 <div class="nav-section" id="nav-plugins-section">
                     <ul class="nav-links nav-links--plugin-rail" id="links-plugins-rail">
                         <li class="nav-item nav-plugins-flyout-wrap" id="nav-plugins-flyout-wrap">
@@ -170,12 +181,14 @@ if (empty($userAvatar)) {
                             </button>
                             <div class="nav-plugins-flyout" id="nav-plugins-flyout" hidden>
                                 <ul class="nav-links nav-plugins-flyout-list" id="links-plugins-flyout">
+                                    <?php if ($sidebarShowMarketplace): ?>
                                     <li class="nav-item nav-plugins-flyout-hub">
                                         <a href="<?= htmlspecialchars(admin_url('plugins', ['tab' => 'discover'])) ?>" class="nav-link <?= is_plugins_tab_active('discover') ? 'active' : '' ?>" title="<?= htmlspecialchars(__('admin.marketplace')) ?>">
                                             <?= birkly_icon('shopping-bag', ['class' => 'nav-icon']) ?>
                                             <span class="nav-label"><?= __('admin.marketplace') ?></span>
                                         </a>
                                     </li>
+                                    <?php endif; ?>
                                     <?php foreach ($activePluginNavigation as $plugin): ?>
                                     <?php
                                         $pluginAttention = !empty($plugin['attention']);
@@ -194,12 +207,14 @@ if (empty($userAvatar)) {
                         </li>
                     </ul>
                     <ul class="nav-links nav-panel" id="links-plugins">
+                        <?php if ($sidebarShowMarketplace): ?>
                         <li class="nav-item">
                             <a href="<?= htmlspecialchars(admin_url('plugins', ['tab' => 'discover'])) ?>" class="nav-link <?= is_plugins_tab_active('discover') ? 'active' : '' ?>" title="<?= htmlspecialchars(__('admin.marketplace')) ?>">
                                 <?= birkly_icon('shopping-bag', ['class' => 'nav-icon']) ?>
                                 <span class="nav-label"><?= __('admin.marketplace') ?></span>
                             </a>
                         </li>
+                        <?php endif; ?>
                         <?php foreach ($activePluginNavigation as $plugin): ?>
                         <?php
                             $pluginAttention = !empty($plugin['attention']);
@@ -215,6 +230,7 @@ if (empty($userAvatar)) {
                         <?php endforeach; ?>
                     </ul>
                 </div>
+                <?php endif; ?>
                 
                 <!-- UI Injection Point: admin_navigation_after_plugins -->
                 <?php
@@ -238,6 +254,7 @@ if (empty($userAvatar)) {
                 $settingsNavTitle = __('admin.settings') . ($settingsCmsUpdateAttention ? ' (new activity)' : '');
                 ?>
                 <ul class="nav-links nav-panel" id="links-settings">
+                    <?php if ($sidebarShowSettings): ?>
                     <li class="nav-item<?= $settingsCmsUpdateAttention ? ' has-attention' : '' ?>" data-nav-attention-key="birkly">
                         <a href="<?= htmlspecialchars(admin_url('settings')) ?>" class="nav-link <?= is_nav_active('settings') || is_nav_active('redirects') || is_nav_active('roles') || is_nav_active('templates') || is_nav_active('audit-log') || is_nav_active('activity') || is_nav_active('updates') || is_nav_active('webhooks') ? 'active' : '' ?>" title="<?= htmlspecialchars($settingsNavTitle) ?>"<?= $settingsCmsUpdateAttention ? ' aria-label="' . htmlspecialchars($settingsNavTitle, ENT_QUOTES, 'UTF-8') . '"' : '' ?>>
                             <?= birkly_icon('gear', ['class' => 'nav-icon']) ?>
@@ -245,6 +262,7 @@ if (empty($userAvatar)) {
                             <span class="nav-attention-dot" aria-hidden="true"<?= $settingsCmsUpdateAttention ? '' : ' hidden' ?>></span>
                         </a>
                     </li>
+                    <?php endif; ?>
                     <?php
                     require_once __DIR__ . '/../../core/platform.php';
                     $canManageFeedback = birkly_feedback_triage_enabled()

@@ -9,6 +9,9 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 $errors = [];
 
+// Fresh checkouts may not define BIRKLY_SECRETS_KEY; secret_box warnings would pollute API stdout.
+putenv('BIRKLY_SECRETS_KEY=' . bin2hex(random_bytes(32)));
+
 function arm_fail(string $message, array &$errors): void
 {
     $errors[] = $message;
@@ -101,6 +104,28 @@ function arm_forbidden(string $output): bool
 {
     return stripos($output, 'Forbidden') !== false
         || stripos($output, 'Unauthorized') !== false;
+}
+
+/**
+ * @return array<string, mixed>|null
+ */
+function arm_decode_json(string $output): ?array
+{
+    $trim = trim($output);
+    if ($trim === '') {
+        return null;
+    }
+    $decoded = json_decode($trim, true);
+    if (is_array($decoded)) {
+        return $decoded;
+    }
+    if (preg_match('/\{[\s\S]*\}\s*$/', $trim, $matches) === 1) {
+        $decoded = json_decode($matches[0], true);
+
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    return null;
 }
 
 $viewer = [
@@ -200,7 +225,7 @@ try {
         $admin,
         $project
     );
-    $adminDiscJson = json_decode($adminDiscSave, true);
+    $adminDiscJson = arm_decode_json($adminDiscSave);
     if (!is_array($adminDiscJson) || ($adminDiscJson['status'] ?? '') !== 'ok') {
         arm_fail('admin discovery save_pack should succeed: ' . $adminDiscSave, $errors);
     }
@@ -258,7 +283,7 @@ try {
         ], JSON_THROW_ON_ERROR));
     }
     $viewerUsers = arm_run_api($root, 'api/ai_connections.php', ['action' => 'get_users'], '', $viewer);
-    $viewerUsersJson = json_decode($viewerUsers, true);
+    $viewerUsersJson = arm_decode_json($viewerUsers);
     $firstUser = $viewerUsersJson['data']['users'][0] ?? null;
     if (!is_array($viewerUsersJson) || ($viewerUsersJson['status'] ?? '') !== 'ok' || !is_array($firstUser)) {
         arm_fail('viewer get_users should succeed: ' . $viewerUsers, $errors);
@@ -267,7 +292,7 @@ try {
     }
 
     $adminUsers = arm_run_api($root, 'api/ai_connections.php', ['action' => 'get_users'], '', $admin);
-    $adminUsersJson = json_decode($adminUsers, true);
+    $adminUsersJson = arm_decode_json($adminUsers);
     $adminFirst = $adminUsersJson['data']['users'][0] ?? null;
     if (!is_array($adminFirst) || !array_key_exists('email', $adminFirst) || !array_key_exists('role', $adminFirst)) {
         arm_fail('admin get_users should include email and role: ' . $adminUsers, $errors);

@@ -821,7 +821,9 @@ function birkly_hosting_request_may_persist(): bool
     }
 
     $role = (string) ($account['role'] ?? '');
-    return in_array($role, ['admin', 'editor', 'viewer'], true);
+    require_once __DIR__ . '/roles.php';
+
+    return birkly_role_can_use_admin_panel($role);
 }
 
 /**

@@ -41,10 +41,10 @@ $notice = '';
 // If they're logged in as a public/demo user (role like "member"), let them switch accounts here
 // instead of causing a redirect loop between login and admin pages.
 if (isset($_SESSION['user'])) {
-    $currentRole = $_SESSION['user']['role'] ?? '';
-    $allowedAdminRoles = ['admin', 'editor', 'viewer'];
+    require_once __DIR__ . '/../core/roles.php';
+    $currentRole = (string) ($_SESSION['user']['role'] ?? '');
 
-    if (in_array($currentRole, $allowedAdminRoles, true)) {
+    if (birkly_role_can_use_admin_panel($currentRole)) {
         $redirect = trim((string) ($_GET['redirect'] ?? ''));
         $location = $redirect !== '' ? birkly_login_redirect_location($redirect) : null;
         if ($location !== null) {
@@ -160,6 +160,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             
+            require_once __DIR__ . '/../core/roles.php';
+            $loggedInRole = (string) ($_SESSION['user']['role'] ?? '');
+            if (!birkly_role_can_use_admin_panel($loggedInRole)) {
+                unset($_SESSION['user']);
+                $error = 'This account cannot access the admin panel. You can sign in below to switch accounts, or log out.';
+            } else {
             // No per-user 2FA verification required — proceed with normal login
             // Redirect to dashboard or original page
             // Use absolute path to ensure correct routing
@@ -179,6 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             // Exit immediately - no output should be sent
             exit;
+            }
         } else {
             $error = $loginResult['message'];
         }
